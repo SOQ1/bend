@@ -20,6 +20,12 @@ const Model = (() => {
     };
   }
 
+  // tool choice: the part's own pick (chosen on the simulate screen) wins over the library preference
+  function toolPref(part) {
+    const L = Tools.lib.prefs, o = (part && part.tool) || {};
+    return { punchPref: o.punch && o.punch !== 'auto' ? o.punch : L.punchPref, diePref: o.die && o.die !== 'auto' ? o.die : L.diePref };
+  }
+
   const kFactor = (r, t) => {
     const o = Tools.lib.prefs.kOverride; if (o > 0 && o < 1) return o;
     return 0.5 - 0.18 * Math.exp(-0.6 * r / t);
@@ -27,7 +33,7 @@ const Model = (() => {
 
   // ------- tool choice per bend -------
   function chooseTooling(part, fl, flatHint) {
-    const t = part.t, mat = Tools.mat(part.material), pref = Tools.lib.prefs;
+    const t = part.t, mat = Tools.mat(part.material), pref = toolPref(part);
     const P = Tools.punches(), Dz = Tools.dies();
     if (fl.type === 'radius') {
       const rp = P.filter(p => p.kind === 'radius');
@@ -38,7 +44,8 @@ const Model = (() => {
       }
     }
     let vd = Dz.filter(d => d.kind === 'v');
-    if (pref.diePref !== 'auto') { const f = vd.find(d => d.id === pref.diePref); if (f) vd = [f]; }
+    let forcedDie = false;
+    if (pref.diePref !== 'auto') { const f = vd.find(d => d.id === pref.diePref); if (f) { vd = [f]; forcedDie = true; } }
     let die = null, best = Infinity, warn = null;
     for (const d of vd) {
       let s = Math.abs(Math.log(d.V / (8 * t)));
@@ -48,6 +55,7 @@ const Model = (() => {
     }
     if (!die) return { punch: P[0], die: Dz[0], r: t, warn: 'noTool' };
     if (flatHint && flatHint < 0.72 * die.V) warn = 'shortFlange';
+    else if (forcedDie && die.V < 4 * t) warn = 'dieOdd';
     let gp = P.filter(p => p.kind === 'gooseneck');
     if (pref.punchPref !== 'auto') { const f = P.find(p => p.id === pref.punchPref); if (f) gp = [f]; }
     let punch = null; best = Infinity;
@@ -257,5 +265,5 @@ const Model = (() => {
     return { P, aB, uj, m0, g, S3, len: ch.len };
   }
 
-  return { EDGES, FRAME, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor };
+  return { EDGES, FRAME, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor, toolPref };
 })();

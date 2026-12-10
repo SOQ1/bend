@@ -17,12 +17,12 @@ const Planner = (() => {
     return ops;
   }
 
-  function punchCands(op) {
+  function punchCands(D, op) {
     const b = op.bend, P = Tools.punches();
     if (op.kind === 'close') { const h = P.find(p => p.kind === 'hem'); return [h || b.tool.punch]; }
     if (b.type === 'radius') return [b.tool.punch];
     const list = [b.tool.punch];
-    if (Tools.lib.prefs.punchPref === 'auto') {
+    if (Model.toolPref(D.part).punchPref === 'auto') {
       P.filter(p => p.kind === 'gooseneck' && p !== b.tool.punch && p.tipR <= Math.max(0.25 * b.tool.die.V, 0.25)).forEach(p => list.push(p));
       P.filter(p => p.kind === 'acute').forEach(p => list.push(p));
     }
@@ -215,8 +215,9 @@ const Planner = (() => {
       const k = keyOf(done) + '|' + op.id;
       if (cache.has(k)) return cache.get(k);
       const st = stateOf(done), out = [];
-      for (const p of punchCands(op)) {
-        for (const pl of (op.kind === 'close' ? ['back'] : ['back', 'front'])) out.push(evalOp(D, op, st, p, pl));
+      for (const p of punchCands(D, op)) {
+        // operator stays at the front: part body on the operator side, flange to the backgauge
+        out.push(evalOp(D, op, st, p, 'back'));
         if (out.some(o => o.ok && o.punch === p)) break; // preferred punch works -> stop
       }
       cache.set(k, out); return out;

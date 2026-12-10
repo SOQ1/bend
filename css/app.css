@@ -202,3 +202,6 @@ canvas.dxfpv { width: 100%; height: 260px; display: block; background: #fff; bor
 .bl-row .seg button { min-height: 42px; }
 .bl-row .num { height: 46px; font-size: 20px; }
 .bl-row small { grid-column: 2 / 4; color: var(--ink2); margin-top: -4px; }
+#toolPick label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; color: #475569; }
+#toolPick select { width: 100%; height: 48px; border-radius: 10px; font-size: 16px; }
+#toolPick .btn { width: 100%; margin-top: 10px; }

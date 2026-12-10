@@ -212,6 +212,9 @@ canvas.dxfpv { width: 100%; height: 260px; display: block; background: #fff; bor
 .bl-row .seg button { min-height: 42px; }
 .bl-row .num { height: 46px; font-size: 20px; }
 .bl-row small { grid-column: 2 / 4; color: var(--ink2); margin-top: -4px; }
+#toolPick label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; color: #475569; }
+#toolPick select { width: 100%; height: 48px; border-radius: 10px; font-size: 16px; }
+#toolPick .btn { width: 100%; margin-top: 10px; }
 
 </style>
 </head>
@@ -291,6 +294,7 @@ canvas.dxfpv { width: 100%; height: 260px; display: block; background: #fff; bor
     <div class="card step-card" id="stepCard"></div>
     <div class="card"><div class="lbl" data-t="setup"></div><div id="setupList"></div></div>
     <div class="card"><div class="lbl" data-t="stepsList"></div><div id="stepsList" class="steps-list"></div></div>
+    <div class="card"><div class="lbl" data-t="chooseTools"></div><div id="toolPick"></div></div>
     <div class="spacer"></div>
   </section>
 </main>
@@ -453,6 +457,10 @@ const I18N = {
     flangeBack: 'Flange to backgauge', flangeFront: 'Flange toward you (body to backgauge)',
     filmUp: 'Film faces up (punch side)', filmDown: 'Film faces down (die side)',
     springback: 'Program ≈ {a}° (springback ~{s}°, check first piece)',
+    chooseTools: 'Choose your tools', regen: 'Generate with these tools', toolAuto: 'Auto (best fit)',
+    toolNote: 'Hem closing and R20/R25 radius bends keep their own tools. Changing the die changes the bend radius, so the flat length is recalculated.',
+    toolSame: 'Already generated with these tools', toolChanged: 'New sequence generated', flatChanged: 'Flat length changed: {v}',
+    w_dieOdd: 'Chosen die V is smaller than 4 × thickness (high force, marks)',
     setup: 'Tool setups', stepsList: 'All steps', done: 'Finished part', allOk: 'Sequence OK — no collisions',
     hasIssues: 'Problems found — see red steps',
     tools: 'Tools & machine', saved: 'Saved parts', save: 'Save', share: 'Share link', load: 'Open', del: 'Delete', name: 'Part name',
@@ -501,6 +509,10 @@ const I18N = {
     flangeBack: 'Нугалаа арын зогсоол руу', flangeFront: 'Нугалаа өөр лүүгээ (их бие ар тал руу)',
     filmUp: 'Хальс дээшээ (хутганы тал)', filmDown: 'Хальс доошоо (доод хутганы тал)',
     springback: 'Програм ≈ {a}° (буцалт ~{s}°, эхний эдээр шалга)',
+    chooseTools: 'Хутгаа сонгох', regen: 'Энэ хутгаар дахин тооцоолох', toolAuto: 'Авто (тохиромжтой)',
+    toolNote: 'Хумих болон R20/R25 радиус нугалаа өөрийн хутгаа ашиглана. Доод хутга солиход нугалааны радиус өөрчлөгдөж, задлалын урт дахин тооцоологдоно.',
+    toolSame: 'Энэ хутгаар аль хэдийн тооцоолсон', toolChanged: 'Шинэ дараалал гарлаа', flatChanged: 'Задлалын урт өөрчлөгдлөө: {v}',
+    w_dieOdd: 'Сонгосон доод хутганы V нь 4 × зузаанаас бага (их хүч, ул мөр)',
     setup: 'Хутганы тохируулга', stepsList: 'Бүх алхам', done: 'Бэлэн эд', allOk: 'Дараалал зөв — мөргөлдөөнгүй',
     hasIssues: 'Асуудалтай — улаан алхмыг хар',
     tools: 'Хутга ба машин', saved: 'Хадгалсан', save: 'Хадгалах', share: 'Холбоос', load: 'Нээх', del: 'Устгах', name: 'Нэр',
@@ -684,6 +696,12 @@ const Model = (() => {
     };
   }
 
+  // tool choice: the part's own pick (chosen on the simulate screen) wins over the library preference
+  function toolPref(part) {
+    const L = Tools.lib.prefs, o = (part && part.tool) || {};
+    return { punchPref: o.punch && o.punch !== 'auto' ? o.punch : L.punchPref, diePref: o.die && o.die !== 'auto' ? o.die : L.diePref };
+  }
+
   const kFactor = (r, t) => {
     const o = Tools.lib.prefs.kOverride; if (o > 0 && o < 1) return o;
     return 0.5 - 0.18 * Math.exp(-0.6 * r / t);
@@ -691,7 +709,7 @@ const Model = (() => {
 
   // ------- tool choice per bend -------
   function chooseTooling(part, fl, flatHint) {
-    const t = part.t, mat = Tools.mat(part.material), pref = Tools.lib.prefs;
+    const t = part.t, mat = Tools.mat(part.material), pref = toolPref(part);
     const P = Tools.punches(), Dz = Tools.dies();
     if (fl.type === 'radius') {
       const rp = P.filter(p => p.kind === 'radius');
@@ -702,7 +720,8 @@ const Model = (() => {
       }
     }
     let vd = Dz.filter(d => d.kind === 'v');
-    if (pref.diePref !== 'auto') { const f = vd.find(d => d.id === pref.diePref); if (f) vd = [f]; }
+    let forcedDie = false;
+    if (pref.diePref !== 'auto') { const f = vd.find(d => d.id === pref.diePref); if (f) { vd = [f]; forcedDie = true; } }
     let die = null, best = Infinity, warn = null;
     for (const d of vd) {
       let s = Math.abs(Math.log(d.V / (8 * t)));
@@ -712,6 +731,7 @@ const Model = (() => {
     }
     if (!die) return { punch: P[0], die: Dz[0], r: t, warn: 'noTool' };
     if (flatHint && flatHint < 0.72 * die.V) warn = 'shortFlange';
+    else if (forcedDie && die.V < 4 * t) warn = 'dieOdd';
     let gp = P.filter(p => p.kind === 'gooseneck');
     if (pref.punchPref !== 'auto') { const f = P.find(p => p.id === pref.punchPref); if (f) gp = [f]; }
     let punch = null; best = Infinity;
@@ -921,7 +941,7 @@ const Model = (() => {
     return { P, aB, uj, m0, g, S3, len: ch.len };
   }
 
-  return { EDGES, FRAME, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor };
+  return { EDGES, FRAME, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor, toolPref };
 })();
 
 </script>
@@ -945,12 +965,12 @@ const Planner = (() => {
     return ops;
   }
 
-  function punchCands(op) {
+  function punchCands(D, op) {
     const b = op.bend, P = Tools.punches();
     if (op.kind === 'close') { const h = P.find(p => p.kind === 'hem'); return [h || b.tool.punch]; }
     if (b.type === 'radius') return [b.tool.punch];
     const list = [b.tool.punch];
-    if (Tools.lib.prefs.punchPref === 'auto') {
+    if (Model.toolPref(D.part).punchPref === 'auto') {
       P.filter(p => p.kind === 'gooseneck' && p !== b.tool.punch && p.tipR <= Math.max(0.25 * b.tool.die.V, 0.25)).forEach(p => list.push(p));
       P.filter(p => p.kind === 'acute').forEach(p => list.push(p));
     }
@@ -1143,8 +1163,9 @@ const Planner = (() => {
       const k = keyOf(done) + '|' + op.id;
       if (cache.has(k)) return cache.get(k);
       const st = stateOf(done), out = [];
-      for (const p of punchCands(op)) {
-        for (const pl of (op.kind === 'close' ? ['back'] : ['back', 'front'])) out.push(evalOp(D, op, st, p, pl));
+      for (const p of punchCands(D, op)) {
+        // operator stays at the front: part body on the operator side, flange to the backgauge
+        out.push(evalOp(D, op, st, p, 'back'));
         if (out.some(o => o.ok && o.punch === p)) break; // preferred punch works -> stop
       }
       cache.set(k, out); return out;
@@ -2374,7 +2395,7 @@ const Views = (() => {
     await ensurePlan();
     if (!S.plan) return;
     setSimView(S.simView, true);
-    renderStepsList(); renderSetup(); renderStepCard(); drawSim();
+    renderStepsList(); renderSetup(); renderToolPick(); renderStepCard(); drawSim();
   }
   function setSimView(v, quiet) {
     S.simView = v;
@@ -2499,6 +2520,29 @@ const Views = (() => {
     }
     $('#setupList').innerHTML = groups.map((g, i) => `<div class="setup-item"><span class="no">${i + 1}</span><div><b>${esc(g.punch.name)} + ${esc(g.die.name)}</b>
       <small>${T('steps')}: ${g.steps.join(', ')} · ${T('punch')} ${esc(segText(g.seg))}</small></div></div>`).join('');
+  }
+  function renderToolPick() {
+    const cur = S.part.tool || {}, L = Tools.lib, t = +S.part.t;
+    const pun = L.punches.filter(p => p.on && (p.kind === 'gooseneck' || p.kind === 'acute'));
+    const dies = L.dies.filter(d => d.on && d.kind === 'v');
+    const opt = (v, l, c) => `<option value="${v}" ${c === v ? 'selected' : ''}>${esc(l)}</option>`;
+    const used = new Set(S.plan.steps.map(s => s.die.id));
+    $('#toolPick').innerHTML = `<div class="row">
+      <label>${T('punch')}<select class="txt" id="tpPunch">${opt('auto', T('toolAuto'), cur.punch || 'auto')}${pun.map(p => opt(p.id, p.name, cur.punch)).join('')}</select></label>
+      <label>${T('die')}<select class="txt" id="tpDie">${opt('auto', T('toolAuto'), cur.die || 'auto')}${dies.map(d => opt(d.id, d.name + (d.V < 4 * t ? ' ⚠' : '') + (used.has(d.id) ? ' ✓' : ''), cur.die)).join('')}</select></label></div>
+      <p class="hint">${T('toolNote')}</p>
+      <button class="btn primary big" id="tpGo">${T('regen')}</button>`;
+    $('#tpGo').onclick = async () => {
+      const np = $('#tpPunch').value, nd = $('#tpDie').value;
+      if ((cur.punch || 'auto') === np && (cur.die || 'auto') === nd) { toast(T('toolSame')); return; }
+      const w0 = S.D.flat.w, h0 = S.D.flat.h;
+      S.part.tool = { punch: np, die: nd }; savePart(); derive();
+      if (!S.D) return;
+      S.plan = null; await renderSim();
+      const w1 = S.D.flat.w, h1 = S.D.flat.h;
+      toast(Math.abs(w1 - w0) + Math.abs(h1 - h0) > 0.05 ? T('flatChanged', { v: f1(w1) + ' × ' + f1(h1) }) : T('toolChanged'));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
   }
   function simEvents() {
     $('#simTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setSimView(b.dataset.v); });
@@ -2737,7 +2781,7 @@ const Views = (() => {
     window.addEventListener('dragover', e => e.preventDefault());
     window.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && /\.dxf$/i.test(f.name)) importDXF(f); });
     $('#stepsNav').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) go(b.dataset.scr); });
-    $('#btnLang').addEventListener('click', () => { LANG = LANG === 'en' ? 'mn' : 'en'; localStorage.setItem('bend.lang', LANG); renderStatic(); renderPartAll(); if (S.screen === 'check') renderCheck(); if (S.screen === 'sim' && S.plan) { renderStepsList(); renderSetup(); renderStepCard(); drawSim(); } });
+    $('#btnLang').addEventListener('click', () => { LANG = LANG === 'en' ? 'mn' : 'en'; localStorage.setItem('bend.lang', LANG); renderStatic(); renderPartAll(); if (S.screen === 'check') renderCheck(); if (S.screen === 'sim' && S.plan) { renderStepsList(); renderSetup(); renderToolPick(); renderStepCard(); drawSim(); } });
     $('#btnMenu').addEventListener('click', menu);
     $('#sheetClose').addEventListener('click', closeSheet); $('#sheetBg').addEventListener('click', closeSheet);
     window.addEventListener('popstate', e => { closeSheet(); go((e.state && e.state.scr) || 'part', true); });

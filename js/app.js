@@ -398,7 +398,7 @@
     await ensurePlan();
     if (!S.plan) return;
     setSimView(S.simView, true);
-    renderStepsList(); renderSetup(); renderStepCard(); drawSim();
+    renderStepsList(); renderSetup(); renderToolPick(); renderStepCard(); drawSim();
   }
   function setSimView(v, quiet) {
     S.simView = v;
@@ -523,6 +523,29 @@
     }
     $('#setupList').innerHTML = groups.map((g, i) => `<div class="setup-item"><span class="no">${i + 1}</span><div><b>${esc(g.punch.name)} + ${esc(g.die.name)}</b>
       <small>${T('steps')}: ${g.steps.join(', ')} · ${T('punch')} ${esc(segText(g.seg))}</small></div></div>`).join('');
+  }
+  function renderToolPick() {
+    const cur = S.part.tool || {}, L = Tools.lib, t = +S.part.t;
+    const pun = L.punches.filter(p => p.on && (p.kind === 'gooseneck' || p.kind === 'acute'));
+    const dies = L.dies.filter(d => d.on && d.kind === 'v');
+    const opt = (v, l, c) => `<option value="${v}" ${c === v ? 'selected' : ''}>${esc(l)}</option>`;
+    const used = new Set(S.plan.steps.map(s => s.die.id));
+    $('#toolPick').innerHTML = `<div class="row">
+      <label>${T('punch')}<select class="txt" id="tpPunch">${opt('auto', T('toolAuto'), cur.punch || 'auto')}${pun.map(p => opt(p.id, p.name, cur.punch)).join('')}</select></label>
+      <label>${T('die')}<select class="txt" id="tpDie">${opt('auto', T('toolAuto'), cur.die || 'auto')}${dies.map(d => opt(d.id, d.name + (d.V < 4 * t ? ' ⚠' : '') + (used.has(d.id) ? ' ✓' : ''), cur.die)).join('')}</select></label></div>
+      <p class="hint">${T('toolNote')}</p>
+      <button class="btn primary big" id="tpGo">${T('regen')}</button>`;
+    $('#tpGo').onclick = async () => {
+      const np = $('#tpPunch').value, nd = $('#tpDie').value;
+      if ((cur.punch || 'auto') === np && (cur.die || 'auto') === nd) { toast(T('toolSame')); return; }
+      const w0 = S.D.flat.w, h0 = S.D.flat.h;
+      S.part.tool = { punch: np, die: nd }; savePart(); derive();
+      if (!S.D) return;
+      S.plan = null; await renderSim();
+      const w1 = S.D.flat.w, h1 = S.D.flat.h;
+      toast(Math.abs(w1 - w0) + Math.abs(h1 - h0) > 0.05 ? T('flatChanged', { v: f1(w1) + ' × ' + f1(h1) }) : T('toolChanged'));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
   }
   function simEvents() {
     $('#simTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setSimView(b.dataset.v); });
@@ -761,7 +784,7 @@
     window.addEventListener('dragover', e => e.preventDefault());
     window.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && /\.dxf$/i.test(f.name)) importDXF(f); });
     $('#stepsNav').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) go(b.dataset.scr); });
-    $('#btnLang').addEventListener('click', () => { LANG = LANG === 'en' ? 'mn' : 'en'; localStorage.setItem('bend.lang', LANG); renderStatic(); renderPartAll(); if (S.screen === 'check') renderCheck(); if (S.screen === 'sim' && S.plan) { renderStepsList(); renderSetup(); renderStepCard(); drawSim(); } });
+    $('#btnLang').addEventListener('click', () => { LANG = LANG === 'en' ? 'mn' : 'en'; localStorage.setItem('bend.lang', LANG); renderStatic(); renderPartAll(); if (S.screen === 'check') renderCheck(); if (S.screen === 'sim' && S.plan) { renderStepsList(); renderSetup(); renderToolPick(); renderStepCard(); drawSim(); } });
     $('#btnMenu').addEventListener('click', menu);
     $('#sheetClose').addEventListener('click', closeSheet); $('#sheetBg').addEventListener('click', closeSheet);
     window.addEventListener('popstate', e => { closeSheet(); go((e.state && e.state.scr) || 'part', true); });
