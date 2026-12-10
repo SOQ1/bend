@@ -18,7 +18,7 @@ const Planner = (() => {
   }
 
   function punchCands(D, op) {
-    const b = op.bend, P = Tools.punches();
+    const b = op.bend, P = Model.availTools(D.part).P;
     if (op.kind === 'close') { const h = P.find(p => p.kind === 'hem'); return [h || b.tool.punch]; }
     if (b.type === 'radius') return [b.tool.punch];
     const list = [b.tool.punch];
@@ -296,15 +296,18 @@ const Planner = (() => {
     }
     const out = { fixed, rec, punches: [], dies: [] };
     if (fixed) return out;
+    const AV = Model.availTools(D.part);
     for (const p of Tools.punches().filter(p => p.kind === 'gooseneck' || p.kind === 'acute')) {
       let why = null;
-      if (!tipFits(p, st.die)) why = 'tip';
+      if (!AV.P.includes(p)) why = 'notAvail';
+      else if (!tipFits(p, st.die)) why = 'tip';
       else if (p !== st.punch) why = reasonOf(evalOp(D, op, st.before, p, 'back'), true);
       out.punches.push({ tool: p, ok: !why, why });
     }
     for (const d of Tools.dies().filter(d => d.kind === 'v')) {
       let why = null;
-      if (d.V < 2.5 * t) why = 'small';
+      if (!AV.Dz.includes(d)) why = 'notAvail';
+      else if (d.V < 2.5 * t) why = 'small';
       else if (d !== st.die) {
         const p2 = JSON.parse(JSON.stringify(D.part));
         p2.stepTool = Object.assign({}, p2.stepTool, { [b.id]: Object.assign({}, cur, { die: d.id }) });

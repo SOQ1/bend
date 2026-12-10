@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Bend Simulator</title>
-<link rel="stylesheet" href="css/app.css?v=12">
+<link rel="stylesheet" href="css/app.css?v=13">
 </head>
 <body>
 <header class="top">
@@ -61,6 +61,7 @@
       <div class="row-between"><div class="lbl" data-t="flat"></div><button class="btn small" id="btnDxf" data-t="dxf"></button></div>
       <canvas id="cvFlat" class="flat"></canvas>
     </div>
+    <div class="card"><div class="lbl" data-t="availTools"></div><div id="availChk"></div></div>
     <label class="card check-ok"><input type="checkbox" id="chkMatch"><span><b data-t="matchOk"></b><small data-t="matchQ"></small></span></label>
     <div class="spacer"></div>
     <div class="bar"><button class="btn big" id="btnBackEdit">← <span data-t="edit"></span></button><button class="btn primary big" id="btnGenerate"><span data-t="generate"></span> ▶</button></div>
@@ -85,7 +86,7 @@
     <div class="card step-card" id="stepCard"></div>
     <div class="card"><div class="lbl" data-t="setup"></div><div id="setupList"></div></div>
     <div class="card"><div class="lbl" data-t="stepsList"></div><div id="stepsList" class="steps-list"></div></div>
-    <div class="card"><div class="lbl" data-t="chooseTools"></div><div id="toolPick"></div></div>
+    <div class="card"><div class="lbl" data-t="availTools"></div><div id="toolPick"></div></div>
     <div class="spacer"></div>
   </section>
 </main>
@@ -95,14 +96,14 @@
 <div class="busy" id="busy"><div class="busy-box"><div class="spin"></div><div data-t="planning"></div><div class="prog"><i id="busyBar"></i></div></div></div>
 <div class="toast" id="toast"></div>
 
-<script src="js/geom.js?v=12"></script>
-<script src="js/i18n.js?v=12"></script>
-<script src="js/tools.js?v=12"></script>
-<script src="js/model.js?v=12"></script>
-<script src="js/planner.js?v=12"></script>
-<script src="js/render3d.js?v=12"></script>
-<script src="js/dxf.js?v=12"></script>
-<script src="js/views.js?v=12"></script>
-<script src="js/app.js?v=12"></script>
+<script src="js/geom.js?v=13"></script>
+<script src="js/i18n.js?v=13"></script>
+<script src="js/tools.js?v=13"></script>
+<script src="js/model.js?v=13"></script>
+<script src="js/planner.js?v=13"></script>
+<script src="js/render3d.js?v=13"></script>
+<script src="js/dxf.js?v=13"></script>
+<script src="js/views.js?v=13"></script>
+<script src="js/app.js?v=13"></script>
 </body>
 </html>

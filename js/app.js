@@ -278,6 +278,7 @@
   let chkView = null, chkGeo = null, chkDims = null;
   function renderCheck() {
     const D = S.D; if (!D) return;
+    bindAvail($('#availChk'), false);
     if (!chkView) {
       chkView = new R3D.View($('#cvCheck'));
       chkView.onChange = drawCheck;
@@ -561,29 +562,52 @@
     $('#setupList').innerHTML = groups.map((g, i) => `<div class="setup-item"><span class="no">${i + 1}</span><div><b>${esc(g.punch.name)} + ${esc(g.die.name)}</b>
       <small>${T('steps')}: ${g.steps.join(', ')} · ${T('punch')} ${esc(segText(g.seg))}</small></div></div>`).join('');
   }
-  function renderToolPick() {
-    const cur = S.part.tool || {}, L = Tools.lib, t = +S.part.t;
-    const pun = L.punches.filter(p => p.on && (p.kind === 'gooseneck' || p.kind === 'acute'));
-    const dies = L.dies.filter(d => d.on && d.kind === 'v');
-    const opt = (v, l, c) => `<option value="${v}" ${c === v ? 'selected' : ''}>${esc(l)}</option>`;
-    const used = new Set(S.plan.steps.map(s => s.die.id));
-    $('#toolPick').innerHTML = `<div class="row">
-      <label>${T('punch')}<select class="txt" id="tpPunch">${opt('auto', T('toolAuto'), cur.punch || 'auto')}${pun.map(p => opt(p.id, p.name, cur.punch)).join('')}</select></label>
-      <label>${T('die')}<select class="txt" id="tpDie">${opt('auto', T('toolAuto'), cur.die || 'auto')}${dies.map(d => opt(d.id, d.name + (d.V < 4 * t ? ' ⚠' : '') + (used.has(d.id) ? ' ✓' : ''), cur.die)).join('')}</select></label></div>
-      <p class="hint">${T('toolNote')}</p>
-      <button class="btn primary big" id="tpGo">${T('regen')}</button>`;
-    $('#tpGo').onclick = async () => {
-      const np = $('#tpPunch').value, nd = $('#tpDie').value;
-      if ((cur.punch || 'auto') === np && (cur.die || 'auto') === nd && !Object.keys(S.part.stepTool || {}).length) { toast(T('toolSame')); return; }
-      const w0 = S.D.flat.w, h0 = S.D.flat.h;
-      S.part.tool = { punch: np, die: nd }; S.part.stepTool = {}; S.part.seqOrder = null; savePart(); derive();
-      if (!S.D) return;
-      S.plan = null; await renderSim();
-      const w1 = S.D.flat.w, h1 = S.D.flat.h;
-      toast(Math.abs(w1 - w0) + Math.abs(h1 - h0) > 0.05 ? T('flatChanged', { v: f1(w1) + ' × ' + f1(h1) }) : T('toolChanged'));
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+  // ---- available tools (tick chips), shown on Check and Simulate ----
+  function availHtml(withBtn) {
+    const L = Tools.lib, av = S.part.avail || {};
+    const pun = L.punches.filter(p => p.on && Model.isChoice(p)), dies = L.dies.filter(d => d.on && Model.isChoice(d));
+    const used = withBtn && S.plan ? new Set(S.plan.steps.flatMap(s => [s.punch.id, s.die.id])) : new Set();
+    const chip = (k, x) => { const on = !av[k] || av[k].includes(x.id);
+      return `<button class="chip tc tick ${on ? 'on' : ''}" data-k="${k}" data-id="${x.id}">${on ? '☑' : '☐'} ${esc(shortName(x.name))}${used.has(x.id) ? `<small>● ${T('usedMark')}</small>` : ''}</button>`; };
+    return `<small class="tl">${T('punch')}</small><div class="chips tchips">${pun.map(p => chip('punches', p)).join('')}</div>
+      <small class="tl">${T('die')}</small><div class="chips tchips">${dies.map(d => chip('dies', d)).join('')}</div>
+      <p class="hint">${T('availNote')}</p>${withBtn ? `<button class="btn primary big" id="tpGo">${T('regen')}</button>` : ''}`;
+  }
+  function bindAvail(el, withBtn) {
+    el.innerHTML = availHtml(withBtn);
+    el.onclick = async e => {
+      const c = e.target.closest('button'); if (!c) return;
+      if (c.id === 'tpGo') return regenAvail();
+      const L = Tools.lib, k = c.dataset.k;
+      const all = (k === 'punches' ? L.punches : L.dies).filter(x => x.on && Model.isChoice(x)).map(x => x.id);
+      const av = Object.assign({}, S.part.avail);
+      let cur = av[k] ? av[k].slice() : all.slice();
+      cur = cur.includes(c.dataset.id) ? cur.filter(i => i !== c.dataset.id) : cur.concat(c.dataset.id);
+      if (!cur.length) { toast(T('needOne')); return; }
+      av[k] = cur.length === all.length ? undefined : cur;
+      S.part.avail = (av.punches || av.dies) ? av : undefined;
+      savePart();
+      if (withBtn) bindAvail(el, withBtn);
+      else { derive(); renderCheck(); } // flat length may change with the die
     };
   }
+  async function regenAvail() {
+    // drop per-step picks of tools that are no longer ticked; allow reordering
+    const { P, Dz } = Model.availTools(S.part), ids = new Set(P.concat(Dz).map(x => x.id));
+    const st = {};
+    for (const [bid, v] of Object.entries(S.part.stepTool || {})) {
+      const n = {}; if (v.punch && ids.has(v.punch)) n.punch = v.punch; if (v.die && ids.has(v.die)) n.die = v.die;
+      if (n.punch || n.die) st[bid] = n;
+    }
+    S.part.stepTool = st; S.part.seqOrder = null; S.part.tool = undefined;
+    const w0 = S.D.flat.w, h0 = S.D.flat.h;
+    savePart(); derive(); if (!S.D) return;
+    S.plan = null; await renderSim();
+    const w1 = S.D.flat.w, h1 = S.D.flat.h;
+    toast(Math.abs(w1 - w0) + Math.abs(h1 - h0) > 0.05 ? T('flatChanged', { v: f1(w1) + ' × ' + f1(h1) }) : T('toolChanged'));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function renderToolPick() { bindAvail($('#toolPick'), true); }
   function simEvents() {
     $('#simTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setSimView(b.dataset.v); });
     $('#pPlay').addEventListener('click', () => { S.playing ? pause() : play(); });

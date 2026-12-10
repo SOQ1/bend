@@ -20,12 +20,19 @@ const Model = (() => {
     };
   }
 
-  // tool choice: the part's own pick (chosen on the simulate screen) wins over the library preference
-  // priority: this bend's own pick (step card) > part pick (Choose your tools) > library preference
+  // priority: this bend's own pick (step card) > library preference
   function toolPref(part, bid) {
-    const L = Tools.lib.prefs, o = (part && part.tool) || {}, b = (part && part.stepTool && bid && part.stepTool[bid]) || {};
-    const pick = (k, lk) => b[k] && b[k] !== 'auto' ? b[k] : o[k] && o[k] !== 'auto' ? o[k] : L[lk];
+    const L = Tools.lib.prefs, b = (part && part.stepTool && bid && part.stepTool[bid]) || {};
+    const pick = (k, lk) => b[k] && b[k] !== 'auto' ? b[k] : L[lk];
     return { punchPref: pick('punch', 'punchPref'), diePref: pick('die', 'diePref') };
+  }
+  // tools the operator ticked as available (gooseneck/acute punches, V-dies). Hem and radius tools are always available.
+  const isChoice = x => x.kind === 'gooseneck' || x.kind === 'acute' || x.kind === 'v';
+  function availTools(part) {
+    const a = (part && part.avail) || {};
+    const okP = p => !isChoice(p) || !a.punches || a.punches.includes(p.id);
+    const okD = d => !isChoice(d) || !a.dies || a.dies.includes(d.id);
+    return { P: Tools.punches().filter(okP), Dz: Tools.dies().filter(okD) };
   }
 
   const kFactor = (r, t) => {
@@ -36,7 +43,7 @@ const Model = (() => {
   // ------- tool choice per bend -------
   function chooseTooling(part, fl, flatHint, bid) {
     const t = part.t, mat = Tools.mat(part.material), pref = toolPref(part, bid);
-    const P = Tools.punches(), Dz = Tools.dies();
+    const { P, Dz } = availTools(part);
     if (fl.type === 'radius') {
       const rp = P.filter(p => p.kind === 'radius');
       let best = null; for (const p of rp) if (!best || Math.abs(p.tipR - fl.radius) < Math.abs(best.tipR - fl.radius)) best = p;
@@ -59,6 +66,7 @@ const Model = (() => {
     if (flatHint && flatHint < 0.72 * die.V) warn = 'shortFlange';
     else if (forcedDie && die.V < 4 * t) warn = 'dieOdd';
     let gp = P.filter(p => p.kind === 'gooseneck');
+    if (!gp.length) gp = P.filter(p => p.kind === 'acute');
     if (pref.punchPref !== 'auto') { const f = P.find(p => p.id === pref.punchPref); if (f && (f.kind !== 'gooseneck' || f.tipR <= Math.max(0.25 * die.V, 0.25))) gp = [f]; }
     let punch = null; best = Infinity;
     for (const p of gp) {
@@ -267,5 +275,5 @@ const Model = (() => {
     return { P, aB, uj, m0, g, S3, len: ch.len };
   }
 
-  return { EDGES, FRAME, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor, toolPref };
+  return { EDGES, FRAME, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor, toolPref, availTools, isChoice };
 })();

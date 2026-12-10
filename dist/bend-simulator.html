@@ -278,6 +278,7 @@ canvas.dxfpv { width: 100%; height: 260px; display: block; background: #fff; bor
       <div class="row-between"><div class="lbl" data-t="flat"></div><button class="btn small" id="btnDxf" data-t="dxf"></button></div>
       <canvas id="cvFlat" class="flat"></canvas>
     </div>
+    <div class="card"><div class="lbl" data-t="availTools"></div><div id="availChk"></div></div>
     <label class="card check-ok"><input type="checkbox" id="chkMatch"><span><b data-t="matchOk"></b><small data-t="matchQ"></small></span></label>
     <div class="spacer"></div>
     <div class="bar"><button class="btn big" id="btnBackEdit">← <span data-t="edit"></span></button><button class="btn primary big" id="btnGenerate"><span data-t="generate"></span> ▶</button></div>
@@ -302,7 +303,7 @@ canvas.dxfpv { width: 100%; height: 260px; display: block; background: #fff; bor
     <div class="card step-card" id="stepCard"></div>
     <div class="card"><div class="lbl" data-t="setup"></div><div id="setupList"></div></div>
     <div class="card"><div class="lbl" data-t="stepsList"></div><div id="stepsList" class="steps-list"></div></div>
-    <div class="card"><div class="lbl" data-t="chooseTools"></div><div id="toolPick"></div></div>
+    <div class="card"><div class="lbl" data-t="availTools"></div><div id="toolPick"></div></div>
     <div class="spacer"></div>
   </section>
 </main>
@@ -470,6 +471,8 @@ const I18N = {
     fixedTools: 'Hem closing / radius bend: tools are fixed',
     why_hit: 'collides', why_tip: 'tip too big', why_small: 'V too small', why_flangeShort: 'flange short',
     why_gaugeFar: 'past gauge', why_punchNoFit: 'no length', why_overForce: 'over tonnage', why_bad: 'not possible',
+    availTools: 'Tools you have — tap to tick', availNote: 'The plan uses only ticked punches and V-dies and picks the best one for each step. Hem and R20/R25 radius tools are used automatically.',
+    needOne: 'Keep at least one punch and one V-die ticked', why_notAvail: 'not ticked', usedMark: 'used in plan',
     chooseTools: 'Choose your tools', regen: 'Generate with these tools', toolAuto: 'Auto (best fit)',
     toolNote: 'Applies to all steps and clears per-step picks. Hem closing and R20/R25 radius bends keep their own tools. Changing the die changes the bend radius, so the flat length is recalculated.',
     toolSame: 'Already generated with these tools', toolChanged: 'New sequence generated', flatChanged: 'Flat length changed: {v}',
@@ -527,6 +530,8 @@ const I18N = {
     fixedTools: 'Хумих / радиус нугалаа: хутга тогтмол',
     why_hit: 'мөргөлдөнө', why_tip: 'үзүүр том', why_small: 'V жижиг', why_flangeShort: 'нугалаа богино',
     why_gaugeFar: 'зогсоолоос хол', why_punchNoFit: 'урт таарахгүй', why_overForce: 'хүч хэтэрнэ', why_bad: 'боломжгүй',
+    availTools: 'Байгаа хутгууд — дарж сонго', availNote: 'Зөвхөн сонгосон дээд болон V доод хутгыг ашиглаж, алхам бүрт хамгийн тохиромжтойг нь сонгоно. Хумих болон R20/R25 радиус хутга автоматаар орно.',
+    needOne: 'Дор хаяж нэг дээд, нэг доод хутга сонгоно уу', why_notAvail: 'сонгоогүй', usedMark: 'ашиглагдсан',
     chooseTools: 'Хутгаа сонгох', regen: 'Энэ хутгаар дахин тооцоолох', toolAuto: 'Авто (тохиромжтой)',
     toolNote: 'Бүх алхамд хэрэглэгдэж, алхам тус бүрийн сонголтыг цэвэрлэнэ. Хумих болон R20/R25 радиус нугалаа өөрийн хутгаа ашиглана. Доод хутга солиход нугалааны радиус өөрчлөгдөж, задлалын урт дахин тооцоологдоно.',
     toolSame: 'Энэ хутгаар аль хэдийн тооцоолсон', toolChanged: 'Шинэ дараалал гарлаа', flatChanged: 'Задлалын урт өөрчлөгдлөө: {v}',
@@ -722,12 +727,19 @@ const Model = (() => {
     };
   }
 
-  // tool choice: the part's own pick (chosen on the simulate screen) wins over the library preference
-  // priority: this bend's own pick (step card) > part pick (Choose your tools) > library preference
+  // priority: this bend's own pick (step card) > library preference
   function toolPref(part, bid) {
-    const L = Tools.lib.prefs, o = (part && part.tool) || {}, b = (part && part.stepTool && bid && part.stepTool[bid]) || {};
-    const pick = (k, lk) => b[k] && b[k] !== 'auto' ? b[k] : o[k] && o[k] !== 'auto' ? o[k] : L[lk];
+    const L = Tools.lib.prefs, b = (part && part.stepTool && bid && part.stepTool[bid]) || {};
+    const pick = (k, lk) => b[k] && b[k] !== 'auto' ? b[k] : L[lk];
     return { punchPref: pick('punch', 'punchPref'), diePref: pick('die', 'diePref') };
+  }
+  // tools the operator ticked as available (gooseneck/acute punches, V-dies). Hem and radius tools are always available.
+  const isChoice = x => x.kind === 'gooseneck' || x.kind === 'acute' || x.kind === 'v';
+  function availTools(part) {
+    const a = (part && part.avail) || {};
+    const okP = p => !isChoice(p) || !a.punches || a.punches.includes(p.id);
+    const okD = d => !isChoice(d) || !a.dies || a.dies.includes(d.id);
+    return { P: Tools.punches().filter(okP), Dz: Tools.dies().filter(okD) };
   }
 
   const kFactor = (r, t) => {
@@ -738,7 +750,7 @@ const Model = (() => {
   // ------- tool choice per bend -------
   function chooseTooling(part, fl, flatHint, bid) {
     const t = part.t, mat = Tools.mat(part.material), pref = toolPref(part, bid);
-    const P = Tools.punches(), Dz = Tools.dies();
+    const { P, Dz } = availTools(part);
     if (fl.type === 'radius') {
       const rp = P.filter(p => p.kind === 'radius');
       let best = null; for (const p of rp) if (!best || Math.abs(p.tipR - fl.radius) < Math.abs(best.tipR - fl.radius)) best = p;
@@ -761,6 +773,7 @@ const Model = (() => {
     if (flatHint && flatHint < 0.72 * die.V) warn = 'shortFlange';
     else if (forcedDie && die.V < 4 * t) warn = 'dieOdd';
     let gp = P.filter(p => p.kind === 'gooseneck');
+    if (!gp.length) gp = P.filter(p => p.kind === 'acute');
     if (pref.punchPref !== 'auto') { const f = P.find(p => p.id === pref.punchPref); if (f && (f.kind !== 'gooseneck' || f.tipR <= Math.max(0.25 * die.V, 0.25))) gp = [f]; }
     let punch = null; best = Infinity;
     for (const p of gp) {
@@ -969,7 +982,7 @@ const Model = (() => {
     return { P, aB, uj, m0, g, S3, len: ch.len };
   }
 
-  return { EDGES, FRAME, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor, toolPref };
+  return { EDGES, FRAME, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor, toolPref, availTools, isChoice };
 })();
 
 </script>
@@ -994,7 +1007,7 @@ const Planner = (() => {
   }
 
   function punchCands(D, op) {
-    const b = op.bend, P = Tools.punches();
+    const b = op.bend, P = Model.availTools(D.part).P;
     if (op.kind === 'close') { const h = P.find(p => p.kind === 'hem'); return [h || b.tool.punch]; }
     if (b.type === 'radius') return [b.tool.punch];
     const list = [b.tool.punch];
@@ -1272,15 +1285,18 @@ const Planner = (() => {
     }
     const out = { fixed, rec, punches: [], dies: [] };
     if (fixed) return out;
+    const AV = Model.availTools(D.part);
     for (const p of Tools.punches().filter(p => p.kind === 'gooseneck' || p.kind === 'acute')) {
       let why = null;
-      if (!tipFits(p, st.die)) why = 'tip';
+      if (!AV.P.includes(p)) why = 'notAvail';
+      else if (!tipFits(p, st.die)) why = 'tip';
       else if (p !== st.punch) why = reasonOf(evalOp(D, op, st.before, p, 'back'), true);
       out.punches.push({ tool: p, ok: !why, why });
     }
     for (const d of Tools.dies().filter(d => d.kind === 'v')) {
       let why = null;
-      if (d.V < 2.5 * t) why = 'small';
+      if (!AV.Dz.includes(d)) why = 'notAvail';
+      else if (d.V < 2.5 * t) why = 'small';
       else if (d !== st.die) {
         const p2 = JSON.parse(JSON.stringify(D.part));
         p2.stepTool = Object.assign({}, p2.stepTool, { [b.id]: Object.assign({}, cur, { die: d.id }) });
@@ -2353,6 +2369,7 @@ const Views = (() => {
   let chkView = null, chkGeo = null, chkDims = null;
   function renderCheck() {
     const D = S.D; if (!D) return;
+    bindAvail($('#availChk'), false);
     if (!chkView) {
       chkView = new R3D.View($('#cvCheck'));
       chkView.onChange = drawCheck;
@@ -2636,29 +2653,52 @@ const Views = (() => {
     $('#setupList').innerHTML = groups.map((g, i) => `<div class="setup-item"><span class="no">${i + 1}</span><div><b>${esc(g.punch.name)} + ${esc(g.die.name)}</b>
       <small>${T('steps')}: ${g.steps.join(', ')} · ${T('punch')} ${esc(segText(g.seg))}</small></div></div>`).join('');
   }
-  function renderToolPick() {
-    const cur = S.part.tool || {}, L = Tools.lib, t = +S.part.t;
-    const pun = L.punches.filter(p => p.on && (p.kind === 'gooseneck' || p.kind === 'acute'));
-    const dies = L.dies.filter(d => d.on && d.kind === 'v');
-    const opt = (v, l, c) => `<option value="${v}" ${c === v ? 'selected' : ''}>${esc(l)}</option>`;
-    const used = new Set(S.plan.steps.map(s => s.die.id));
-    $('#toolPick').innerHTML = `<div class="row">
-      <label>${T('punch')}<select class="txt" id="tpPunch">${opt('auto', T('toolAuto'), cur.punch || 'auto')}${pun.map(p => opt(p.id, p.name, cur.punch)).join('')}</select></label>
-      <label>${T('die')}<select class="txt" id="tpDie">${opt('auto', T('toolAuto'), cur.die || 'auto')}${dies.map(d => opt(d.id, d.name + (d.V < 4 * t ? ' ⚠' : '') + (used.has(d.id) ? ' ✓' : ''), cur.die)).join('')}</select></label></div>
-      <p class="hint">${T('toolNote')}</p>
-      <button class="btn primary big" id="tpGo">${T('regen')}</button>`;
-    $('#tpGo').onclick = async () => {
-      const np = $('#tpPunch').value, nd = $('#tpDie').value;
-      if ((cur.punch || 'auto') === np && (cur.die || 'auto') === nd && !Object.keys(S.part.stepTool || {}).length) { toast(T('toolSame')); return; }
-      const w0 = S.D.flat.w, h0 = S.D.flat.h;
-      S.part.tool = { punch: np, die: nd }; S.part.stepTool = {}; S.part.seqOrder = null; savePart(); derive();
-      if (!S.D) return;
-      S.plan = null; await renderSim();
-      const w1 = S.D.flat.w, h1 = S.D.flat.h;
-      toast(Math.abs(w1 - w0) + Math.abs(h1 - h0) > 0.05 ? T('flatChanged', { v: f1(w1) + ' × ' + f1(h1) }) : T('toolChanged'));
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+  // ---- available tools (tick chips), shown on Check and Simulate ----
+  function availHtml(withBtn) {
+    const L = Tools.lib, av = S.part.avail || {};
+    const pun = L.punches.filter(p => p.on && Model.isChoice(p)), dies = L.dies.filter(d => d.on && Model.isChoice(d));
+    const used = withBtn && S.plan ? new Set(S.plan.steps.flatMap(s => [s.punch.id, s.die.id])) : new Set();
+    const chip = (k, x) => { const on = !av[k] || av[k].includes(x.id);
+      return `<button class="chip tc tick ${on ? 'on' : ''}" data-k="${k}" data-id="${x.id}">${on ? '☑' : '☐'} ${esc(shortName(x.name))}${used.has(x.id) ? `<small>● ${T('usedMark')}</small>` : ''}</button>`; };
+    return `<small class="tl">${T('punch')}</small><div class="chips tchips">${pun.map(p => chip('punches', p)).join('')}</div>
+      <small class="tl">${T('die')}</small><div class="chips tchips">${dies.map(d => chip('dies', d)).join('')}</div>
+      <p class="hint">${T('availNote')}</p>${withBtn ? `<button class="btn primary big" id="tpGo">${T('regen')}</button>` : ''}`;
+  }
+  function bindAvail(el, withBtn) {
+    el.innerHTML = availHtml(withBtn);
+    el.onclick = async e => {
+      const c = e.target.closest('button'); if (!c) return;
+      if (c.id === 'tpGo') return regenAvail();
+      const L = Tools.lib, k = c.dataset.k;
+      const all = (k === 'punches' ? L.punches : L.dies).filter(x => x.on && Model.isChoice(x)).map(x => x.id);
+      const av = Object.assign({}, S.part.avail);
+      let cur = av[k] ? av[k].slice() : all.slice();
+      cur = cur.includes(c.dataset.id) ? cur.filter(i => i !== c.dataset.id) : cur.concat(c.dataset.id);
+      if (!cur.length) { toast(T('needOne')); return; }
+      av[k] = cur.length === all.length ? undefined : cur;
+      S.part.avail = (av.punches || av.dies) ? av : undefined;
+      savePart();
+      if (withBtn) bindAvail(el, withBtn);
+      else { derive(); renderCheck(); } // flat length may change with the die
     };
   }
+  async function regenAvail() {
+    // drop per-step picks of tools that are no longer ticked; allow reordering
+    const { P, Dz } = Model.availTools(S.part), ids = new Set(P.concat(Dz).map(x => x.id));
+    const st = {};
+    for (const [bid, v] of Object.entries(S.part.stepTool || {})) {
+      const n = {}; if (v.punch && ids.has(v.punch)) n.punch = v.punch; if (v.die && ids.has(v.die)) n.die = v.die;
+      if (n.punch || n.die) st[bid] = n;
+    }
+    S.part.stepTool = st; S.part.seqOrder = null; S.part.tool = undefined;
+    const w0 = S.D.flat.w, h0 = S.D.flat.h;
+    savePart(); derive(); if (!S.D) return;
+    S.plan = null; await renderSim();
+    const w1 = S.D.flat.w, h1 = S.D.flat.h;
+    toast(Math.abs(w1 - w0) + Math.abs(h1 - h0) > 0.05 ? T('flatChanged', { v: f1(w1) + ' × ' + f1(h1) }) : T('toolChanged'));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function renderToolPick() { bindAvail($('#toolPick'), true); }
   function simEvents() {
     $('#simTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setSimView(b.dataset.v); });
     $('#pPlay').addEventListener('click', () => { S.playing ? pause() : play(); });

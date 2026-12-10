@@ -21,13 +21,13 @@ A press brake bending simulator for phones. It runs in the browser with no serve
    - collisions (punch, ram/clamp, die, table), shown in red
    - every bend is done from the front of the machine: the operator holds the part body, and the flange goes to the backgauge
 4. **Tools for this step** (in each step card). The recommended punch and die are marked ★. Tools that work for this step can be tapped; tools that won't work are grey and show why (collides, flange short, V too small, tip too big, past gauge, over tonnage). Picking a tool keeps the bend order and recalculates the steps (and the flat length if the die changed). Steps with your own pick show ✎ in the step list; *Use recommended* undoes it.
-5. **Choose your tools** (bottom of the Simulate screen). Pick a punch (R3.0, R0.5, R0.2, acute) and/or a V-die, or leave Auto, then tap *Generate with these tools*. This applies to every step and clears per-step picks. The choice is saved with the part. Changing the die changes the inner radius, so the flat length is recalculated. Hem closing and R20/R25 radius bends always keep their own tools.
+5. **Tools you have** (Check screen, and bottom of the Simulate screen). Tick the punches (R3.0, R0.5, R0.2, acute) and V-dies you have available. The plan uses only the ticked ones and picks the best for each step; on Simulate, tap *Generate with these tools* after changing ticks. The ticks are saved with the part. Hem and R20/R25 radius tools are always used automatically. Unticked tools show as grey *not ticked* in the step cards.
 
 ## Calculation model (summary)
 
 - **Flat length:** straight = L − setback at each end. The setback is tan(θ/2)·(r+t) when θ ≤ 90°, otherwise (r+t). Each bend adds θ·(r + K·t), with K = 0.5 − 0.18·e^(−0.6·r/t). You can override K under Menu → Tools.
 - **Inner radius:** air bending gives r = 0.16·V for steel/galv, 0.21·V for stainless and 0.14·V for aluminium, but never less than the punch tip radius. Radius bends use the R20/R25 set.
-- **Die choice:** your pick on the Simulate screen wins. On Auto it aims for V ≈ 8·t, needs the flange to be at least 0.72·V, and penalizes V below 4·t. The punch tip radius is matched to t and must fit the V.
+- **Die choice:** only ticked dies are considered; a per-step pick wins. Otherwise it aims for V ≈ 8·t, needs the flange to be at least 0.72·V, and penalizes V below 4·t. The punch tip radius is matched to t and must fit the V.
 - **Force:** 68·t²/V·(UTS/450) t/m. Hem flattening is about 5× that.
 - **Hem:** pre-bend in the V die to the die angle, then close with the hemming punch.
 - **Sequence:** beam search. Each candidate step is checked for collisions at 50% and 100% of the bend against your tool shapes, the clamp, the die holder and the backgauge range.
