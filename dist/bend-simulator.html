@@ -216,6 +216,14 @@ canvas.dxfpv { width: 100%; height: 260px; display: block; background: #fff; bor
 #toolPick select { width: 100%; height: 48px; border-radius: 10px; font-size: 16px; }
 #toolPick .btn { width: 100%; margin-top: 10px; }
 
+.step-tools { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.step-tools .tl { display: block; margin: 8px 0 4px; font-weight: 700; color: #475569; font-size: 12px; }
+.tchips { gap: 6px; }
+.chip.tc { min-height: 46px; min-width: 58px; padding: 0 10px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+.chip.tc small { font-size: 10px; font-weight: 600; }
+.chip.tc:disabled { background: #f1f5f9; color: #a8b0bc; border-color: #e5e7eb; cursor: not-allowed; }
+.step-tools .hint { margin-top: 6px; }
+
 </style>
 </head>
 <body>
@@ -457,8 +465,13 @@ const I18N = {
     flangeBack: 'Flange to backgauge', flangeFront: 'Flange toward you (body to backgauge)',
     filmUp: 'Film faces up (punch side)', filmDown: 'Film faces down (die side)',
     springback: 'Program ≈ {a}° (springback ~{s}°, check first piece)',
+    stepTools: 'Tools for this step', recTool: 'recommended', useRec: 'Use recommended',
+    greyNote: '★ recommended · grey = will not work for this step',
+    fixedTools: 'Hem closing / radius bend: tools are fixed',
+    why_hit: 'collides', why_tip: 'tip too big', why_small: 'V too small', why_flangeShort: 'flange short',
+    why_gaugeFar: 'past gauge', why_punchNoFit: 'no length', why_overForce: 'over tonnage', why_bad: 'not possible',
     chooseTools: 'Choose your tools', regen: 'Generate with these tools', toolAuto: 'Auto (best fit)',
-    toolNote: 'Hem closing and R20/R25 radius bends keep their own tools. Changing the die changes the bend radius, so the flat length is recalculated.',
+    toolNote: 'Applies to all steps and clears per-step picks. Hem closing and R20/R25 radius bends keep their own tools. Changing the die changes the bend radius, so the flat length is recalculated.',
     toolSame: 'Already generated with these tools', toolChanged: 'New sequence generated', flatChanged: 'Flat length changed: {v}',
     w_dieOdd: 'Chosen die V is smaller than 4 × thickness (high force, marks)',
     setup: 'Tool setups', stepsList: 'All steps', done: 'Finished part', allOk: 'Sequence OK — no collisions',
@@ -509,8 +522,13 @@ const I18N = {
     flangeBack: 'Нугалаа арын зогсоол руу', flangeFront: 'Нугалаа өөр лүүгээ (их бие ар тал руу)',
     filmUp: 'Хальс дээшээ (хутганы тал)', filmDown: 'Хальс доошоо (доод хутганы тал)',
     springback: 'Програм ≈ {a}° (буцалт ~{s}°, эхний эдээр шалга)',
+    stepTools: 'Энэ алхмын хутга', recTool: 'санал болгосон', useRec: 'Санал болгосныг ашиглах',
+    greyNote: '★ санал болгосон · саарал = энэ алхамд болохгүй',
+    fixedTools: 'Хумих / радиус нугалаа: хутга тогтмол',
+    why_hit: 'мөргөлдөнө', why_tip: 'үзүүр том', why_small: 'V жижиг', why_flangeShort: 'нугалаа богино',
+    why_gaugeFar: 'зогсоолоос хол', why_punchNoFit: 'урт таарахгүй', why_overForce: 'хүч хэтэрнэ', why_bad: 'боломжгүй',
     chooseTools: 'Хутгаа сонгох', regen: 'Энэ хутгаар дахин тооцоолох', toolAuto: 'Авто (тохиромжтой)',
-    toolNote: 'Хумих болон R20/R25 радиус нугалаа өөрийн хутгаа ашиглана. Доод хутга солиход нугалааны радиус өөрчлөгдөж, задлалын урт дахин тооцоологдоно.',
+    toolNote: 'Бүх алхамд хэрэглэгдэж, алхам тус бүрийн сонголтыг цэвэрлэнэ. Хумих болон R20/R25 радиус нугалаа өөрийн хутгаа ашиглана. Доод хутга солиход нугалааны радиус өөрчлөгдөж, задлалын урт дахин тооцоологдоно.',
     toolSame: 'Энэ хутгаар аль хэдийн тооцоолсон', toolChanged: 'Шинэ дараалал гарлаа', flatChanged: 'Задлалын урт өөрчлөгдлөө: {v}',
     w_dieOdd: 'Сонгосон доод хутганы V нь 4 × зузаанаас бага (их хүч, ул мөр)',
     setup: 'Хутганы тохируулга', stepsList: 'Бүх алхам', done: 'Бэлэн эд', allOk: 'Дараалал зөв — мөргөлдөөнгүй',
@@ -705,9 +723,11 @@ const Model = (() => {
   }
 
   // tool choice: the part's own pick (chosen on the simulate screen) wins over the library preference
-  function toolPref(part) {
-    const L = Tools.lib.prefs, o = (part && part.tool) || {};
-    return { punchPref: o.punch && o.punch !== 'auto' ? o.punch : L.punchPref, diePref: o.die && o.die !== 'auto' ? o.die : L.diePref };
+  // priority: this bend's own pick (step card) > part pick (Choose your tools) > library preference
+  function toolPref(part, bid) {
+    const L = Tools.lib.prefs, o = (part && part.tool) || {}, b = (part && part.stepTool && bid && part.stepTool[bid]) || {};
+    const pick = (k, lk) => b[k] && b[k] !== 'auto' ? b[k] : o[k] && o[k] !== 'auto' ? o[k] : L[lk];
+    return { punchPref: pick('punch', 'punchPref'), diePref: pick('die', 'diePref') };
   }
 
   const kFactor = (r, t) => {
@@ -716,8 +736,8 @@ const Model = (() => {
   };
 
   // ------- tool choice per bend -------
-  function chooseTooling(part, fl, flatHint) {
-    const t = part.t, mat = Tools.mat(part.material), pref = toolPref(part);
+  function chooseTooling(part, fl, flatHint, bid) {
+    const t = part.t, mat = Tools.mat(part.material), pref = toolPref(part, bid);
     const P = Tools.punches(), Dz = Tools.dies();
     if (fl.type === 'radius') {
       const rp = P.filter(p => p.kind === 'radius');
@@ -741,7 +761,7 @@ const Model = (() => {
     if (flatHint && flatHint < 0.72 * die.V) warn = 'shortFlange';
     else if (forcedDie && die.V < 4 * t) warn = 'dieOdd';
     let gp = P.filter(p => p.kind === 'gooseneck');
-    if (pref.punchPref !== 'auto') { const f = P.find(p => p.id === pref.punchPref); if (f) gp = [f]; }
+    if (pref.punchPref !== 'auto') { const f = P.find(p => p.id === pref.punchPref); if (f && (f.kind !== 'gooseneck' || f.tipR <= Math.max(0.25 * die.V, 0.25))) gp = [f]; }
     let punch = null; best = Infinity;
     for (const p of gp) {
       let s = Math.abs(Math.log(Math.max(p.tipR, 0.3) / t));
@@ -767,7 +787,7 @@ const Model = (() => {
       const ch = { E, ...FRAME[E], bends: [], straights: [], len: 0, O: null };
       fls.forEach((fl, i) => {
         const L = +fl.len;
-        const tool = chooseTooling(part, fl, L);
+        const tool = chooseTooling(part, fl, L, E + i);
         let theta, r = tool.r, type = fl.type;
         if (type === 'hem') { theta = 180; r = Math.max(0.01, (+fl.gap || 0) / 2); }
         else theta = G.clamp(180 - (+fl.angle || 90), 0.5, 179);
@@ -978,7 +998,7 @@ const Planner = (() => {
     if (op.kind === 'close') { const h = P.find(p => p.kind === 'hem'); return [h || b.tool.punch]; }
     if (b.type === 'radius') return [b.tool.punch];
     const list = [b.tool.punch];
-    if (Model.toolPref(D.part).punchPref === 'auto') {
+    if (Model.toolPref(D.part, b.id).punchPref === 'auto') {
       P.filter(p => p.kind === 'gooseneck' && p !== b.tool.punch && p.tipR <= Math.max(0.25 * b.tool.die.V, 0.25)).forEach(p => list.push(p));
       P.filter(p => p.kind === 'acute').forEach(p => list.push(p));
     }
@@ -1160,9 +1180,11 @@ const Planner = (() => {
   }
 
   // ------ beam search ------
-  async function plan(D, onProgress) {
+  async function plan(D, onProgress, order) {
     const ops = makeOps(D);
     const N = ops.length;
+    // fixed order (user changed a step's tool): only re-evaluate tools, keep the sequence
+    if (order && (order.length !== N || !order.every(id => ops.some(o => o.id === id)))) order = null;
     if (!N) return { steps: [], ok: true, ops };
     const cache = new Map();
     const stateOf = done => { const s = {}; for (const op of ops) if (done.has(op.id)) s[op.bend.id] = Math.max(s[op.bend.id] || 0, op.target); return s; };
@@ -1184,7 +1206,7 @@ const Planner = (() => {
     for (let stepI = 0; stepI < N; stepI++) {
       const next = [];
       for (const node of beam) {
-        const cands = ops.filter(o => !node.done.has(o.id) && (!o.dep || node.done.has(o.dep)));
+        const cands = order ? [ops.find(o => o.id === order[stepI])] : ops.filter(o => !node.done.has(o.id) && (!o.dep || node.done.has(o.dep)));
         for (const op of cands) {
           const opts = options(node.done, op); evals++;
           // order penalty: an unbent outer bend in same chain
@@ -1229,6 +1251,54 @@ const Planner = (() => {
     return { steps, ok: steps.every(s => s.ok), ops, final: state };
   }
 
+  // ------ which tools can do this step (for the step card picker) ------
+  const tipFits = (p, die) => p.kind !== 'gooseneck' || p.tipR <= Math.max(0.25 * die.V, 0.25);
+  function reasonOf(r, skipShort) {
+    const c = r.issues.map(i => i.code).filter(x => !(skipShort && x === 'flangeShort'));
+    if (c.some(x => /^hit/.test(x))) return 'hit';
+    for (const k of ['gaugeFar', 'punchNoFit', 'overForce', 'flangeShort']) if (c.includes(k)) return k;
+    return r.ok || skipShort ? null : 'bad';
+  }
+  function toolOptions(D, st) {
+    const op = st.op, b = op.bend, t = D.t;
+    const fixed = op.kind === 'close' || b.type === 'radius';
+    const cur = (D.part.stepTool || {})[b.id] || {};
+    // recommended = what auto would choose for this bend
+    let rec = { punch: st.punch.id, die: st.die.id };
+    if (cur.punch || cur.die) {
+      const p2 = JSON.parse(JSON.stringify(D.part)); delete p2.stepTool[b.id];
+      const D2 = Model.derive(p2), b2 = D2.bends.find(x => x.id === b.id);
+      if (b2) rec = { punch: b2.tool.punch.id, die: b2.tool.die.id };
+    }
+    const out = { fixed, rec, punches: [], dies: [] };
+    if (fixed) return out;
+    for (const p of Tools.punches().filter(p => p.kind === 'gooseneck' || p.kind === 'acute')) {
+      let why = null;
+      if (!tipFits(p, st.die)) why = 'tip';
+      else if (p !== st.punch) why = reasonOf(evalOp(D, op, st.before, p, 'back'), true);
+      out.punches.push({ tool: p, ok: !why, why });
+    }
+    for (const d of Tools.dies().filter(d => d.kind === 'v')) {
+      let why = null;
+      if (d.V < 2.5 * t) why = 'small';
+      else if (d !== st.die) {
+        const p2 = JSON.parse(JSON.stringify(D.part));
+        p2.stepTool = Object.assign({}, p2.stepTool, { [b.id]: Object.assign({}, cur, { die: d.id }) });
+        const D2 = Model.derive(p2);
+        const op2 = D2.errors.length ? null : makeOps(D2).find(o => o.id === op.id);
+        if (!op2) why = 'bad';
+        else {
+          const b2 = op2.bend;
+          const pu = tipFits(st.punch, d) ? st.punch : b2.tool.punch;
+          if (b2.tool.warn === 'shortFlange') why = 'flangeShort';
+          else why = reasonOf(evalOp(D2, op2, st.before, pu, 'back'));
+        }
+      }
+      out.dies.push({ tool: d, ok: !why, why });
+    }
+    return out;
+  }
+
   // pose for animation: step s at progress p (0..1). returns {ang, T, punchZ, gauge}
   function animPose(D, s, p) {
     const op = s.op, b = op.bend;
@@ -1246,7 +1316,7 @@ const Planner = (() => {
     return { ang, T: ps.T, geo: ps.geo, punchZ: pz + lift, g, phase: p < 0.18 ? 0 : p < 0.82 ? 1 : 2 };
   }
 
-  return { plan, animPose, xform, makeOps, zTip };
+  return { plan, animPose, xform, makeOps, zTip, toolOptions };
 })();
 
 </script>
@@ -2370,7 +2440,7 @@ const Views = (() => {
     $('#busy').classList.add('on'); $('#busyBar').style.width = '0%';
     await new Promise(r => setTimeout(r, 30));
     try {
-      S.plan = await Planner.plan(S.D, p => { $('#busyBar').style.width = Math.round(p * 100) + '%'; });
+      S.plan = await Planner.plan(S.D, p => { $('#busyBar').style.width = Math.round(p * 100) + '%'; }, S.part.seqOrder);
       S.planKey = key; S.step = 0; S.prog = 0;
     } catch (e) { console.error(e); toast('Error: ' + e.message); }
     $('#busy').classList.remove('on');
@@ -2508,15 +2578,52 @@ const Views = (() => {
         <div class="tile"><small>${T('handling')}</small><b style="font-size:15px">${esc(hand.join(', '))}</b>${S.part.film !== 'none' ? `<i>${filmInside ? T('filmUp') : T('filmDown')}</i>` : ''}</div>
         ${sb ? `<div class="tile wide"><i>${T('springback', { a: f1(incl - sb), s: f1(sb) })}</i></div>` : ''}
       </div>
-      ${st.issues.map(i => `<div class="warn ${st.ok ? '' : 'bad'}">⚠ ${esc(issueText(i))}</div>`).join('')}`;
+      ${st.issues.map(i => `<div class="warn ${st.ok ? '' : 'bad'}">⚠ ${esc(issueText(i))}</div>`).join('')}
+      <div class="step-tools">${stepToolsHtml(st)}</div>`;
+    el.querySelector('.step-tools').addEventListener('click', e => {
+      const c = e.target.closest('button'); if (!c || c.disabled) return;
+      if (c.dataset.rec) return setStepTool(st, null);
+      if (c.classList.contains('on')) return;
+      setStepTool(st, { [c.dataset.k]: c.dataset.id });
+    });
     $$('#stepsList .sl').forEach(x => x.classList.toggle('on', +x.dataset.i === S.step));
+  }
+  const shortName = n => n.replace(/^Gooseneck\s*/i, '').replace(/\s*punch/i, '');
+  function stepToolsHtml(st) {
+    let o = st._opts;
+    if (!o) { try { o = st._opts = Planner.toolOptions(S.D, st); } catch (e) { console.error(e); return ''; } }
+    if (o.fixed) return `<div class="lbl">${T('stepTools')}</div><div class="hint">${T('fixedTools')}</div>`;
+    const row = (k, list) => `<div class="chips tchips">${list.map(x => {
+      const on = st[k] === x.tool, rec = o.rec[k] === x.tool.id, off = !x.ok && !on;
+      return `<button class="chip tc ${on ? 'on' : ''}" data-k="${k}" data-id="${x.tool.id}" ${off ? 'disabled' : ''}>${rec ? '★ ' : ''}${esc(shortName(x.tool.name))}${off ? `<small>${T('why_' + x.why)}</small>` : ''}</button>`;
+    }).join('')}</div>`;
+    const own = (S.part.stepTool || {})[st.op.bend.id];
+    return `<div class="row-between"><div class="lbl">${T('stepTools')}</div>${own ? `<button class="btn small" data-rec="1">↺ ${T('useRec')}</button>` : ''}</div>
+      <small class="tl">${T('punch')}</small>${row('punch', o.punches)}
+      <small class="tl">${T('die')}</small>${row('die', o.dies)}
+      <div class="hint">${T('greyNote')}</div>`;
+  }
+  async function setStepTool(st, pick) {
+    const id = st.op.bend.id, opId = st.op.id;
+    const all = Object.assign({}, S.part.stepTool);
+    if (pick) all[id] = Object.assign({}, all[id], pick); else Reflect.deleteProperty(all, id);
+    S.part.stepTool = all;
+    // keep the current bend order; only a full reset lets the planner reorder
+    S.part.seqOrder = Object.keys(all).length ? S.plan.steps.map(s => s.op.id) : null;
+    const w0 = S.D.flat.w, h0 = S.D.flat.h;
+    savePart(); derive(); if (!S.D) return;
+    S.plan = null; await renderSim();
+    const i = S.plan.steps.findIndex(s => s.op.id === opId);
+    if (i >= 0) gotoStep(i);
+    const w1 = S.D.flat.w, h1 = S.D.flat.h;
+    toast(Math.abs(w1 - w0) + Math.abs(h1 - h0) > 0.05 ? T('flatChanged', { v: f1(w1) + ' × ' + f1(h1) }) : T('toolChanged'));
   }
   function renderStepsList() {
     const P = S.plan;
     $('#stepsList').innerHTML = (P.ok ? `<div class="warn ok">✓ ${T('allOk')}</div>` : `<div class="warn bad">⚠ ${T('hasIssues')}</div>`) +
       P.steps.map((s, i) => `<button class="sl ${i === S.step ? 'on' : ''} ${s.ok ? '' : 'bad'}" data-i="${i}"><span class="n">${i + 1}</span>
       <span class="d"><b>${esc(opTitle(s))} · ${s.op.kind === 'close' ? 'HEM' : f1(180 - s.op.target) + '°'} ${s.op.bend.sign > 0 ? '↑' : '↓'}</b>
-      <small>${esc(s.punch.name)} / ${esc(s.die.name)}${s.op.kind !== 'close' ? ' · X ' + f1(s.gauge) : ''}</small></span></button>`).join('') +
+      <small>${(S.part.stepTool || {})[s.op.bend.id] ? '✎ ' : ''}${esc(s.punch.name)} / ${esc(s.die.name)}${s.op.kind !== 'close' ? ' · X ' + f1(s.gauge) : ''}</small></span></button>`).join('') +
       `<button class="sl" data-i="${P.steps.length}"><span class="n">✓</span><span class="d"><b>${T('done')}</b></span></button>`;
   }
   function renderSetup() {
@@ -2542,9 +2649,9 @@ const Views = (() => {
       <button class="btn primary big" id="tpGo">${T('regen')}</button>`;
     $('#tpGo').onclick = async () => {
       const np = $('#tpPunch').value, nd = $('#tpDie').value;
-      if ((cur.punch || 'auto') === np && (cur.die || 'auto') === nd) { toast(T('toolSame')); return; }
+      if ((cur.punch || 'auto') === np && (cur.die || 'auto') === nd && !Object.keys(S.part.stepTool || {}).length) { toast(T('toolSame')); return; }
       const w0 = S.D.flat.w, h0 = S.D.flat.h;
-      S.part.tool = { punch: np, die: nd }; savePart(); derive();
+      S.part.tool = { punch: np, die: nd }; S.part.stepTool = {}; S.part.seqOrder = null; savePart(); derive();
       if (!S.D) return;
       S.plan = null; await renderSim();
       const w1 = S.D.flat.w, h1 = S.D.flat.h;

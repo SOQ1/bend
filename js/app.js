@@ -365,7 +365,7 @@
     $('#busy').classList.add('on'); $('#busyBar').style.width = '0%';
     await new Promise(r => setTimeout(r, 30));
     try {
-      S.plan = await Planner.plan(S.D, p => { $('#busyBar').style.width = Math.round(p * 100) + '%'; });
+      S.plan = await Planner.plan(S.D, p => { $('#busyBar').style.width = Math.round(p * 100) + '%'; }, S.part.seqOrder);
       S.planKey = key; S.step = 0; S.prog = 0;
     } catch (e) { console.error(e); toast('Error: ' + e.message); }
     $('#busy').classList.remove('on');
@@ -503,15 +503,52 @@
         <div class="tile"><small>${T('handling')}</small><b style="font-size:15px">${esc(hand.join(', '))}</b>${S.part.film !== 'none' ? `<i>${filmInside ? T('filmUp') : T('filmDown')}</i>` : ''}</div>
         ${sb ? `<div class="tile wide"><i>${T('springback', { a: f1(incl - sb), s: f1(sb) })}</i></div>` : ''}
       </div>
-      ${st.issues.map(i => `<div class="warn ${st.ok ? '' : 'bad'}">⚠ ${esc(issueText(i))}</div>`).join('')}`;
+      ${st.issues.map(i => `<div class="warn ${st.ok ? '' : 'bad'}">⚠ ${esc(issueText(i))}</div>`).join('')}
+      <div class="step-tools">${stepToolsHtml(st)}</div>`;
+    el.querySelector('.step-tools').addEventListener('click', e => {
+      const c = e.target.closest('button'); if (!c || c.disabled) return;
+      if (c.dataset.rec) return setStepTool(st, null);
+      if (c.classList.contains('on')) return;
+      setStepTool(st, { [c.dataset.k]: c.dataset.id });
+    });
     $$('#stepsList .sl').forEach(x => x.classList.toggle('on', +x.dataset.i === S.step));
+  }
+  const shortName = n => n.replace(/^Gooseneck\s*/i, '').replace(/\s*punch/i, '');
+  function stepToolsHtml(st) {
+    let o = st._opts;
+    if (!o) { try { o = st._opts = Planner.toolOptions(S.D, st); } catch (e) { console.error(e); return ''; } }
+    if (o.fixed) return `<div class="lbl">${T('stepTools')}</div><div class="hint">${T('fixedTools')}</div>`;
+    const row = (k, list) => `<div class="chips tchips">${list.map(x => {
+      const on = st[k] === x.tool, rec = o.rec[k] === x.tool.id, off = !x.ok && !on;
+      return `<button class="chip tc ${on ? 'on' : ''}" data-k="${k}" data-id="${x.tool.id}" ${off ? 'disabled' : ''}>${rec ? '★ ' : ''}${esc(shortName(x.tool.name))}${off ? `<small>${T('why_' + x.why)}</small>` : ''}</button>`;
+    }).join('')}</div>`;
+    const own = (S.part.stepTool || {})[st.op.bend.id];
+    return `<div class="row-between"><div class="lbl">${T('stepTools')}</div>${own ? `<button class="btn small" data-rec="1">↺ ${T('useRec')}</button>` : ''}</div>
+      <small class="tl">${T('punch')}</small>${row('punch', o.punches)}
+      <small class="tl">${T('die')}</small>${row('die', o.dies)}
+      <div class="hint">${T('greyNote')}</div>`;
+  }
+  async function setStepTool(st, pick) {
+    const id = st.op.bend.id, opId = st.op.id;
+    const all = Object.assign({}, S.part.stepTool);
+    if (pick) all[id] = Object.assign({}, all[id], pick); else Reflect.deleteProperty(all, id);
+    S.part.stepTool = all;
+    // keep the current bend order; only a full reset lets the planner reorder
+    S.part.seqOrder = Object.keys(all).length ? S.plan.steps.map(s => s.op.id) : null;
+    const w0 = S.D.flat.w, h0 = S.D.flat.h;
+    savePart(); derive(); if (!S.D) return;
+    S.plan = null; await renderSim();
+    const i = S.plan.steps.findIndex(s => s.op.id === opId);
+    if (i >= 0) gotoStep(i);
+    const w1 = S.D.flat.w, h1 = S.D.flat.h;
+    toast(Math.abs(w1 - w0) + Math.abs(h1 - h0) > 0.05 ? T('flatChanged', { v: f1(w1) + ' × ' + f1(h1) }) : T('toolChanged'));
   }
   function renderStepsList() {
     const P = S.plan;
     $('#stepsList').innerHTML = (P.ok ? `<div class="warn ok">✓ ${T('allOk')}</div>` : `<div class="warn bad">⚠ ${T('hasIssues')}</div>`) +
       P.steps.map((s, i) => `<button class="sl ${i === S.step ? 'on' : ''} ${s.ok ? '' : 'bad'}" data-i="${i}"><span class="n">${i + 1}</span>
       <span class="d"><b>${esc(opTitle(s))} · ${s.op.kind === 'close' ? 'HEM' : f1(180 - s.op.target) + '°'} ${s.op.bend.sign > 0 ? '↑' : '↓'}</b>
-      <small>${esc(s.punch.name)} / ${esc(s.die.name)}${s.op.kind !== 'close' ? ' · X ' + f1(s.gauge) : ''}</small></span></button>`).join('') +
+      <small>${(S.part.stepTool || {})[s.op.bend.id] ? '✎ ' : ''}${esc(s.punch.name)} / ${esc(s.die.name)}${s.op.kind !== 'close' ? ' · X ' + f1(s.gauge) : ''}</small></span></button>`).join('') +
       `<button class="sl" data-i="${P.steps.length}"><span class="n">✓</span><span class="d"><b>${T('done')}</b></span></button>`;
   }
   function renderSetup() {
@@ -537,9 +574,9 @@
       <button class="btn primary big" id="tpGo">${T('regen')}</button>`;
     $('#tpGo').onclick = async () => {
       const np = $('#tpPunch').value, nd = $('#tpDie').value;
-      if ((cur.punch || 'auto') === np && (cur.die || 'auto') === nd) { toast(T('toolSame')); return; }
+      if ((cur.punch || 'auto') === np && (cur.die || 'auto') === nd && !Object.keys(S.part.stepTool || {}).length) { toast(T('toolSame')); return; }
       const w0 = S.D.flat.w, h0 = S.D.flat.h;
-      S.part.tool = { punch: np, die: nd }; savePart(); derive();
+      S.part.tool = { punch: np, die: nd }; S.part.stepTool = {}; S.part.seqOrder = null; savePart(); derive();
       if (!S.D) return;
       S.plan = null; await renderSim();
       const w1 = S.D.flat.w, h1 = S.D.flat.h;

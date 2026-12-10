@@ -22,7 +22,7 @@ const Planner = (() => {
     if (op.kind === 'close') { const h = P.find(p => p.kind === 'hem'); return [h || b.tool.punch]; }
     if (b.type === 'radius') return [b.tool.punch];
     const list = [b.tool.punch];
-    if (Model.toolPref(D.part).punchPref === 'auto') {
+    if (Model.toolPref(D.part, b.id).punchPref === 'auto') {
       P.filter(p => p.kind === 'gooseneck' && p !== b.tool.punch && p.tipR <= Math.max(0.25 * b.tool.die.V, 0.25)).forEach(p => list.push(p));
       P.filter(p => p.kind === 'acute').forEach(p => list.push(p));
     }
@@ -204,9 +204,11 @@ const Planner = (() => {
   }
 
   // ------ beam search ------
-  async function plan(D, onProgress) {
+  async function plan(D, onProgress, order) {
     const ops = makeOps(D);
     const N = ops.length;
+    // fixed order (user changed a step's tool): only re-evaluate tools, keep the sequence
+    if (order && (order.length !== N || !order.every(id => ops.some(o => o.id === id)))) order = null;
     if (!N) return { steps: [], ok: true, ops };
     const cache = new Map();
     const stateOf = done => { const s = {}; for (const op of ops) if (done.has(op.id)) s[op.bend.id] = Math.max(s[op.bend.id] || 0, op.target); return s; };
@@ -228,7 +230,7 @@ const Planner = (() => {
     for (let stepI = 0; stepI < N; stepI++) {
       const next = [];
       for (const node of beam) {
-        const cands = ops.filter(o => !node.done.has(o.id) && (!o.dep || node.done.has(o.dep)));
+        const cands = order ? [ops.find(o => o.id === order[stepI])] : ops.filter(o => !node.done.has(o.id) && (!o.dep || node.done.has(o.dep)));
         for (const op of cands) {
           const opts = options(node.done, op); evals++;
           // order penalty: an unbent outer bend in same chain
@@ -273,6 +275,54 @@ const Planner = (() => {
     return { steps, ok: steps.every(s => s.ok), ops, final: state };
   }
 
+  // ------ which tools can do this step (for the step card picker) ------
+  const tipFits = (p, die) => p.kind !== 'gooseneck' || p.tipR <= Math.max(0.25 * die.V, 0.25);
+  function reasonOf(r, skipShort) {
+    const c = r.issues.map(i => i.code).filter(x => !(skipShort && x === 'flangeShort'));
+    if (c.some(x => /^hit/.test(x))) return 'hit';
+    for (const k of ['gaugeFar', 'punchNoFit', 'overForce', 'flangeShort']) if (c.includes(k)) return k;
+    return r.ok || skipShort ? null : 'bad';
+  }
+  function toolOptions(D, st) {
+    const op = st.op, b = op.bend, t = D.t;
+    const fixed = op.kind === 'close' || b.type === 'radius';
+    const cur = (D.part.stepTool || {})[b.id] || {};
+    // recommended = what auto would choose for this bend
+    let rec = { punch: st.punch.id, die: st.die.id };
+    if (cur.punch || cur.die) {
+      const p2 = JSON.parse(JSON.stringify(D.part)); delete p2.stepTool[b.id];
+      const D2 = Model.derive(p2), b2 = D2.bends.find(x => x.id === b.id);
+      if (b2) rec = { punch: b2.tool.punch.id, die: b2.tool.die.id };
+    }
+    const out = { fixed, rec, punches: [], dies: [] };
+    if (fixed) return out;
+    for (const p of Tools.punches().filter(p => p.kind === 'gooseneck' || p.kind === 'acute')) {
+      let why = null;
+      if (!tipFits(p, st.die)) why = 'tip';
+      else if (p !== st.punch) why = reasonOf(evalOp(D, op, st.before, p, 'back'), true);
+      out.punches.push({ tool: p, ok: !why, why });
+    }
+    for (const d of Tools.dies().filter(d => d.kind === 'v')) {
+      let why = null;
+      if (d.V < 2.5 * t) why = 'small';
+      else if (d !== st.die) {
+        const p2 = JSON.parse(JSON.stringify(D.part));
+        p2.stepTool = Object.assign({}, p2.stepTool, { [b.id]: Object.assign({}, cur, { die: d.id }) });
+        const D2 = Model.derive(p2);
+        const op2 = D2.errors.length ? null : makeOps(D2).find(o => o.id === op.id);
+        if (!op2) why = 'bad';
+        else {
+          const b2 = op2.bend;
+          const pu = tipFits(st.punch, d) ? st.punch : b2.tool.punch;
+          if (b2.tool.warn === 'shortFlange') why = 'flangeShort';
+          else why = reasonOf(evalOp(D2, op2, st.before, pu, 'back'));
+        }
+      }
+      out.dies.push({ tool: d, ok: !why, why });
+    }
+    return out;
+  }
+
   // pose for animation: step s at progress p (0..1). returns {ang, T, punchZ, gauge}
   function animPose(D, s, p) {
     const op = s.op, b = op.bend;
@@ -290,5 +340,5 @@ const Planner = (() => {
     return { ang, T: ps.T, geo: ps.geo, punchZ: pz + lift, g, phase: p < 0.18 ? 0 : p < 0.82 ? 1 : 2 };
   }
 
-  return { plan, animPose, xform, makeOps, zTip };
+  return { plan, animPose, xform, makeOps, zTip, toolOptions };
 })();

@@ -20,7 +20,8 @@ A press brake bending simulator for phones. It runs in the browser with no serve
    - the die, the force against 175 t, how to handle the part (flip or turn), which way the film faces, and the springback program angle
    - collisions (punch, ram/clamp, die, table), shown in red
    - every bend is done from the front of the machine: the operator holds the part body, and the flange goes to the backgauge
-4. **Choose your tools** (bottom of the Simulate screen). Pick a punch (R3.0, R0.2, acute) and/or a V-die, or leave Auto, then tap *Generate with these tools*. The choice is saved with the part. Changing the die changes the inner radius, so the flat length is recalculated. Hem closing and R20/R25 radius bends always keep their own tools.
+4. **Tools for this step** (in each step card). The recommended punch and die are marked ★. Tools that work for this step can be tapped; tools that won't work are grey and show why (collides, flange short, V too small, tip too big, past gauge, over tonnage). Picking a tool keeps the bend order and recalculates the steps (and the flat length if the die changed). Steps with your own pick show ✎ in the step list; *Use recommended* undoes it.
+5. **Choose your tools** (bottom of the Simulate screen). Pick a punch (R3.0, R0.5, R0.2, acute) and/or a V-die, or leave Auto, then tap *Generate with these tools*. This applies to every step and clears per-step picks. The choice is saved with the part. Changing the die changes the inner radius, so the flat length is recalculated. Hem closing and R20/R25 radius bends always keep their own tools.
 
 ## Calculation model (summary)
 

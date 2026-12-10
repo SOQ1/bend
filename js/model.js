@@ -21,9 +21,11 @@ const Model = (() => {
   }
 
   // tool choice: the part's own pick (chosen on the simulate screen) wins over the library preference
-  function toolPref(part) {
-    const L = Tools.lib.prefs, o = (part && part.tool) || {};
-    return { punchPref: o.punch && o.punch !== 'auto' ? o.punch : L.punchPref, diePref: o.die && o.die !== 'auto' ? o.die : L.diePref };
+  // priority: this bend's own pick (step card) > part pick (Choose your tools) > library preference
+  function toolPref(part, bid) {
+    const L = Tools.lib.prefs, o = (part && part.tool) || {}, b = (part && part.stepTool && bid && part.stepTool[bid]) || {};
+    const pick = (k, lk) => b[k] && b[k] !== 'auto' ? b[k] : o[k] && o[k] !== 'auto' ? o[k] : L[lk];
+    return { punchPref: pick('punch', 'punchPref'), diePref: pick('die', 'diePref') };
   }
 
   const kFactor = (r, t) => {
@@ -32,8 +34,8 @@ const Model = (() => {
   };
 
   // ------- tool choice per bend -------
-  function chooseTooling(part, fl, flatHint) {
-    const t = part.t, mat = Tools.mat(part.material), pref = toolPref(part);
+  function chooseTooling(part, fl, flatHint, bid) {
+    const t = part.t, mat = Tools.mat(part.material), pref = toolPref(part, bid);
     const P = Tools.punches(), Dz = Tools.dies();
     if (fl.type === 'radius') {
       const rp = P.filter(p => p.kind === 'radius');
@@ -57,7 +59,7 @@ const Model = (() => {
     if (flatHint && flatHint < 0.72 * die.V) warn = 'shortFlange';
     else if (forcedDie && die.V < 4 * t) warn = 'dieOdd';
     let gp = P.filter(p => p.kind === 'gooseneck');
-    if (pref.punchPref !== 'auto') { const f = P.find(p => p.id === pref.punchPref); if (f) gp = [f]; }
+    if (pref.punchPref !== 'auto') { const f = P.find(p => p.id === pref.punchPref); if (f && (f.kind !== 'gooseneck' || f.tipR <= Math.max(0.25 * die.V, 0.25))) gp = [f]; }
     let punch = null; best = Infinity;
     for (const p of gp) {
       let s = Math.abs(Math.log(Math.max(p.tipR, 0.3) / t));
@@ -83,7 +85,7 @@ const Model = (() => {
       const ch = { E, ...FRAME[E], bends: [], straights: [], len: 0, O: null };
       fls.forEach((fl, i) => {
         const L = +fl.len;
-        const tool = chooseTooling(part, fl, L);
+        const tool = chooseTooling(part, fl, L, E + i);
         let theta, r = tool.r, type = fl.type;
         if (type === 'hem') { theta = 180; r = Math.max(0.01, (+fl.gap || 0) / 2); }
         else theta = G.clamp(180 - (+fl.angle || 90), 0.5, 179);
