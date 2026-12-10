@@ -1,0 +1,261 @@
+/* Part model: hand-input definition -> bends, flat lengths, 3D geometry at any bend state */
+'use strict';
+const Model = (() => {
+  const EDGES = ['F', 'R', 'B', 'L'];
+  const FRAME = { // outward u, along a = u x n
+    F: { u: [0, -1, 0], a: [-1, 0, 0], s: 'R', e: 'L' },
+    R: { u: [1, 0, 0], a: [0, -1, 0], s: 'B', e: 'F' },
+    B: { u: [0, 1, 0], a: [1, 0, 0], s: 'L', e: 'R' },
+    L: { u: [-1, 0, 0], a: [0, 1, 0], s: 'F', e: 'B' },
+  };
+  const N = [0, 0, 1];
+  const ARC_SUB = 8;
+
+  function newFlange(len = 25) { return { len, angle: 90, dir: 'up', type: 'std', radius: 20, gap: 0 }; }
+  function newPart() {
+    return {
+      name: '', material: 'galv', t: 0.9, film: 'top', dimMode: 'out',
+      x: 300, y: 1000,
+      edges: { F: { fl: [], ext0: 0, ext1: 0 }, R: { fl: [newFlange(25)], ext0: 0, ext1: 0 }, B: { fl: [], ext0: 0, ext1: 0 }, L: { fl: [newFlange(25)], ext0: 0, ext1: 0 } },
+    };
+  }
+
+  const kFactor = (r, t) => {
+    const o = Tools.lib.prefs.kOverride; if (o > 0 && o < 1) return o;
+    return 0.5 - 0.18 * Math.exp(-0.6 * r / t);
+  };
+
+  // ------- tool choice per bend -------
+  function chooseTooling(part, fl, flatHint) {
+    const t = part.t, mat = Tools.mat(part.material), pref = Tools.lib.prefs;
+    const P = Tools.punches(), Dz = Tools.dies();
+    if (fl.type === 'radius') {
+      const rp = P.filter(p => p.kind === 'radius');
+      let best = null; for (const p of rp) if (!best || Math.abs(p.tipR - fl.radius) < Math.abs(best.tipR - fl.radius)) best = p;
+      if (best) {
+        const die = Dz.find(d => d.forPunch === best.id) || Dz.filter(d => d.kind === 'v').sort((a, b) => b.V - a.V)[0];
+        return { punch: best, die, r: best.tipR, warn: Math.abs(best.tipR - fl.radius) > 0.5 ? 'radiusSub' : null };
+      }
+    }
+    let vd = Dz.filter(d => d.kind === 'v');
+    if (pref.diePref !== 'auto') { const f = vd.find(d => d.id === pref.diePref); if (f) vd = [f]; }
+    let die = null, best = Infinity, warn = null;
+    for (const d of vd) {
+      let s = Math.abs(Math.log(d.V / (8 * t)));
+      if (d.V < 4 * t) s += 0.5; if (d.V < 2.5 * t) s += 6;
+      if (flatHint && flatHint < 0.72 * d.V) s += 4;
+      if (s < best) { best = s; die = d; }
+    }
+    if (!die) return { punch: P[0], die: Dz[0], r: t, warn: 'noTool' };
+    if (flatHint && flatHint < 0.72 * die.V) warn = 'shortFlange';
+    let gp = P.filter(p => p.kind === 'gooseneck');
+    if (pref.punchPref !== 'auto') { const f = P.find(p => p.id === pref.punchPref); if (f) gp = [f]; }
+    let punch = null; best = Infinity;
+    for (const p of gp) {
+      let s = Math.abs(Math.log(Math.max(p.tipR, 0.3) / t));
+      if (p.tipR > Math.max(0.25 * die.V, 0.25)) s += 5;
+      if (s < best) { best = s; punch = p; }
+    }
+    punch = punch || P[0];
+    const r = Math.max(mat.air * die.V, punch.tipR || 0);
+    return { punch, die, r, warn };
+  }
+
+  // ------- derive bends & flat lengths -------
+  function derive(part) {
+    const t = +part.t, errors = [], warns = [];
+    const ded = (b) => {
+      const th = G.rad(b.theta), out = part.dimMode !== 'in';
+      if (b.theta <= 90.0001) return Math.tan(th / 2) * (b.r + (out ? t : 0));
+      return b.r + (out ? t : 0);
+    };
+    const chains = {}, bends = [];
+    for (const E of EDGES) {
+      const ed = part.edges[E], fls = ed.fl || [];
+      const ch = { E, ...FRAME[E], bends: [], straights: [], len: 0, O: null };
+      fls.forEach((fl, i) => {
+        const L = +fl.len;
+        const tool = chooseTooling(part, fl, L);
+        let theta, r = tool.r, type = fl.type;
+        if (type === 'hem') { theta = 180; r = Math.max(0.01, (+fl.gap || 0) / 2); }
+        else theta = G.clamp(180 - (+fl.angle || 90), 0.5, 179);
+        const K = kFactor(Math.max(r, 0.01), t);
+        const b = { id: E + i, edge: E, idx: i, type, fl, theta, sign: fl.dir === 'down' ? -1 : 1, r, K, Lb: G.rad(theta) * (r + K * t), tool };
+        b.ded = ded(b);
+        if (tool.warn) warns.push({ bend: b.id, code: tool.warn });
+        ch.bends.push(b); bends.push(b);
+      });
+      ch.bends.forEach((b, i) => {
+        const L = +b.fl.len, next = ch.bends[i + 1];
+        const s = L - b.ded - (next ? next.ded : 0);
+        if (!(L > 0)) errors.push({ edge: E, idx: i, code: 'lenMissing' });
+        else if (s < -0.01) errors.push({ edge: E, idx: i, code: 'tooShort', v: G.r1(s) });
+        ch.straights.push(Math.max(0.01, s));
+      });
+      chains[E] = ch;
+    }
+    const d = E => chains[E].bends.length ? chains[E].bends[0].ded : 0;
+    const X = +part.x, Y = +part.y;
+    const base = { xL: -X / 2 + d('L'), xR: X / 2 - d('R'), yF: -Y / 2 + d('F'), yB: Y / 2 - d('B') };
+    if (!(X > 0) || !(Y > 0)) errors.push({ edge: 'base', code: 'baseMissing' });
+    if (base.xR - base.xL < 0.5 || base.yB - base.yF < 0.5) errors.push({ edge: 'base', code: 'baseSmall' });
+    const corner = {
+      F: [base.xR, base.yF], R: [base.xR, base.yB], B: [base.xL, base.yB], L: [base.xL, base.yF],
+    };
+    for (const E of EDGES) {
+      const ch = chains[E], ed = part.edges[E];
+      const e0 = +ed.ext0 || 0, e1 = +ed.ext1 || 0;
+      const [cx, cy] = corner[E];
+      const side = (E === 'F' || E === 'B') ? (base.xR - base.xL) : (base.yB - base.yF);
+      ch.O = G.madd([cx, cy, 0], ch.a, -e0);
+      ch.len = side + e0 + e1;
+      if (ch.bends.length && ch.len < 1) errors.push({ edge: E, code: 'widthSmall' });
+      ch.dev = ch.bends.reduce((s, b, i) => s + b.Lb + ch.straights[i], 0);
+    }
+    // flat pattern rectangles in XY (flat state, base at center)
+    const rects = [[base.xL, base.yF, base.xR, base.yB]];
+    const bendLines = [];
+    for (const E of EDGES) {
+      const ch = chains[E]; if (!ch.bends.length) continue;
+      const p0 = ch.O, p1 = G.madd(ch.O, ch.a, ch.len), q0 = G.madd(p0, ch.u, ch.dev);
+      rects.push([Math.min(p0[0], p1[0], q0[0]), Math.min(p0[1], p1[1], q0[1]), Math.max(p0[0], p1[0], q0[0]), Math.max(p0[1], p1[1], q0[1])]);
+      let s = 0;
+      ch.bends.forEach((b, i) => {
+        const c = s + b.Lb / 2;
+        bendLines.push({ id: b.id, a: G.madd(p0, ch.u, c), b: G.madd(p1, ch.u, c), sign: b.sign, theta: b.theta, type: b.type });
+        s += b.Lb + ch.straights[i];
+      });
+    }
+    const flat = flatOutline(rects);
+    const mat = Tools.mat(part.material);
+    flat.weight = flat.area * t * mat.rho / 1e6;
+    flat.bendLines = bendLines;
+    return { part, t, chains, bends, base, errors, warns, flat };
+  }
+
+  // union outline of axis-aligned rectangles via grid
+  function flatOutline(rects) {
+    const xs = [...new Set(rects.flatMap(r => [r[0], r[2]]).map(v => Math.round(v * 1000) / 1000))].sort((a, b) => a - b);
+    const ys = [...new Set(rects.flatMap(r => [r[1], r[3]]).map(v => Math.round(v * 1000) / 1000))].sort((a, b) => a - b);
+    const nx = xs.length - 1, ny = ys.length - 1;
+    const cov = (i, j) => {
+      if (i < 0 || j < 0 || i >= nx || j >= ny) return false;
+      const cx = (xs[i] + xs[i + 1]) / 2, cy = (ys[j] + ys[j + 1]) / 2;
+      return rects.some(r => cx > r[0] && cx < r[2] && cy > r[1] && cy < r[3]);
+    };
+    const segs = []; let area = 0;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+      if (!cov(i, j)) continue;
+      area += (xs[i + 1] - xs[i]) * (ys[j + 1] - ys[j]);
+      if (!cov(i - 1, j)) segs.push([[xs[i], ys[j]], [xs[i], ys[j + 1]]]);
+      if (!cov(i + 1, j)) segs.push([[xs[i + 1], ys[j]], [xs[i + 1], ys[j + 1]]]);
+      if (!cov(i, j - 1)) segs.push([[xs[i], ys[j]], [xs[i + 1], ys[j]]]);
+      if (!cov(i, j + 1)) segs.push([[xs[i], ys[j + 1]], [xs[i + 1], ys[j + 1]]]);
+    }
+    // merge collinear
+    const merged = [];
+    const key = s => s[0][0] === s[1][0] ? 'v' + s[0][0] : 'h' + s[0][1];
+    const groups = {};
+    segs.forEach(s => { (groups[key(s)] = groups[key(s)] || []).push(s); });
+    for (const k in groups) {
+      const vert = k[0] === 'v', g = groups[k].map(s => vert ? [Math.min(s[0][1], s[1][1]), Math.max(s[0][1], s[1][1])] : [Math.min(s[0][0], s[1][0]), Math.max(s[0][0], s[1][0])]).sort((a, b) => a[0] - b[0]);
+      const c = +k.slice(1); let cur = null;
+      for (const iv of g) {
+        if (cur && Math.abs(iv[0] - cur[1]) < 1e-6) cur[1] = iv[1];
+        else { if (cur) merged.push(cur); cur = iv.slice(); }
+      }
+      if (cur) merged.push(cur);
+      merged.forEach(m => { if (!m.done) { m.done = 1; m.seg = vert ? [[c, m[0]], [c, m[1]]] : [[m[0], c], [m[1], c]]; } });
+    }
+    const box = [xs[0], ys[0], xs[nx], ys[ny]];
+    return { segs: merged.map(m => m.seg), area, w: box[2] - box[0], h: box[3] - box[1], box };
+  }
+
+  // ------- 2D profile of a chain at current angles -------
+  // ang: object bendId -> current unsigned bend angle (deg)
+  function chainProfile(D, ch, ang) {
+    const t = D.t, pts = [], info = [];
+    let p = [0, 0], phi = 0;
+    const nl = f => [-Math.sin(f), Math.cos(f)];
+    const push = (reg, kind) => pts.push({ p: p.slice(), nl: nl(phi), reg, kind });
+    push(0, 'start');
+    ch.bends.forEach((b, i) => {
+      const g = G.rad(Math.max(0, ang[b.id] || 0)), sg = b.sign;
+      const S = p.slice(), phi0 = phi;
+      let C = null, rho = Infinity;
+      if (g < 1e-3) {
+        const d = [Math.cos(phi), Math.sin(phi)];
+        for (let k = 1; k <= 2; k++) { p = [S[0] + d[0] * b.Lb * k / 2, S[1] + d[1] * b.Lb * k / 2]; push(i + 0.5, 'arc'); }
+      } else {
+        rho = b.Lb / g + (0.5 - b.K) * t;
+        const n0 = nl(phi0);
+        C = [S[0] + sg * n0[0] * rho, S[1] + sg * n0[1] * rho];
+        const nsub = Math.max(2, Math.ceil(ARC_SUB * g / Math.PI * 2));
+        for (let k = 1; k <= nsub; k++) {
+          phi = phi0 + sg * g * k / nsub;
+          const nn = nl(phi);
+          p = [C[0] - sg * nn[0] * rho, C[1] - sg * nn[1] * rho];
+          push(i + 0.5, 'arc');
+        }
+      }
+      info.push({ S, phi0, C, rho, g, sg, E: p.slice(), phi1: phi });
+      const d = [Math.cos(phi), Math.sin(phi)];
+      p = [p[0] + d[0] * ch.straights[i], p[1] + d[1] * ch.straights[i]];
+      push(i + 1, 'flat');
+    });
+    return { pts, info };
+  }
+
+  const to3 = (ch, s, h, w) => [ch.O[0] + ch.u[0] * s + ch.a[0] * w, ch.O[1] + ch.u[1] * s + ch.a[1] * w, h];
+
+  // ------- 3D pieces (boxes) for collision + mesh -------
+  function geometry(D, ang) {
+    const t = D.t, h = t / 2, pieces = [];
+    const B = D.base;
+    pieces.push({
+      chain: 'base', reg: 0, kind: 'base',
+      c: [[B.xL, B.yF, h], [B.xR, B.yF, h], [B.xR, B.yF, -h], [B.xL, B.yF, -h], [B.xL, B.yB, h], [B.xR, B.yB, h], [B.xR, B.yB, -h], [B.xL, B.yB, -h]],
+    });
+    const prof = {};
+    for (const E of EDGES) {
+      const ch = D.chains[E]; if (!ch.bends.length) continue;
+      const pr = chainProfile(D, ch, ang); prof[E] = pr;
+      for (let k = 1; k < pr.pts.length; k++) {
+        const A = pr.pts[k - 1], Bp = pr.pts[k];
+        const tA = [A.p[0] + A.nl[0] * h, A.p[1] + A.nl[1] * h], bA = [A.p[0] - A.nl[0] * h, A.p[1] - A.nl[1] * h];
+        const tB = [Bp.p[0] + Bp.nl[0] * h, Bp.p[1] + Bp.nl[1] * h], bB = [Bp.p[0] - Bp.nl[0] * h, Bp.p[1] - Bp.nl[1] * h];
+        const q = [tA, tB, bB, bA];
+        const c = [];
+        for (const w of [0, ch.len]) for (const v of q) c.push(to3(ch, v[0], v[1], w));
+        pieces.push({ chain: E, reg: Bp.reg, kind: Bp.kind, c, last: k === pr.pts.length - 1, first: k === 1, edgeEnd: Bp.kind === 'flat' || (pr.pts[k + 1] && pr.pts[k + 1].kind === 'flat' && Bp.kind === 'arc' && false) });
+      }
+    }
+    return { pieces, prof };
+  }
+
+  // frame of bend for machine placement
+  function bendFrame(D, b, prof, ang) {
+    const ch = D.chains[b.edge], inf = prof[b.edge].info[b.idx], t = D.t;
+    const g = G.rad(Math.max(0, ang[b.id] || 0)), sg = b.sign;
+    const nl = f => [-Math.sin(f), Math.cos(f)];
+    let inner2;
+    const phiMid = inf.phi0 + sg * g / 2;
+    if (g < 1e-3) {
+      const d = [Math.cos(inf.phi0), Math.sin(inf.phi0)], n0 = nl(inf.phi0);
+      inner2 = [inf.S[0] + d[0] * b.Lb / 2 + sg * n0[0] * t / 2, inf.S[1] + d[1] * b.Lb / 2 + sg * n0[1] * t / 2];
+    } else {
+      const nn = nl(phiMid);
+      const M = [inf.C[0] - sg * nn[0] * inf.rho, inf.C[1] - sg * nn[1] * inf.rho];
+      inner2 = [M[0] + sg * nn[0] * t / 2, M[1] + sg * nn[1] * t / 2];
+    }
+    const P = to3(ch, inner2[0], inner2[1], ch.len / 2);
+    const aB = G.mul(ch.a, sg);
+    const u2 = [Math.cos(inf.phi0), Math.sin(inf.phi0)], n2 = nl(inf.phi0);
+    const uj = [ch.u[0] * u2[0], ch.u[1] * u2[0], u2[1]];
+    const m0 = G.mul([ch.u[0] * n2[0], ch.u[1] * n2[0], n2[1]], sg);
+    const S3 = to3(ch, inf.S[0], inf.S[1], ch.len / 2);
+    return { P, aB, uj, m0, g, S3, len: ch.len };
+  }
+
+  return { EDGES, FRAME, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor };
+})();

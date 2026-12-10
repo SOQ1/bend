@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#b91c1c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Bend Simulator</title>
+<link rel="stylesheet" href="css/app.css?v=9">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">⌐</span><span id="appTitle">Bend Simulator</span></div>
+  <div class="top-act">
+    <button class="icon-btn" id="btnLang" aria-label="Language">EN</button>
+    <button class="icon-btn" id="btnMenu" aria-label="Menu">☰</button>
+  </div>
+</header>
+<nav class="steps" id="stepsNav">
+  <button data-scr="part" class="on"><b>1</b><span data-t="part"></span></button>
+  <button data-scr="check"><b>2</b><span data-t="check"></span></button>
+  <button data-scr="sim"><b>3</b><span data-t="sim"></span></button>
+</nav>
+
+<main>
+  <!-- ============ PART INPUT ============ -->
+  <section id="scr-part" class="scr on">
+    <div class="preview-wrap" id="pvWrap">
+      <canvas id="cvPreview"></canvas>
+      <div class="pv-badge" id="pvSize"></div>
+    </div>
+    <div class="card">
+      <div class="lbl" data-t="templates"></div>
+      <div class="chips scroll" id="tplChips"></div>
+    </div>
+    <div class="card" id="matCard"></div>
+    <div class="card" id="baseCard"></div>
+    <div id="edgeCards"></div>
+    <div class="card">
+      <div class="lbl" data-t="importT"></div>
+      <label class="btn ghost import-btn">📐 <span data-t="importDxf"></span><input type="file" id="dxfFile" accept=".dxf,.DXF,application/dxf,image/vnd.dxf" hidden></label>
+      <div class="hint" style="margin-top:8px" data-t="importHint"></div>
+      <div class="hint future" style="margin-top:6px"><span data-t="future"></span> <span class="pill" data-t="soon"></span></div>
+    </div>
+    <div class="spacer"></div>
+    <div class="bar"><div id="partErr" class="bar-msg"></div><button class="btn primary big" id="btnToCheck"><span data-t="toCheck"></span> →</button></div>
+  </section>
+
+  <!-- ============ CHECK ============ -->
+  <section id="scr-check" class="scr">
+    <div class="viewer" id="chkViewer">
+      <canvas id="cvCheck"></canvas><canvas class="ov" id="ovCheck"></canvas>
+      <div class="vtabs" id="chkTabs">
+        <button data-v="iso" class="on" data-t="iso"></button><button data-v="front" data-t="front"></button><button data-v="top" data-t="topv"></button><button data-v="side" data-t="side"></button>
+      </div>
+    </div>
+    <div class="thumbs" id="chkThumbs"></div>
+    <div class="card" id="chkSummary"></div>
+    <div class="card">
+      <div class="row-between"><div class="lbl" data-t="flat"></div><button class="btn small" id="btnDxf" data-t="dxf"></button></div>
+      <canvas id="cvFlat" class="flat"></canvas>
+    </div>
+    <label class="card check-ok"><input type="checkbox" id="chkMatch"><span><b data-t="matchOk"></b><small data-t="matchQ"></small></span></label>
+    <div class="spacer"></div>
+    <div class="bar"><button class="btn big" id="btnBackEdit">← <span data-t="edit"></span></button><button class="btn primary big" id="btnGenerate"><span data-t="generate"></span> ▶</button></div>
+  </section>
+
+  <!-- ============ SIMULATE ============ -->
+  <section id="scr-sim" class="scr">
+    <div class="viewer sim" id="simViewer">
+      <canvas id="cvSim"></canvas><canvas class="ov" id="ovSim"></canvas>
+      <div class="vtabs" id="simTabs">
+        <button data-v="machine" class="on" data-t="machine"></button><button data-v="end" data-t="sideSec"></button><button data-v="part" data-t="partV"></button>
+      </div>
+      <div class="step-badge" id="simBadge"></div>
+    </div>
+    <div class="player">
+      <button class="pbtn" id="pPrev">⏮</button>
+      <button class="pbtn main" id="pPlay">▶</button>
+      <button class="pbtn" id="pNext">⏭</button>
+      <input type="range" id="pSlider" min="0" max="1000" value="0">
+      <button class="pbtn small" id="pSpeed">1×</button>
+    </div>
+    <div class="card step-card" id="stepCard"></div>
+    <div class="card"><div class="lbl" data-t="setup"></div><div id="setupList"></div></div>
+    <div class="card"><div class="lbl" data-t="stepsList"></div><div id="stepsList" class="steps-list"></div></div>
+    <div class="spacer"></div>
+  </section>
+</main>
+
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet"><div class="sheet-h"><b id="sheetTitle"></b><button class="icon-btn" id="sheetClose">✕</button></div><div class="sheet-b" id="sheetBody"></div></div>
+<div class="busy" id="busy"><div class="busy-box"><div class="spin"></div><div data-t="planning"></div><div class="prog"><i id="busyBar"></i></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="js/geom.js?v=9"></script>
+<script src="js/i18n.js?v=9"></script>
+<script src="js/tools.js?v=9"></script>
+<script src="js/model.js?v=9"></script>
+<script src="js/planner.js?v=9"></script>
+<script src="js/render3d.js?v=9"></script>
+<script src="js/dxf.js?v=9"></script>
+<script src="js/views.js?v=9"></script>
+<script src="js/app.js?v=9"></script>
+</body>
+</html>

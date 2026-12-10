@@ -1,0 +1,74 @@
+# Bend Simulator: LEK NCP175-40 press brake
+
+A press brake bending simulator for phones. It runs in the browser with no server, no internet and no libraries.
+
+**For the phone:** copy `dist/bend-simulator.html` to the phone, or host the folder (GitHub Pages, Netlify drop, or any shared folder) and open it in Chrome or Safari. Use "Add to Home screen" to open it like an app.
+**To rebuild the single file after editing the source:** `node build.mjs`
+**To run locally on a PC:** `python -m http.server 5173`, then open http://localhost:5173
+
+## How it works
+
+1. **Part (hand input).** Choose the material, the thickness (0.88 / 0.9 / 0.95 / 1–3 mm), the laser film side and whether dimensions are outside or inside. Enter the base rectangle X × Y.
+   Tap an edge (Front / Right / Back / Left) to add flanges. Each flange can have more flanges added onto it in a chain, for returns, hats, Z shapes and hems.
+   Each flange has: a length, an angle (the included angle, as on drawings: 90°, 135°…), Up or Down, and a type (Normal / Hem / Radius R20 / R25).
+   Templates: L, U, Z, Hat, C with returns, Tray, Box with returns, Hem trim. The live 3D preview updates while you type.
+2. **Check.** Shows a 3D view plus Front / Top / Side orthographic views with full dimensions. It also shows the outer size, the flat blank size for laser cutting (with DXF export, bend lines on the BEND_UP and BEND_DOWN layers), weight, K-factor, and the tools chosen.
+   The operator compares this with the drawing or a real part and ticks "model matches". Only then can bending be generated.
+3. **Simulate.** The best bending sequence is found by search. Each step shows:
+   - an animation in the machine view or the cross-section view (like a Delem screen)
+   - backgauge X, the punch, and the segment combination (for example 295 = 200+50+20+15+10)
+   - the die, the force against 175 t, how to handle the part (flip or turn), which way the film faces, and the springback program angle
+   - collisions (punch, ram/clamp, die, table), shown in red
+
+## Calculation model (summary)
+
+- **Flat length:** straight = L − setback at each end. The setback is tan(θ/2)·(r+t) when θ ≤ 90°, otherwise (r+t). Each bend adds θ·(r + K·t), with K = 0.5 − 0.18·e^(−0.6·r/t). You can override K under Menu → Tools.
+- **Inner radius:** air bending gives r = 0.16·V for steel/galv, 0.21·V for stainless and 0.14·V for aluminium, but never less than the punch tip radius. Radius bends use the R20/R25 set.
+- **Die choice:** aims for V ≈ 8·t, needs the flange to be at least 0.72·V, and penalizes V below 4·t. The punch tip radius is matched to t and must fit the V.
+- **Force:** 68·t²/V·(UTS/450) t/m. Hem flattening is about 5× that.
+- **Hem:** pre-bend in the V die to the die angle, then close with the hemming punch.
+- **Sequence:** beam search. Each candidate step is checked for collisions at 50% and 100% of the bend against your tool shapes, the clamp, the die holder and the backgauge range.
+  The search scores fewer tool changes, fewer flips and turns, and outer bends first. Segmented punch lengths are fitted between existing walls by subset-sum over the 835 mm sectional set.
+
+## Check the tool data (Menu → Tools)
+
+The default library comes from your tool list. Please check these values against the real tools:
+- **"V-opening 3mm":** V3 is very small. If it is really V8 or V6, edit it. Thin 0.9 mm sheet currently uses V3, because V32 is too big (r ≈ 5 mm, minimum flange ≈ 23 mm).
+- **Punch height 65 mm, from your list:** with this height, U channels with walls above about 50 mm hit the clamp. The simulator reports this in red. If the real punches are taller, enter the real height.
+- **Die angle, height and width, and clamp width:** typical values are assumed (86°). Enter the real ones for exact collision results.
+- **Segments:** the default is `835*4, 300, 200, 100H, 100H, 50, 40, 20, 15, 10`, where H means a horn piece.
+
+## Later: import from a drawing (feasibility)
+
+The whole app runs on one JSON part model (`Model.newPart()`). Any importer only has to fill in that JSON, and the Check and Simulate screens work unchanged.
+
+| Source | Feasible? | How |
+|---|---|---|
+| DXF flat pattern from SolidWorks (with bend lines and notes) | **Done** (`js/dxf.js`) | Part screen → Import DXF flat pattern. See below. |
+| PDF drawing | Partly | pdf.js can extract vector lines and text. Fully automatic reading of dimensions is unreliable, so the practical design is semi-automatic: show the PDF and tap the dimensions into the form. |
+| Photo / image of a drawing | Yes, with AI | Send the image to a vision model (needs internet and an API key) and have it return the part JSON. The operator still confirms it on the Check screen. |
+| SolidWorks .SLDPRT | Not directly | The format is closed. Export STEP or DXF from SolidWorks instead. STEP could be read in the browser with opencascade.js (WASM, about 30 MB). |
+
+## DXF import (done)
+
+In SolidWorks: right-click the Flat Pattern → Export to DXF/DWG → Sheet metal → tick **Geometry**, **Bend lines** and **Sketches / Bend notes**. Units mm (inch files are converted).
+
+What the importer does:
+- Reads LINE, LWPOLYLINE/POLYLINE (with arcs), ARC, CIRCLE, TEXT/MTEXT and blocks (INSERT).
+- Finds bend lines by layer name containing "BEND" or a dashed/center/phantom linetype. If none are found, you choose the layer in the review sheet.
+- Reads notes like `UP 90.00° R 1.00` / `DOWN 45°` next to each line. Without notes, each bend starts as UP 90° and is marked "default — check!".
+- Rotates a tilted drawing so the bend lines are horizontal/vertical, picks the base rectangle, and assigns the outer bend lines to the Front/Right/Back/Left flange chains.
+- Converts the blank back into outside flange lengths with **your** tooling (radius and K from the chosen die), so the Check screen shows what this machine will really produce from that blank.
+- Review sheet: blank preview with numbered bend lines, Up/Down and angle per bend, thickness (a DXF has no thickness), then "Use this part".
+
+Limits: diagonal bend lines, and bends on a flange that run across the flange (a tab bent off a side wall), are skipped with a warning. Holes are ignored (not needed for bending). Our own DXF export now writes the same notes, so export → import round-trips exactly (tested on 8 part types).
+
+## Files
+
+- `js/model.js`: part definition, bends, flat pattern, 3D geometry for any bend state
+- `js/planner.js`: placement in the machine, punch length fitting, collisions, sequence search
+- `js/tools.js`: machine, punches, dies, materials (editable, saved on the phone)
+- `js/render3d.js`: small WebGL renderer with touch controls
+- `js/views.js`: part, machine and tool meshes, dimensions, flat pattern, DXF export
+- `js/dxf.js`: DXF import (parser, bend-line detection, blank → part model)
+- `js/app.js`: phone UI; `js/i18n.js`: English and Mongolian strings

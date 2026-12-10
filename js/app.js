@@ -1,0 +1,774 @@
+/* UI controller: hand input -> check (3 views + dims) -> simulate (sequence animation) */
+'use strict';
+(() => {
+  const $ = s => document.querySelector(s), $$ = s => Array.from(document.querySelectorAll(s));
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const fmt = v => (v === '' || v == null || Number.isNaN(v)) ? '' : String(Math.round(v * 1000) / 1000);
+  const f1 = v => (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, '');
+  const S = { part: null, D: null, plan: null, planKey: '', screen: 'part', open: {}, checkView: 'iso', simView: 'machine', step: 0, prog: 0, playing: false, speed: 1, matched: false, lastBox: null };
+
+  // ---------------- templates ----------------
+  const fl = (len, angle = 90, dir = 'up', type = 'std', extra = {}) => Object.assign(Model.newFlange(len), { angle, dir, type }, extra);
+  const TPL = {
+    L: { x: 50, y: 1000, e: { R: [fl(40)] }, icon: 'M4 4 L4 18 L24 18' },
+    U: { x: 100, y: 1000, e: { L: [fl(50)], R: [fl(50)] }, icon: 'M4 4 L4 18 L24 18 L24 4' },
+    Z: { x: 60, y: 1000, e: { L: [fl(40)], R: [fl(40, 90, 'down')] }, icon: 'M2 4 L8 4 L8 18 L20 18 L20 4 L26 4' },
+    Hat: { x: 80, y: 1000, e: { L: [fl(40), fl(25, 90, 'down')], R: [fl(40), fl(25, 90, 'down')] }, icon: 'M2 18 L8 18 L8 4 L20 4 L20 18 L26 18' },
+    C: { x: 100, y: 1000, e: { L: [fl(50), fl(15)], R: [fl(50), fl(15)] }, icon: 'M9 4 L4 4 L4 18 L24 18 L24 4 L19 4' },
+    Tray: { x: 400, y: 300, e: { F: [fl(30)], R: [fl(30)], B: [fl(30)], L: [fl(30)] }, icon: 'M3 6 L3 18 L25 18 L25 6 M7 3 L7 14 L21 14 L21 3' },
+    Box: { x: 400, y: 300, e: { F: [fl(40), fl(12)], R: [fl(40), fl(12)], B: [fl(40), fl(12)], L: [fl(40), fl(12)] }, icon: 'M7 6 L3 6 L3 18 L25 18 L25 6 L21 6' },
+    Hem: { x: 60, y: 2000, e: { L: [fl(30), fl(10, 0, 'up', 'hem')], R: [fl(12, 0, 'up', 'hem')] }, icon: 'M8 7 L4 7 L4 4 L4 18 L24 18 L24 14' },
+  };
+  function fromTpl(k) {
+    const t = TPL[k], p = Model.newPart();
+    p.x = t.x; p.y = t.y; p.material = S.part ? S.part.material : 'galv'; p.t = S.part ? S.part.t : 0.9; p.film = S.part ? S.part.film : 'top';
+    for (const E of Model.EDGES) p.edges[E] = { fl: JSON.parse(JSON.stringify(t.e[E] || [])), ext0: 0, ext1: 0 };
+    return p;
+  }
+
+  // ---------------- persistence ----------------
+  function loadPart() {
+    const h = location.hash.match(/p=([^&]+)/);
+    if (h) { try { const p = JSON.parse(decodeURIComponent(escape(atob(h[1])))); history.replaceState(null, '', location.pathname); return p; } catch (e) { } }
+    try { const p = JSON.parse(localStorage.getItem('bend.part') || 'null'); if (p && p.edges) return p; } catch (e) { }
+    return fromTpl('U');
+  }
+  const savePart = () => localStorage.setItem('bend.part', JSON.stringify(S.part));
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 1800); }
+
+  // ---------------- derive ----------------
+  function derive() {
+    const p = S.part;
+    if (!(+p.t > 0 && +p.t <= 12)) { S.D = null; return; }
+    S.D = Model.derive(p);
+  }
+  const finalAng = D => Object.fromEntries(D.bends.map(b => [b.id, b.theta]));
+  const errText = e => T('e_' + e.code, { v: e.v });
+  const partKey = () => JSON.stringify(S.part) + JSON.stringify(Tools.lib);
+
+  // ================= PART SCREEN =================
+  function renderStatic() {
+    document.documentElement.lang = LANG === 'mn' ? 'mn' : 'en';
+    $$('[data-t]').forEach(el => { el.textContent = T(el.dataset.t); });
+    $('#appTitle').textContent = T('app');
+    $('#btnLang').textContent = LANG === 'mn' ? 'MN' : 'EN';
+    $('#tplChips').innerHTML = Object.keys(TPL).map(k => `<button class="chip tpl" data-act="tpl:${k}"><svg viewBox="0 0 28 22"><path d="${TPL[k].icon}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>${esc(T('tpl' + k))}</button>`).join('');
+  }
+  const segBtns = (act, cur, list) => list.map(([v, label]) => `<button class="${cur === v ? 'on' : ''}" data-act="${act}:${v}" data-v="${v}">${label}</button>`).join('');
+  const numIn = (bind, val, cls = '', ph = '') => `<input class="num ${cls}" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-bind="${bind}" value="${esc(fmt(val))}" placeholder="${ph}">`;
+
+  function renderMat() {
+    const p = S.part;
+    const TH = [0.88, 0.9, 0.95, 1, 1.2, 1.5, 2, 3];
+    $('#matCard').innerHTML = `
+      <div class="lbl">${T('material')}</div>
+      <div class="seg">${segBtns('mat', p.material, [['galv', T('galv')], ['steel', T('steel')], ['stainless', T('stainless')], ['aluminum', T('aluminum')]])}</div>
+      <div class="lbl" style="margin-top:12px">${T('thickness')}</div>
+      <div class="row" style="grid-template-columns: 110px 1fr; align-items:center">
+        ${numIn('t', p.t, 'small')}
+        <div class="chips scroll">${TH.map(v => `<button class="chip ${+p.t === v ? 'on' : ''}" data-act="thick:${v}">${v}</button>`).join('')}</div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <div><div class="lbl">${T('film')}</div><div class="seg">${segBtns('film', p.film, [['top', T('top')], ['bottom', T('bottom')], ['none', T('none')]])}</div></div>
+        <div><div class="lbl">${T('dims')}</div><div class="seg">${segBtns('dim', p.dimMode, [['out', T('outside')], ['in', T('inside')]])}</div></div>
+      </div>`;
+  }
+  function renderBase() {
+    const p = S.part;
+    $('#baseCard').innerHTML = `
+      <div class="lbl">${T('base')}</div>
+      <div class="row">
+        <label class="field"><span>${T('baseX')}</span>${numIn('x', p.x)}</label>
+        <label class="field"><span>${T('baseY')}</span>${numIn('y', p.y)}</label>
+      </div>
+      <div id="topSvg"></div>`;
+    renderTopSvg();
+  }
+  function flSummary(f) {
+    const arrow = f.dir === 'down' ? '↓' : '↑';
+    if (f.type === 'hem') return `${fmt(f.len) || '?'}${arrow}HEM`;
+    return `${fmt(f.len) || '?'}${arrow}${fmt(f.angle)}°${f.type === 'radius' ? ' R' + f.radius : ''}`;
+  }
+  function renderTopSvg() {
+    const p = S.part, el = $('#topSvg'); if (!el) return;
+    const X = Math.max(+p.x || 1, 1), Y = Math.max(+p.y || 1, 1);
+    let ar = G.clamp(X / Y, 0.62, 2.4);
+    const maxW = 170, maxH = 120;
+    let w = maxW, h = w / ar; if (h > maxH) { h = maxH; w = h * ar; }
+    const W = 340, H = 250, cx = W / 2, cy = H / 2 + 4;
+    const x0 = cx - w / 2, x1 = cx + w / 2, y0 = cy - h / 2, y1 = cy + h / 2;
+    const ed = E => p.edges[E].fl || [];
+    const strips = [];
+    const pos = { F: [x0, y1, x1, y1, 0, 1], B: [x0, y0, x1, y0, 0, -1], L: [x0, y0, x0, y1, -1, 0], R: [x1, y0, x1, y1, 1, 0] };
+    for (const E of Model.EDGES) {
+      const [ax, ay, bx, by, nx, ny] = pos[E], n = ed(E).length;
+      for (let i = 0; i < n; i++) {
+        const o0 = 3 + i * 9, o1 = o0 + 7, f = ed(E)[i];
+        const col = f.dir === 'down' ? '#fca5a5' : '#93c5fd';
+        strips.push(`<polygon points="${ax + nx * o0},${ay + ny * o0} ${bx + nx * o0},${by + ny * o0} ${bx + nx * o1},${by + ny * o1} ${ax + nx * o1},${ay + ny * o1}" fill="${col}" stroke="#1f2937" stroke-width="0.6"/>`);
+      }
+      const err = S.D && S.D.errors.some(e => e.edge === E);
+      const mx = (ax + bx) / 2 + nx * (n * 9 + 16), my = (ay + by) / 2 + ny * (n * 9 + 16);
+      const lab = n ? ed(E).map(flSummary).join(' · ') : '+';
+      const anchor = nx > 0 ? 'start' : nx < 0 ? 'end' : 'middle';
+      const lx = nx ? (nx > 0 ? x1 + n * 9 + 8 : x0 - n * 9 - 8) : mx;
+      strips.push(`<g class="edge-hit" data-act="edge:${E}">
+        <line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="${err ? '#dc2626' : S.open[E] ? '#b91c1c' : '#374151'}" stroke-width="${S.open[E] ? 4 : 2.5}"/>
+        <line x1="${ax + nx * 14}" y1="${ay + ny * 14}" x2="${bx + nx * 14}" y2="${by + ny * 14}" stroke="transparent" stroke-width="34"/>
+        <text x="${lx}" y="${nx ? (ay + by) / 2 + 4 : my + 4}" text-anchor="${anchor}" font-size="${n > 2 ? 10 : 12}" font-weight="700" fill="${err ? '#dc2626' : n ? '#111827' : '#2563eb'}">${esc(T('e' + E))}${n ? '' : ' +'}</text>
+        ${n ? `<text x="${lx}" y="${nx ? (ay + by) / 2 + 17 : my + 16}" text-anchor="${anchor}" font-size="10" fill="#4b5563">${esc(lab.length > 26 ? lab.slice(0, 25) + '…' : lab)}</text>` : ''}
+      </g>`);
+    }
+    el.innerHTML = `<svg class="topview" viewBox="0 0 ${W} ${H}">
+      <rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="${p.film === 'top' ? '#dbeafe' : '#e5e7eb'}" stroke="#374151" stroke-width="1"/>
+      <text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="13" font-weight="800" fill="#1f2937">${fmt(p.x) || '?'} × ${fmt(p.y) || '?'}</text>
+      <text x="${cx}" y="${cy + 12}" text-anchor="middle" font-size="10" fill="#4b5563">X × Y</text>
+      ${strips.join('')}
+    </svg>`;
+  }
+  function renderEdges() {
+    const p = S.part;
+    const radOpts = Tools.punches().filter(x => x.kind === 'radius').map(x => x.tipR);
+    $('#edgeCards').innerHTML = Model.EDGES.map(E => {
+      const ed = p.edges[E], fls = ed.fl || [];
+      const open = !!S.open[E];
+      const body = fls.map((f, i) => {
+        const b = `edges.${E}.fl.${i}`;
+        const isHem = f.type === 'hem', isRad = f.type === 'radius';
+        return `${i ? '<div class="chain-arrow">↓</div>' : ''}<div class="fl" data-e="${E}" data-i="${i}">
+          <div class="fl-h"><b>${T('flange')} ${i + 1}</b><button class="del" data-act="del:${E}:${i}" aria-label="delete">🗑</button></div>
+          <div class="seg">${segBtns(`type:${E}:${i}`, f.type, [['std', T('tStd')], ['hem', T('tHem')], ['radius', T('tRadius')]])}</div>
+          <div class="row">
+            <label class="field"><span>${isHem ? T('hemLen') : T('length')}</span>${numIn(b + '.len', f.len)}</label>
+            ${isHem ? `<label class="field"><span>${T('gap')}</span>${numIn(b + '.gap', f.gap)}</label>`
+            : `<label class="field"><span>${T('angle')}</span>${numIn(b + '.angle', f.angle)}</label>`}
+          </div>
+          ${!isHem ? `<div class="chips scroll">${[90, 135, 120, 150, 45, 60].map(a => `<button class="chip ${+f.angle === a ? 'on' : ''}" data-act="ang:${E}:${i}:${a}">${a}°</button>`).join('')}</div>` : ''}
+          ${isRad ? `<div class="seg">${segBtns(`rad:${E}:${i}`, +f.radius, radOpts.map(r => [r, 'R' + r]))}</div>` : ''}
+          <div class="seg dir">${segBtns(`dir:${E}:${i}`, f.dir, [['up', '↑ ' + T('up')], ['down', '↓ ' + T('down')]])}</div>
+          <div class="ferr" data-ferr="${E}:${i}"></div>
+        </div>`;
+      }).join('');
+      return `<div class="edge ${open ? 'open' : ''} ${fls.length ? 'has' : ''}" data-edge="${E}">
+        <button class="edge-h" data-act="edge:${E}"><span class="ico">${E === 'F' ? '⬇' : E === 'B' ? '⬆' : E === 'L' ? '⬅' : '➡'}</span>
+          <span class="tt"><b>${T('edge' + E)}</b><small data-sum="${E}">${fls.length ? esc(fls.map(flSummary).join('  →  ')) : T('noFlange')}</small></span><span class="car">▾</span></button>
+        <div class="edge-b">
+          ${body}
+          <button class="btn ghost" data-act="add:${E}">${fls.length ? T('addNext') : T('addFlange')}</button>
+          <div class="hint" style="margin-top:8px">${T('dirHint')}</div>
+          ${fls.length ? `<details class="adv"><summary>${T('ext')}</summary><div class="row">
+            <label class="field"><span>${T('ext0')}</span>${numIn(`edges.${E}.ext0`, ed.ext0, 'small')}</label>
+            <label class="field"><span>${T('ext1')}</span>${numIn(`edges.${E}.ext1`, ed.ext1, 'small')}</label></div><div class="hint">${T('extHint')}</div></details>` : ''}
+        </div></div>`;
+    }).join('');
+  }
+  function renderPartAll() { renderMat(); renderBase(); renderEdges(); afterChange(); }
+
+  function setPath(path, raw) {
+    const ks = path.split('.'); let o = S.part;
+    for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]];
+    const s = String(raw).replace(',', '.').trim();
+    const v = s === '' || s === '-' ? '' : parseFloat(s);
+    o[ks[ks.length - 1]] = Number.isNaN(v) ? '' : v;
+  }
+
+  let pvView = null;
+  function afterChange() {
+    savePart(); derive();
+    const D = S.D;
+    // input error marks
+    $$('#scr-part .num').forEach(el => el.classList.remove('err'));
+    $$('#scr-part .ferr').forEach(el => el.textContent = '');
+    let msgs = [];
+    if (!D) { const el = $('[data-bind="t"]'); el && el.classList.add('err'); msgs.push(T('thickness')); }
+    else {
+      for (const e of D.errors) {
+        if (e.edge === 'base') { ['x', 'y'].forEach(k => { const el = $(`[data-bind="${k}"]`); el && el.classList.add('err'); }); msgs.push(errText(e)); continue; }
+        if (e.idx != null) {
+          const el = $(`[data-bind="edges.${e.edge}.fl.${e.idx}.len"]`); el && el.classList.add('err');
+          const fe = $(`[data-ferr="${e.edge}:${e.idx}"]`); if (fe) fe.textContent = errText(e);
+          msgs.push(`${T('e' + e.edge)} ${e.idx + 1}: ${errText(e)}`);
+        } else msgs.push(`${T('e' + e.edge)}: ${errText(e)}`);
+      }
+    }
+    const pe = $('#partErr'); pe.textContent = msgs.slice(0, 2).join(' · '); pe.classList.toggle('on', msgs.length > 0);
+    $('#btnToCheck').disabled = msgs.length > 0;
+    // summaries
+    for (const E of Model.EDGES) {
+      const sm = $(`[data-sum="${E}"]`), fls = S.part.edges[E].fl;
+      if (sm) sm.textContent = fls.length ? fls.map(flSummary).join('  →  ') : T('noFlange');
+    }
+    renderTopSvg();
+    updatePreview();
+    updateNav();
+  }
+  function updatePreview() {
+    if (!pvView) { pvView = new R3D.View($('#cvPreview')); pvView.onChange = () => pvView.render(); pvView.onDouble = () => { pvView.setView('iso'); pvView.fit(S.lastBox); pvView.render(); }; }
+    if (!pvView.ok) return;
+    const D = S.D;
+    if (!D || D.errors.length) { $('#pvSize').textContent = '—'; pvView.render(); return; }
+    const geo = Model.geometry(D, finalAng(D));
+    const B = new R3D.Builder(); Views.buildPart(B, D, geo);
+    pvView.set([{ builder: B }]);
+    const bb = Views.bboxOf(geo);
+    const sz = Math.hypot(bb[3] - bb[0], bb[4] - bb[1], bb[5] - bb[2]);
+    if (!S.lastBox || Math.abs(sz - S.lastSz) / S.lastSz > 0.15) { pvView.fit(bb); S.lastSz = sz; }
+    S.lastBox = bb;
+    $('#pvSize').textContent = `${f1(bb[3] - bb[0])} × ${f1(bb[4] - bb[1])} × ${f1(bb[5] - bb[2])}`;
+    pvView.render();
+  }
+
+  // part screen events
+  function partEvents() {
+    const scr = $('#scr-part');
+    scr.addEventListener('input', e => {
+      const el = e.target; if (!el.dataset.bind) return;
+      setPath(el.dataset.bind, el.value);
+      if (el.dataset.bind === 't') $$('#matCard .chips .chip').forEach(c => c.classList.toggle('on', c.textContent === String(S.part.t)));
+      if (/\.angle$/.test(el.dataset.bind)) { const fe = el.closest('.fl'); fe && fe.querySelectorAll('[data-act^="ang:"]').forEach(c => c.classList.toggle('on', c.dataset.act.split(':')[3] === String(+el.value))); }
+      afterChange();
+    });
+    scr.addEventListener('focusin', e => { if (e.target.classList && e.target.classList.contains('num')) setTimeout(() => { try { e.target.select(); } catch (x) { } }, 30); });
+    scr.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || !e.target.classList.contains('num')) return;
+      e.preventDefault();
+      const all = $$('#scr-part .num').filter(x => x.offsetParent);
+      const i = all.indexOf(e.target);
+      if (all[i + 1]) all[i + 1].focus(); else e.target.blur();
+    });
+    scr.addEventListener('click', e => {
+      const btn = e.target.closest('[data-act]'); if (!btn) return;
+      const [act, ...a] = btn.dataset.act.split(':'), p = S.part;
+      const F = (E, i) => p.edges[E].fl[+i];
+      switch (act) {
+        case 'tpl': S.part = fromTpl(a[0]); S.open = {}; Model.EDGES.forEach(E => { if (S.part.edges[E].fl.length) S.open[E] = false; }); S.lastBox = null; renderPartAll(); toast(T('tpl' + a[0])); return;
+        case 'mat': p.material = a[0]; renderMat(); break;
+        case 'thick': p.t = +a[0]; renderMat(); break;
+        case 'film': p.film = a[0]; renderMat(); break;
+        case 'dim': p.dimMode = a[0]; renderMat(); break;
+        case 'edge': {
+          const E = a[0];
+          if (!p.edges[E].fl.length) { p.edges[E].fl.push(Model.newFlange(25)); S.open[E] = true; }
+          else S.open[E] = !S.open[E];
+          renderEdges();
+          if (S.open[E]) { const card = $(`[data-edge="${E}"]`); setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }
+          break;
+        }
+        case 'add': {
+          const E = a[0], fls = p.edges[E].fl;
+          const prev = fls[fls.length - 1];
+          fls.push(Model.newFlange(prev ? Math.max(10, Math.round((+prev.len || 20) / 2)) : 25));
+          S.open[E] = true; renderEdges();
+          setTimeout(() => { const ins = $$(`[data-bind="edges.${E}.fl.${fls.length - 1}.len"]`)[0]; ins && ins.focus(); }, 60);
+          break;
+        }
+        case 'del': p.edges[a[0]].fl.splice(+a[1], 1); renderEdges(); break;
+        case 'dir': F(a[0], a[1]).dir = a[2]; renderEdges(); break;
+        case 'type': { const f = F(a[0], a[1]); f.type = a[2]; if (f.type === 'hem') { f.angle = 0; if (!(+f.len)) f.len = 10; } else if (!(+f.angle)) f.angle = 90; if (f.type === 'radius') { f.radius = f.radius || 20; f.angle = f.angle || 90; } renderEdges(); break; }
+        case 'ang': F(a[0], a[1]).angle = +a[2]; renderEdges(); break;
+        case 'rad': F(a[0], a[1]).radius = +a[2]; renderEdges(); break;
+        default: return;
+      }
+      afterChange();
+    });
+    $('#btnToCheck').addEventListener('click', () => go('check'));
+  }
+
+  // ================= CHECK SCREEN =================
+  let chkView = null, chkGeo = null, chkDims = null;
+  function renderCheck() {
+    const D = S.D; if (!D) return;
+    if (!chkView) {
+      chkView = new R3D.View($('#cvCheck'));
+      chkView.onChange = drawCheck;
+      chkView.onDouble = () => { chkView.setView(S.checkView === 'iso' ? 'iso' : S.checkView); chkView.fit(Views.bboxOf(chkGeo)); drawCheck(); };
+    }
+    chkGeo = Model.geometry(D, finalAng(D));
+    chkDims = Views.dimsFor(D, chkGeo);
+    const B = new R3D.Builder(); Views.buildPart(B, D, chkGeo);
+    chkView.set([{ builder: B }]);
+    chkView.setView(S.checkView); chkView.fit(Views.bboxOf(chkGeo));
+    chkView.cam.margin = 1.6; chkView.cam.dist *= 1.15;
+    drawCheck();
+    renderThumbs();
+    // summary
+    const [W, Dp, H] = chkDims.size;
+    const mat = Tools.mat(S.part.material);
+    const ops = Planner.makeOps(D);
+    const warns = D.warns.map(w => `<div class="warn">⚠ ${esc(T('e' + D.bends.find(b => b.id === w.bend).edge))} ${+w.bend.slice(1) + 1}: ${esc(T('w_' + w.code))}</div>`).join('');
+    const tools = [...new Set(D.bends.map(b => `${b.tool.punch.name} + ${b.tool.die.name} → r≈${f1(b.r)}`))];
+    $('#chkSummary').innerHTML = `
+      <dl class="kv">
+        <dt>${T('outer')}</dt><dd class="big-num">${f1(W)} × ${f1(Dp)} × ${f1(H)}</dd>
+        <dt>${T('blank')}</dt><dd class="big-num" style="color:#0b5cad">${f1(D.flat.w)} × ${f1(D.flat.h)}</dd>
+        <dt>${T('material')}</dt><dd>${T(S.part.material)} ${S.part.t} mm${S.part.film !== 'none' ? ' + ' + T('film') : ''}</dd>
+        <dt>${T('bends')}</dt><dd>${D.bends.length} (${ops.length} ${T('steps').toLowerCase()})</dd>
+        <dt>${T('weight')}</dt><dd>${f1(D.flat.weight)} kg</dd>
+        <dt>K</dt><dd>${[...new Set(D.bends.map(b => b.K.toFixed(2)))].join(', ') || '—'}</dd>
+      </dl>
+      <div class="hint" style="margin-top:8px">${tools.map(esc).join('<br>')}</div>
+      ${warns}`;
+    requestAnimationFrame(() => Views.drawFlat($('#cvFlat'), D));
+    $('#chkMatch').checked = S.matched;
+    $('#btnGenerate').disabled = !S.matched;
+  }
+  function drawCheck() {
+    chkView.render();
+    const ov = $('#ovCheck'), dpr = Math.min(window.devicePixelRatio || 1, 2), r = ov.getBoundingClientRect();
+    ov.width = r.width * dpr; ov.height = r.height * dpr;
+    const ctx = ov.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const name = chkView.cam.ortho ? S.checkView : 'iso';
+    Views.drawDims(ctx, chkView, chkDims, name);
+  }
+  function renderThumbs() {
+    const box = $('#chkThumbs');
+    const names = [['front', 'front'], ['top', 'topv'], ['side', 'side']];
+    box.innerHTML = names.map(([v, k]) => `<button class="thumb ${S.checkView === v ? 'on' : ''}" data-v="${v}"><canvas></canvas><span>${T(k)}</span></button>`).join('');
+    const cam = Object.assign({}, chkView.cam);
+    const bb = Views.bboxOf(chkGeo);
+    $$('#chkThumbs .thumb').forEach(th => {
+      const c = th.querySelector('canvas'), dpr = Math.min(window.devicePixelRatio || 1, 2), r = c.getBoundingClientRect();
+      c.width = r.width * dpr; c.height = r.height * dpr;
+      chkView.setView(th.dataset.v); chkView.fit(bb); chkView.cam.margin = 1.12;
+      chkView.render();
+      c.getContext('2d').drawImage(chkView.cv, 0, 0, chkView.cv.width, chkView.cv.height, 0, 0, c.width, c.height);
+    });
+    chkView.cam = cam; drawCheck();
+  }
+  function checkEvents() {
+    $('#chkTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; setCheckView(b.dataset.v); });
+    $('#chkThumbs').addEventListener('click', e => { const b = e.target.closest('.thumb'); if (!b) return; setCheckView(b.dataset.v); });
+    $('#chkMatch').addEventListener('change', e => { S.matched = e.target.checked; $('#btnGenerate').disabled = !S.matched; });
+    $('#btnBackEdit').addEventListener('click', () => go('part'));
+    $('#btnGenerate').addEventListener('click', () => go('sim'));
+    $('#btnDxf').addEventListener('click', () => {
+      const blob = new Blob([Views.flatDXF(S.D)], { type: 'application/dxf' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = (S.part.name || 'flat') + `_${S.part.t}mm_${f1(S.D.flat.w)}x${f1(S.D.flat.h)}.dxf`; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    });
+  }
+  function setCheckView(v) {
+    S.checkView = v;
+    $$('#chkTabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+    $$('#chkThumbs .thumb').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+    chkView.setView(v); chkView.fit(Views.bboxOf(chkGeo)); chkView.cam.margin = 1.6; chkView.cam.dist *= 1.15;
+    chkView.lockOrtho = v !== 'iso';
+    drawCheck();
+  }
+
+  // ================= SIMULATE =================
+  let simView = null, raf = 0, lastT = 0;
+  async function ensurePlan() {
+    const key = partKey();
+    if (S.plan && S.planKey === key) return;
+    $('#busy').classList.add('on'); $('#busyBar').style.width = '0%';
+    await new Promise(r => setTimeout(r, 30));
+    try {
+      S.plan = await Planner.plan(S.D, p => { $('#busyBar').style.width = Math.round(p * 100) + '%'; });
+      S.planKey = key; S.step = 0; S.prog = 0;
+    } catch (e) { console.error(e); toast('Error: ' + e.message); }
+    $('#busy').classList.remove('on');
+  }
+  function simFit() {
+    const D = S.D, steps = S.plan.steps;
+    const bb = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+    const grow = b => { for (let k = 0; k < 3; k++) { bb[k] = Math.min(bb[k], b[k]); bb[k + 3] = Math.max(bb[k + 3], b[k + 3]); } };
+    if (S.simView === 'part') { grow(Views.bboxOf(Model.geometry(D, finalAng(D)))); grow(Views.bboxOf(Model.geometry(D, {}))); }
+    else for (const s of steps) for (const p of [0, 1]) { const ps = Planner.animPose(D, s, p * 0.82); grow(Views.bboxOf(ps.geo, ps.T)); }
+    if (S.simView !== 'part') { grow([-40, -60, -50, 40, 80, 90]); }
+    if (S.simView === 'end') { bb[0] = -10; bb[3] = 10; simView.fit(bb); simView.cam.margin = 1.08; return; }
+    if (S.simView === 'machine') {
+      // look at the near end of the bend: cross-section stays readable for long parts
+      const ry = Math.max(bb[4] - bb[1], bb[5] - bb[2], 120) / 2;
+      const x0 = bb[0];
+      simView.fit([x0, bb[1], bb[2], x0 + Math.min(bb[3] - bb[0], ry * 2.5), bb[4], bb[5]]);
+      simView.cam.dist *= 1.1;
+      return;
+    }
+    simView.fit(bb);
+  }
+  async function renderSim() {
+    if (!S.D) return;
+    if (!simView) {
+      simView = new R3D.View($('#cvSim'));
+      simView.onChange = drawSim;
+      simView.onDouble = () => { setSimView(S.simView); };
+    }
+    await ensurePlan();
+    if (!S.plan) return;
+    setSimView(S.simView, true);
+    renderStepsList(); renderSetup(); renderStepCard(); drawSim();
+  }
+  function setSimView(v, quiet) {
+    S.simView = v;
+    $$('#simTabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+    simView.setView(v === 'part' ? 'iso' : v); simView.lockOrtho = v === 'end';
+    if (S.plan && S.plan.steps.length) simFit();
+    if (!quiet) drawSim();
+  }
+  function curStep() { return S.plan && S.plan.steps[S.step]; }
+  function drawSim() {
+    if (!simView || !S.plan) return;
+    const D = S.D, st = curStep();
+    const B = new R3D.Builder(), Bm = new R3D.Builder();
+    let pose = null;
+    if (!st) {
+      const geo = Model.geometry(D, {}); Views.buildPart(B, D, geo);
+    } else if (S.simView === 'part') {
+      pose = Planner.animPose(D, st, S.prog);
+      Views.buildPart(B, D, pose.geo, null, { zoneBend: st.op.bend });
+    } else {
+      pose = Planner.animPose(D, st, S.prog);
+      const hits = (!st.ok && st.hits && S.prog > 0.5) ? new Set(st.hits) : null;
+      const hitsMapped = hits ? new Set(pose.geo.pieces.filter(pc => st.hits.some(h => h.chain === pc.chain && h.reg === pc.reg && h.kind === pc.kind))) : null;
+      Views.buildPart(B, D, pose.geo, pose.T, { zoneBend: st.op.bend, hits: hitsMapped });
+      S._sec = { pose, hits: hitsMapped, bend: st.op.bend };
+      Views.buildMachine(B, D, st, pose.punchZ, st.op.kind === 'close' ? null : st.gauge);
+      Views.buildMachineBody(Bm, st, pose.punchZ, Math.max(600, (st.dieX[1] - st.dieX[0]) / 2 + 300));
+    }
+    simView.set([{ builder: B }, { builder: Bm, alpha: S.simView === 'end' ? 0.85 : 0.22 }]);
+    simView.render();
+    // overlay
+    const ov = $('#ovSim'), dpr = Math.min(window.devicePixelRatio || 1, 2), r = ov.getBoundingClientRect();
+    ov.width = r.width * dpr; ov.height = r.height * dpr;
+    const ctx = ov.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (st && S.simView === 'end' && S._sec && S._sec.pose === pose) {
+      // thin sheet is sub-pixel in section view: draw its profile thick
+      const { hits, bend } = S._sec;
+      ctx.lineJoin = 'round';
+      for (const pc of pose.geo.pieces) {
+        const c = pc.c.map(p => G.tApply(pose.T, p));
+        const q = (c[0][0] + c[1][0] > c[4][0] + c[5][0]) ? c.slice(0, 4) : c.slice(4, 8);
+        const pts = q.map(p => simView.project(p));
+        const hit = hits && hits.has(pc), zone = pc.chain === bend.edge && pc.reg === bend.idx + 0.5;
+        ctx.strokeStyle = hit ? '#dc2626' : zone ? '#ea580c' : (S.part.film !== 'none' ? '#1d4ed8' : '#1f2937');
+        ctx.lineWidth = 3.2;
+        ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.stroke();
+      }
+    }
+    if (st && S.simView !== 'part' && st.op.kind !== 'close' && st.gauge != null) {
+      const x = S.simView === 'end' ? 0 : st.dieX[1] + 20;
+      const a = simView.project([x, 0, 2]), b = simView.project([x, st.gauge, 2]);
+      ctx.strokeStyle = '#2563eb'; ctx.fillStyle = '#2563eb'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      ctx.font = '800 14px system-ui'; ctx.textAlign = 'center';
+      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 12], txt = 'X ' + f1(st.gauge);
+      const tw = ctx.measureText(txt).width + 10;
+      ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.fillRect(m[0] - tw / 2, m[1] - 10, tw, 20);
+      ctx.fillStyle = '#2563eb'; ctx.textBaseline = 'middle'; ctx.fillText(txt, m[0], m[1]);
+    }
+    // badge
+    const badge = $('#simBadge');
+    if (st) {
+      const angNow = pose ? (st.op.bend.type === 'hem' ? 180 - pose.g : 180 - pose.g) : 0;
+      badge.innerHTML = `<span>${T('step')} ${S.step + 1} ${T('of')} ${S.plan.steps.length} · ${esc(opTitle(st))}</span><span>${f1(angNow)}°</span>`;
+      badge.classList.toggle('bad', !st.ok);
+    } else badge.textContent = '—';
+    const N = S.plan.steps.length || 1;
+    $('#pSlider').value = Math.round((S.step + S.prog) / N * 1000);
+  }
+  function opTitle(st) {
+    const b = st.op.bend, k = st.op.kind;
+    return `${k === 'pre' ? T('preOp') : k === 'close' ? T('closeOp') : T('bendOp')} · ${T('e' + b.edge)} ${b.idx + 1}`;
+  }
+  function issueText(i) { return T('i_' + i.code, i); }
+  function segText(fit) {
+    if (!fit || !fit.parts.length) return f1(fit ? fit.sum : 0) + ' mm';
+    const c = {}; fit.parts.forEach(p => { const k = p.len + (p.horn ? 'H' : ''); c[k] = (c[k] || 0) + 1; });
+    return `${f1(fit.sum)} mm = ` + Object.entries(c).sort((a, b) => parseFloat(b[0]) - parseFloat(a[0])).map(([k, n]) => (n > 1 ? n + '×' : '') + k.replace('H', ' ' + T('horn'))).join(' + ');
+  }
+  function renderStepCard() {
+    const st = curStep(), el = $('#stepCard');
+    if (!st) { el.innerHTML = `<div class="warn ok">✓ ${T('allOk')}</div>`; return; }
+    const b = st.op.bend, mat = Tools.mat(S.part.material);
+    const incl = st.op.kind === 'close' ? 0 : 180 - st.op.target;
+    const sb = b.type === 'std' && st.op.kind === 'bend' ? mat.sb * (1 + 0.04 * b.r / S.D.t) : 0;
+    const filmInside = (S.part.film === 'top' && b.sign > 0) || (S.part.film === 'bottom' && b.sign < 0);
+    const h = st.handling;
+    const hand = [];
+    if (st.idx === 0) hand.push(T('keep'));
+    else { if (h.flip) hand.push(T('flip')); if (h.endFlip) hand.push(T('flipTurn')); if (h.turn === 90) hand.push(T('turn90')); if (h.turn === 180) hand.push(T('turn180')); if (!hand.length) hand.push(T('keep')); }
+    el.innerHTML = `
+      <h3>${T('step')} ${st.idx + 1} ${T('of')} ${S.plan.steps.length}</h3>
+      <div class="sub">${esc(opTitle(st))}</div>
+      <div class="op-big"><span class="ang">${st.op.kind === 'close' ? 'HEM' : f1(incl) + '°'}</span>
+        <span class="dir" style="background:${b.sign > 0 ? '#dbeafe' : '#fee2e2'};color:${b.sign > 0 ? '#1d4ed8' : '#b91c1c'}">${b.sign > 0 ? '↑ ' + T('up') : '↓ ' + T('down')}</span>
+        <span class="hint">L ${f1(S.D.chains[b.edge].len)} mm</span></div>
+      <div class="tile-grid">
+        ${st.op.kind !== 'close' ? `<div class="tile gauge wide"><small>${T('gauge')}</small><b>${f1(st.gauge)} mm</b><i>${st.place === 'front' ? T('flangeFront') : T('flangeBack')}</i></div>` : ''}
+        <div class="tile"><small>${T('punch')}</small><b>${esc(st.punch.name)}</b><i>${esc(segText(st.punchSegs))}</i></div>
+        <div class="tile"><small>${T('die')}</small><b>${esc(st.die.name)}</b><i>${esc(segText(st.dieSegs))}</i></div>
+        <div class="tile"><small>${T('force')}</small><b>${f1(st.force)} ${T('t')}</b><i>/ ${Tools.lib.machine.tonnage} ${T('t')}</i></div>
+        <div class="tile"><small>${T('handling')}</small><b style="font-size:15px">${esc(hand.join(', '))}</b>${S.part.film !== 'none' ? `<i>${filmInside ? T('filmUp') : T('filmDown')}</i>` : ''}</div>
+        ${sb ? `<div class="tile wide"><i>${T('springback', { a: f1(incl - sb), s: f1(sb) })}</i></div>` : ''}
+      </div>
+      ${st.issues.map(i => `<div class="warn ${st.ok ? '' : 'bad'}">⚠ ${esc(issueText(i))}</div>`).join('')}`;
+    $$('#stepsList .sl').forEach(x => x.classList.toggle('on', +x.dataset.i === S.step));
+  }
+  function renderStepsList() {
+    const P = S.plan;
+    $('#stepsList').innerHTML = (P.ok ? `<div class="warn ok">✓ ${T('allOk')}</div>` : `<div class="warn bad">⚠ ${T('hasIssues')}</div>`) +
+      P.steps.map((s, i) => `<button class="sl ${i === S.step ? 'on' : ''} ${s.ok ? '' : 'bad'}" data-i="${i}"><span class="n">${i + 1}</span>
+      <span class="d"><b>${esc(opTitle(s))} · ${s.op.kind === 'close' ? 'HEM' : f1(180 - s.op.target) + '°'} ${s.op.bend.sign > 0 ? '↑' : '↓'}</b>
+      <small>${esc(s.punch.name)} / ${esc(s.die.name)}${s.op.kind !== 'close' ? ' · X ' + f1(s.gauge) : ''}</small></span></button>`).join('') +
+      `<button class="sl" data-i="${P.steps.length}"><span class="n">✓</span><span class="d"><b>${T('done')}</b></span></button>`;
+  }
+  function renderSetup() {
+    const groups = [];
+    for (const s of S.plan.steps) {
+      const g = groups[groups.length - 1];
+      if (g && g.punch === s.punch && g.die === s.die) { g.steps.push(s.idx + 1); g.maxLen = Math.max(g.maxLen, s.punchSegs.sum); }
+      else groups.push({ punch: s.punch, die: s.die, steps: [s.idx + 1], maxLen: s.punchSegs.sum, seg: s.punchSegs });
+    }
+    $('#setupList').innerHTML = groups.map((g, i) => `<div class="setup-item"><span class="no">${i + 1}</span><div><b>${esc(g.punch.name)} + ${esc(g.die.name)}</b>
+      <small>${T('steps')}: ${g.steps.join(', ')} · ${T('punch')} ${esc(segText(g.seg))}</small></div></div>`).join('');
+  }
+  function simEvents() {
+    $('#simTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setSimView(b.dataset.v); });
+    $('#pPlay').addEventListener('click', () => { S.playing ? pause() : play(); });
+    $('#pPrev').addEventListener('click', () => gotoStep(S.prog > 0.05 ? S.step : S.step - 1));
+    $('#pNext').addEventListener('click', () => gotoStep(S.step + 1));
+    $('#pSpeed').addEventListener('click', () => { S.speed = S.speed === 1 ? 2 : S.speed === 2 ? 0.5 : 1; $('#pSpeed').textContent = S.speed + '×'; });
+    $('#pSlider').addEventListener('input', e => {
+      pause(); const N = S.plan.steps.length; const v = +e.target.value / 1000 * N;
+      const st = Math.min(N - 1, Math.floor(v)); const changed = st !== S.step; S.step = st; S.prog = Math.min(1, v - st);
+      if (changed) renderStepCard(); drawSim();
+    });
+    $('#stepsList').addEventListener('click', e => { const b = e.target.closest('.sl'); if (b) gotoStep(+b.dataset.i, true); });
+  }
+  function gotoStep(i, end) {
+    pause(); const N = S.plan.steps.length;
+    if (i >= N) { S.step = N - 1; S.prog = 1; }
+    else { S.step = Math.max(0, i); S.prog = end ? 0 : 0; }
+    renderStepCard(); drawSim();
+  }
+  function play() {
+    if (!S.plan || !S.plan.steps.length) return;
+    if (S.step >= S.plan.steps.length - 1 && S.prog >= 1) { S.step = 0; S.prog = 0; renderStepCard(); }
+    S.playing = true; $('#pPlay').textContent = '⏸'; lastT = performance.now();
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
+  }
+  function pause() { S.playing = false; $('#pPlay').textContent = '▶'; cancelAnimationFrame(raf); }
+  function tick(now) {
+    if (!S.playing) return;
+    const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
+    S.prog += dt * S.speed / 3.2;
+    if (S.prog >= 1) {
+      if (S.step < S.plan.steps.length - 1) { S.step++; S.prog = 0; renderStepCard(); }
+      else { S.prog = 1; drawSim(); pause(); return; }
+    }
+    drawSim();
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ================= NAV =================
+  function updateNav() {
+    const ok = S.D && !S.D.errors.length;
+    const btns = $$('#stepsNav button');
+    btns[1].disabled = !ok; btns[2].disabled = !ok || !S.matched;
+  }
+  async function go(scr, noPush) {
+    if (scr !== 'part' && !(S.D && !S.D.errors.length)) { toast(T('fixFirst')); return; }
+    if (scr === 'sim' && !S.matched) scr = 'check';
+    pause();
+    S.screen = scr;
+    $$('.scr').forEach(s => s.classList.toggle('on', s.id === 'scr-' + scr));
+    $$('#stepsNav button').forEach(b => b.classList.toggle('on', b.dataset.scr === scr));
+    if (!noPush) history.pushState({ scr }, '', '#' + scr);
+    window.scrollTo(0, 0);
+    if (scr === 'part') { updatePreview(); }
+    if (scr === 'check') renderCheck();
+    if (scr === 'sim') await renderSim();
+  }
+
+  // ================= MENU / SHEETS =================
+  function openSheet(title, html, onBind) {
+    $('#sheetTitle').textContent = title; $('#sheetBody').innerHTML = html;
+    $('#sheet').classList.add('on'); $('#sheetBg').classList.add('on');
+    onBind && onBind($('#sheetBody'));
+  }
+  function closeSheet() { $('#sheet').classList.remove('on'); $('#sheetBg').classList.remove('on'); }
+  function menu() {
+    openSheet('☰', `
+      <button class="menu-item" data-m="new">＋ ${T('newPart')}</button>
+      <button class="menu-item" data-m="save">💾 ${T('save')}</button>
+      <button class="menu-item" data-m="saved">📂 ${T('saved')}</button>
+      <button class="menu-item" data-m="share">🔗 ${T('share')}</button>
+      <button class="menu-item" data-m="tools">🛠 ${T('tools')}</button>
+      <button class="menu-item" data-m="print">🖨 Print</button>`, body => {
+      body.addEventListener('click', e => {
+        const m = e.target.closest('[data-m]'); if (!m) return;
+        const k = m.dataset.m;
+        if (k === 'new') { if (confirm(T('sure'))) { S.part = fromTpl('U'); S.part.edges.L.fl = []; S.part.edges.R.fl = []; S.lastBox = null; S.matched = false; renderPartAll(); go('part'); } closeSheet(); }
+        if (k === 'save') saveDialog();
+        if (k === 'saved') savedList();
+        if (k === 'share') share();
+        if (k === 'tools') toolsEditor();
+        if (k === 'print') { closeSheet(); setTimeout(() => window.print(), 200); }
+      });
+    });
+  }
+  const getSaved = () => { try { return JSON.parse(localStorage.getItem('bend.saved') || '[]'); } catch (e) { return []; } };
+  function saveDialog() {
+    openSheet(T('save'), `<label class="field"><span>${T('name')}</span><input class="num" style="text-align:left;font-size:18px" id="svName" type="text" value="${esc(S.part.name || '')}"></label>
+      <button class="btn primary big" style="width:100%;margin-top:12px" id="svGo">${T('save')}</button>`, body => {
+      body.querySelector('#svGo').onclick = () => {
+        const nm = body.querySelector('#svName').value.trim() || ('Part ' + new Date().toLocaleString());
+        S.part.name = nm; savePart();
+        const list = getSaved().filter(x => x.name !== nm); list.unshift({ name: nm, part: S.part, at: Date.now() });
+        localStorage.setItem('bend.saved', JSON.stringify(list.slice(0, 200))); closeSheet(); toast(T('savedOk'));
+      };
+    });
+  }
+  function savedList() {
+    const list = getSaved();
+    openSheet(T('saved'), list.length ? list.map((x, i) => `<div class="saved-item"><span class="nm">${esc(x.name)}<br><small class="hint">${new Date(x.at).toLocaleString()} · ${x.part.t}mm</small></span>
+      <button class="btn small" data-o="${i}">${T('load')}</button><button class="btn small danger" data-d="${i}">✕</button></div>`).join('') : '<p class="hint">—</p>', body => {
+      body.addEventListener('click', e => {
+        const o = e.target.closest('[data-o]'), d = e.target.closest('[data-d]');
+        if (o) { S.part = JSON.parse(JSON.stringify(list[+o.dataset.o].part)); S.lastBox = null; S.matched = false; closeSheet(); renderPartAll(); go('part'); }
+        if (d) { list.splice(+d.dataset.d, 1); localStorage.setItem('bend.saved', JSON.stringify(list)); savedList(); }
+      });
+    });
+  }
+  async function share() {
+    const url = location.origin + location.pathname + '#p=' + btoa(unescape(encodeURIComponent(JSON.stringify(S.part))));
+    try { if (navigator.share) { await navigator.share({ title: T('app'), url }); closeSheet(); return; } } catch (e) { }
+    try { await navigator.clipboard.writeText(url); toast(T('copied')); } catch (e) { prompt('URL', url); }
+    closeSheet();
+  }
+  // ================= DXF IMPORT =================
+  async function importDXF(file) {
+    let R;
+    try { R = DXF.parse(await file.text()); } catch (e) { console.error(e); toast(T('dxfErr')); return; }
+    const st = { R, mode: 'auto', t: S.part.t, name: file.name.replace(/\.dxf$/i, ''), A: null };
+    st.A = DXF.analyze(R, st.mode);
+    reviewDXF(st);
+  }
+  function reviewDXF(st) {
+    const A = st.A;
+    if (A.error) { toast(T(A.error)); return; }
+    const notes = A.lines.filter(l => l.src === 'note').length;
+    const W = [];
+    if (!A.lines.length) W.push(`<div class="warn bad">⚠ ${T('noBends')}</div>`);
+    else if (!notes) W.push(`<div class="warn bad">⚠ ${T('noNotes')}</div>`);
+    else W.push(`<div class="warn ok">✓ ${T('someNotes')} (${notes}/${A.lines.length})</div>`);
+    if (A.holes) W.push(`<div class="warn">ℹ ${T('holesW', { n: A.holes })}</div>`);
+    if (A.warns.includes('diagonal')) W.push(`<div class="warn">⚠ ${T('diagW')}</div>`);
+    let pre = null; try { if (A.lines.length) pre = DXF.toPart(A, { t: st.t, material: S.part.material, film: S.part.film }); } catch (e) { console.error(e); }
+    if (pre && pre.warns.includes('secondary')) W.push(`<div class="warn">⚠ ${T('secW')}</div>`);
+    const TH = [0.88, 0.9, 0.95, 1, 1.2, 1.5, 2, 3];
+    const rows = A.lines.map((l, i) => {
+      const incl = l.bendAngle >= 179 ? 'HEM' : f1(180 - l.bendAngle);
+      return `<div class="bl-row"><span class="n" style="background:${l.dir === 'up' ? '#2563eb' : '#dc2626'}">${i + 1}</span>
+        <div class="seg dir">${['up', 'down'].map(d => `<button class="${l.dir === d ? 'on' : ''}" data-v="${d}" data-x="dir:${i}:${d}">${d === 'up' ? '↑ ' + T('up') : '↓ ' + T('down')}</button>`).join('')}</div>
+        <input class="num" type="text" inputmode="decimal" data-x="ang:${i}" value="${incl}">
+        <small>${l.axis === 'v' ? '│' : '─'} ${f1(l.pos)} mm · L ${f1(l.hi - l.lo)} · ${l.src === 'note' ? T('srcNote') : l.src === 'layer' ? T('srcLayer') : T('srcDefault')}${l.r != null ? ' · R' + l.r : ''}</small></div>`;
+    }).join('');
+    openSheet(T('dxfReview'), `
+      <canvas class="dxfpv" id="dxfPv"></canvas>
+      <dl class="kv" style="margin-top:10px"><dt>${T('blankSize')}</dt><dd>${f1(A.W)} × ${f1(A.H)}</dd><dt>${T('bendsFound')}</dt><dd>${A.lines.length}</dd>
+        ${pre ? `<dt>${T('base')}</dt><dd>${pre.part.x} × ${pre.part.y}</dd>` : ''}</dl>
+      ${W.join('')}
+      <div class="lbl" style="margin-top:12px">${T('bendLayer')}</div>
+      <select class="txt" id="dxfLayer" style="width:100%;height:48px;border-radius:12px;font-size:17px;padding:0 8px">
+        <option value="auto">${T('auto')}</option>${A.layerNames.map(n => `<option ${st.mode === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      <div class="lbl" style="margin-top:12px">${T('dxfThick')}</div>
+      <div class="chips scroll">${TH.map(v => `<button class="chip ${+st.t === v ? 'on' : ''}" data-x="t:${v}">${v}</button>`).join('')}</div>
+      <div style="margin-top:8px">${rows}</div>
+      <button class="btn primary big" style="width:100%;margin-top:14px" id="dxfGo" ${pre ? '' : 'disabled'}>${T('doImport')} →</button>`, body => {
+      drawDxfPreview(body.querySelector('#dxfPv'), A);
+      body.querySelector('#dxfLayer').onchange = e => { st.mode = e.target.value; st.A = DXF.analyze(st.R, st.mode); reviewDXF(st); };
+      body.addEventListener('click', e => {
+        const b = e.target.closest('[data-x]'); if (!b || b.tagName === 'INPUT') return;
+        const [k, a, v] = b.dataset.x.split(':');
+        if (k === 'dir') { A.lines[+a].dir = v; A.lines[+a].src = A.lines[+a].src === 'default' ? 'user' : A.lines[+a].src; }
+        if (k === 't') st.t = +a;
+        const sc = $('#sheetBody').scrollTop; reviewDXF(st); $('#sheetBody').scrollTop = sc;
+      });
+      body.addEventListener('change', e => {
+        const el = e.target; if (!el.dataset.x || !el.dataset.x.startsWith('ang:')) return;
+        const i = +el.dataset.x.split(':')[1], v = el.value.trim().toUpperCase();
+        if (v === 'HEM' || v === '0') A.lines[i].bendAngle = 180;
+        else { const n = parseFloat(v.replace(',', '.')); if (n > 0 && n < 180) A.lines[i].bendAngle = 180 - n; }
+        const sc = $('#sheetBody').scrollTop; reviewDXF(st); $('#sheetBody').scrollTop = sc;
+      });
+      body.querySelector('#dxfGo').onclick = () => {
+        const out = DXF.toPart(A, { t: st.t, material: S.part.material, film: S.part.film, name: st.name });
+        S.part = out.part; S.open = {}; S.lastBox = null; S.matched = false; S.plan = null;
+        closeSheet(); renderPartAll(); go('part'); toast(T('importedOk'));
+      };
+    });
+  }
+  function drawDxfPreview(cv, A) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), r = cv.getBoundingClientRect();
+    cv.width = r.width * dpr; cv.height = r.height * dpr;
+    const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const pad = 22, sc = Math.min((r.width - 2 * pad) / (A.W || 1), (r.height - 2 * pad) / (A.H || 1));
+    const ox = (r.width - A.W * sc) / 2, oy = (r.height + A.H * sc) / 2;
+    const P = p => [ox + p[0] * sc, oy - p[1] * sc];
+    ctx.strokeStyle = '#111827'; ctx.lineWidth = 1.5; ctx.beginPath();
+    for (const s of A.outline) { const a = P(s.a), b = P(s.b); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
+    ctx.stroke();
+    ctx.font = '800 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    A.lines.forEach((l, i) => {
+      const a = P(l.axis === 'v' ? [l.pos, l.lo] : [l.lo, l.pos]), b = P(l.axis === 'v' ? [l.pos, l.hi] : [l.hi, l.pos]);
+      const col = l.dir === 'up' ? '#2563eb' : '#dc2626';
+      ctx.strokeStyle = col; ctx.setLineDash([6, 4]); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.setLineDash([]);
+      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(m[0], m[1], 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillText(String(i + 1), m[0], m[1] + 0.5);
+    });
+  }
+
+  function toolsEditor() {
+    const L = Tools.lib, m = L.machine;
+    const inp = (path, v, w) => `<input class="txt" data-lp="${path}" value="${esc(v == null ? '' : v)}" ${w ? '' : 'inputmode="decimal"'}>`;
+    const punchRows = L.punches.map((p, i) => `<div class="tool-row"><div class="tr-h"><b>${esc(p.name)}</b><label><input type="checkbox" data-lc="punches.${i}.on" ${p.on ? 'checked' : ''}> ${T('tOn')}</label></div>
+      <div class="row3"><label>${T('tHeight')}${inp(`punches.${i}.height`, p.height)}</label><label>${T('tTipR')}${inp(`punches.${i}.tipR`, p.tipR)}</label><label>${T('tAngle')}${inp(`punches.${i}.tipAngle`, p.tipAngle)}</label></div>
+      <label>${T('tSegs')}${inp(`punches.${i}.segs`, p.segs, 1)}</label></div>`).join('');
+    const dieRows = L.dies.map((d, i) => `<div class="tool-row"><div class="tr-h"><b>${esc(d.name)}</b><label><input type="checkbox" data-lc="dies.${i}.on" ${d.on ? 'checked' : ''}> ${T('tOn')}</label></div>
+      <div class="row3"><label>${T('tV')}${inp(`dies.${i}.V`, d.V)}</label><label>${T('tAngle')}${inp(`dies.${i}.angle`, d.angle)}</label><label>${T('tHeight')}${inp(`dies.${i}.height`, d.height)}</label></div>
+      <label>${T('tSegs')}${inp(`dies.${i}.segs`, d.segs, 1)}</label></div>`).join('');
+    const sel = (path, cur, opts) => `<select class="txt" data-ls="${path}" style="width:100%;height:44px;border-radius:10px">${opts.map(([v, l]) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+    openSheet(T('tools'), `
+      <div class="tool-row"><div class="tr-h"><b>${T('mName')}: ${esc(m.name)}</b></div>
+        <div class="row3"><label>${T('mTon')}${inp('machine.tonnage', m.tonnage)}</label><label>${T('mLen')}${inp('machine.length', m.length)}</label><label>${T('mBg')}${inp('machine.bgMax', m.bgMax)}</label></div></div>
+      <div class="tool-row"><div class="row"><label>${T('punchPref')}${sel('prefs.punchPref', L.prefs.punchPref, [['auto', T('auto')]].concat(L.punches.filter(p => p.kind === 'gooseneck').map(p => [p.id, p.name])))}</label>
+        <label>${T('diePref')}${sel('prefs.diePref', L.prefs.diePref, [['auto', T('auto')]].concat(L.dies.filter(d => d.kind === 'v').map(d => [d.id, d.name])))}</label></div>
+        <label>${T('kfac')}${inp('prefs.kOverride', L.prefs.kOverride)}</label></div>
+      <div class="lbl" style="margin-top:12px">${T('punch')}</div>${punchRows}
+      <div class="lbl" style="margin-top:12px">${T('die')}</div>${dieRows}
+      <button class="btn danger" style="width:100%;margin-top:8px" id="libReset">${T('reset')}</button>`, body => {
+      const setL = (path, val) => { const ks = path.split('.'); let o = Tools.lib; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = val; Tools.save(); derive(); afterChange(); };
+      body.addEventListener('change', e => {
+        const el = e.target;
+        if (el.dataset.lp) { const isStr = /segs$/.test(el.dataset.lp); let v = isStr ? el.value : parseFloat(el.value.replace(',', '.')); if (!isStr && Number.isNaN(v)) v = el.dataset.lp === 'prefs.kOverride' ? null : 0; setL(el.dataset.lp, v); }
+        if (el.dataset.lc) setL(el.dataset.lc, el.checked);
+        if (el.dataset.ls) setL(el.dataset.ls, el.value);
+      });
+      body.querySelector('#libReset').onclick = () => { Tools.reset(); derive(); afterChange(); toolsEditor(); };
+    });
+  }
+
+  // ================= INIT =================
+  function init() {
+    S.part = loadPart();
+    Model.EDGES.forEach(E => { if (!S.part.edges[E]) S.part.edges[E] = { fl: [], ext0: 0, ext1: 0 }; });
+    renderStatic(); renderPartAll(); partEvents(); checkEvents(); simEvents();
+    $('#dxfFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importDXF(f); });
+    window.addEventListener('dragover', e => e.preventDefault());
+    window.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && /\.dxf$/i.test(f.name)) importDXF(f); });
+    $('#stepsNav').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) go(b.dataset.scr); });
+    $('#btnLang').addEventListener('click', () => { LANG = LANG === 'en' ? 'mn' : 'en'; localStorage.setItem('bend.lang', LANG); renderStatic(); renderPartAll(); if (S.screen === 'check') renderCheck(); if (S.screen === 'sim' && S.plan) { renderStepsList(); renderSetup(); renderStepCard(); drawSim(); } });
+    $('#btnMenu').addEventListener('click', menu);
+    $('#sheetClose').addEventListener('click', closeSheet); $('#sheetBg').addEventListener('click', closeSheet);
+    window.addEventListener('popstate', e => { closeSheet(); go((e.state && e.state.scr) || 'part', true); });
+    history.replaceState({ scr: 'part' }, '', location.pathname);
+    let rt = 0;
+    window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (S.screen === 'part') updatePreview(); if (S.screen === 'check' && chkView) drawCheck(); if (S.screen === 'sim') drawSim(); }, 120); });
+    window.BEND = S; // debug
+  }
+  init();
+})();
