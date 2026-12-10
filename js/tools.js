@@ -3,10 +3,11 @@
 const Tools = (() => {
   const SEG_DEFAULT = '835*4, 300, 200, 100H, 100H, 50, 40, 20, 15, 10';
   const DEFAULT_LIB = {
-    version: 3,
+    version: 4,
     machine: { name: 'LEK NCP175-40', tonnage: 175, length: 4000, bgMax: 600, bgMin: 5, clampW: 70, beamW: 60, holderW: 80 },
     punches: [
       { id: 'gn30', name: 'Gooseneck R3.0', kind: 'gooseneck', tipR: 3.0, tipAngle: 86, height: 65, segs: SEG_DEFAULT, on: true },
+      { id: 'gn05', name: 'Gooseneck R0.5', kind: 'gooseneck', tipR: 0.5, tipAngle: 86, height: 65, segs: SEG_DEFAULT, on: true },
       { id: 'gn02', name: 'Gooseneck R0.2', kind: 'gooseneck', tipR: 0.2, tipAngle: 86, height: 65, segs: SEG_DEFAULT, on: true },
       { id: 'acute', name: 'Acute punch 30°', kind: 'acute', tipR: 0.2, tipAngle: 30, height: 65, segs: SEG_DEFAULT, on: true },
       { id: 'hem', name: 'Hemming punch (flat)', kind: 'hem', tipR: 0, tipAngle: 180, height: 65, segs: SEG_DEFAULT, on: true },
@@ -37,6 +38,13 @@ const Tools = (() => {
     try {
       const s = JSON.parse(localStorage.getItem('bend.lib') || 'null');
       if (s && s.version === DEFAULT_LIB.version) return s;
+      if (s && s.version === 3 && Array.isArray(s.punches)) { // keep user edits, add the R0.5 punch
+        if (!s.punches.some(p => p.id === 'gn05')) {
+          const i = s.punches.findIndex(p => p.id === 'gn02');
+          s.punches.splice(i < 0 ? s.punches.length : i, 0, JSON.parse(JSON.stringify(DEFAULT_LIB.punches.find(p => p.id === 'gn05'))));
+        }
+        s.version = DEFAULT_LIB.version; return s;
+      }
     } catch (e) { }
     return JSON.parse(JSON.stringify(DEFAULT_LIB));
   }
