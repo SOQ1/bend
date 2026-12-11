@@ -196,3 +196,81 @@ test('v4 library gets finger data added', () => {
   assert.equal(L.machine.rMax, 150);
   assert.equal(L.machine.tonnage, 160, 'user value kept');
 });
+
+// ---------------- Phase 3 ----------------
+const HEM = { x: 60, y: 1500, t: 0.9, edges: { L: [[30], [10, 0, 'up', 'hem']], R: [[12, 0, 'up', 'hem']] } };
+
+test('stations: plan moves between stations, no tool change', async () => {
+  const st = [{ punch: 'gn05', die: 'v3', len: 1550 }, { punch: 'hem', die: 'v3', len: 1550 }];
+  const P = await Planner.plan(derive({ ...HEM, stations: st }));
+  assert.ok(P.ok, sig(P));
+  for (const s of P.steps) {
+    assert.equal(s.station, s.punch.id === 'hem' ? 1 : 0, 'hem on station 2, the rest on station 1');
+    assert.ok(s.punchSegs.sum <= 1550 + 0.01, 'punch fits the station');
+  }
+  // worker round trip keeps the stations
+  const R = Planner.replay(derive({ ...HEM, stations: st }), Planner.compact(P));
+  assert.equal(R.steps.map(s => s.station).join(), P.steps.map(s => s.station).join());
+});
+
+test('stations: missing tool, short station and over-long bed are flagged', async () => {
+  const noHem = await Planner.plan(derive({ ...HEM, stations: [{ punch: 'gn05', die: 'v3', len: 1550 }] }));
+  assert.ok(!noHem.ok && noHem.steps.some(s => s.issues.some(i => i.code === 'noStation')));
+  const short = await Planner.plan(derive({ ...HEM, stations: [{ punch: 'gn05', die: 'v3', len: 1000 }, { punch: 'hem', die: 'v3', len: 1550 }] }));
+  assert.ok(short.steps.some(s => s.issues.some(i => i.code === 'stationShort')));
+  const over = await Planner.plan(derive({ ...HEM, stations: [{ punch: 'gn05', die: 'v3', len: 2500 }, { punch: 'hem', die: 'v3', len: 2500 }] }));
+  assert.ok(over.steps.every(s => s.issues.some(i => i.code === 'bedOver')));
+  const lay = Model.stationLayout(derive(HEM).part, 4000);
+  assert.equal(lay.stations.length, 0, 'no stations unless switched on');
+});
+
+test('stations off: same plan as before', async () => {
+  const a = await Planner.plan(derive(HEM));
+  const p = part(Model, HEM); p.stations = [{ punch: 'gn05', die: 'v3', len: 1550 }]; p.useStations = false;
+  const b = await Planner.plan(Model.derive(p));
+  assert.equal(sig(b), sig(a));
+  assert.ok(a.steps.every(s => s.station == null));
+});
+
+test('manual order: a given order is kept and checked', async () => {
+  const auto = await Planner.plan(derive(HEM));
+  const ids = auto.steps.map(s => s.op.id);
+  const L0 = ids.indexOf('L0'), swap = ids.slice(); [swap[L0], swap[L0 - 1]] = [swap[L0 - 1], swap[L0]];
+  const D = derive({ ...HEM, seqOrder: swap });
+  const P = await Planner.plan(D, null, swap);
+  assert.equal(P.steps.map(s => s.op.id).join(), swap.join(), 'order kept exactly');
+});
+
+test('QR encoder: version, finder/timing patterns and format bits', () => {
+  const { QR } = load(['qr']);
+  const fmtOk = (q, n) => { // read both format copies, check BCH code and level L
+    const g = (x, y) => q.get(x, y) ? 1 : 0;
+    let a = 0, b = 0;
+    const A = [[8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 7], [8, 8], [7, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8]];
+    A.forEach(([x, y], i) => { a |= g(x, y) << i; });
+    for (let i = 0; i < 8; i++) b |= g(n - 1 - i, 8) << i;
+    for (let i = 8; i < 15; i++) b |= g(8, n - 15 + i) << i;
+    assert.equal(a, b, 'two format copies agree');
+    const raw = a ^ 0x5412, data = raw >>> 10; let r = data;
+    for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
+    assert.equal(((data << 10) | r) & 0x7FFF, raw, 'BCH check');
+    assert.equal(data >>> 3, 1, 'level L');
+  };
+  for (const [len, ver] of [[5, 1], [800, 20], [2500, 37]]) {
+    const q = QR.make('x'.repeat(len), 'L');
+    assert.equal(q.version, ver); assert.equal(q.size, ver * 4 + 17);
+    for (const [cx, cy] of [[3, 3], [q.size - 4, 3], [3, q.size - 4]]) {
+      assert.ok(q.get(cx, cy) && q.get(cx - 3, cy) && !q.get(cx - 2, cy), 'finder pattern');
+    }
+    for (let i = 8; i < q.size - 8; i++) assert.equal(q.get(i, 6), i % 2 === 0, 'timing row');
+    fmtOk(q, q.size);
+  }
+  assert.throws(() => QR.make('x'.repeat(3000)), /too long/);
+  assert.match(QR.svg('hi'), /^<svg[^>]+viewBox="0 0 29 29"/);
+});
+
+test('library v5 fills new time settings, keeps user values', () => {
+  const v5 = JSON.parse(JSON.stringify(Tools.DEFAULT_LIB)); for (const k of ['tLoad', 'tSetup', 'tWalk']) Reflect.deleteProperty(v5.prefs, k); v5.prefs.tStroke = 9;
+  const L = load(['geom', 'tools'], { storage: { 'bend.lib': JSON.stringify(v5) } }).Tools.lib;
+  assert.equal(L.prefs.tSetup, 240); assert.equal(L.prefs.tStroke, 9);
+});

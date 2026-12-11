@@ -17,16 +17,27 @@ const Planner = (() => {
     return ops;
   }
 
+  // candidate {punch, st} for an op; st = station index in staged-tooling mode, else null
   function punchCands(D, op) {
-    const b = op.bend, P = Model.availTools(D.part).P;
-    if (op.kind === 'close') { const h = P.find(p => p.kind === 'hem'); return [h || b.tool.punch]; }
-    if (b.type === 'radius') return [b.tool.punch];
+    const b = op.bend, P = Model.availTools(D.part).P, ST = Model.stationsOf(D.part);
+    if (ST) {
+      const fits = p => op.kind === 'close' ? p.kind === 'hem' : b.type === 'radius' ? p.kind === 'radius'
+        : (p.kind === 'gooseneck' || p.kind === 'acute') && tipFits(p, b.tool.die);
+      const out = [];
+      ST.forEach((s, i) => { const p = Tools.byId(s.punch); if (p && s.die === b.tool.die.id && fits(p)) out.push({ punch: p, st: i }); });
+      out.sort((x, y) => (y.st === b.tool.station) - (x.st === b.tool.station));
+      if (out.length) return out;
+      const hem = Tools.punches().find(p => p.kind === 'hem');
+      return [{ punch: op.kind === 'close' && hem ? hem : b.tool.punch, st: -1 }];
+    }
+    if (op.kind === 'close') { const h = P.find(p => p.kind === 'hem'); return [{ punch: h || b.tool.punch, st: null }]; }
+    if (b.type === 'radius') return [{ punch: b.tool.punch, st: null }];
     const list = [b.tool.punch];
     if (Model.toolPref(D.part, b.id).punchPref === 'auto') {
       P.filter(p => p.kind === 'gooseneck' && p !== b.tool.punch && p.tipR <= Math.max(0.25 * b.tool.die.V, 0.25)).forEach(p => list.push(p));
       P.filter(p => p.kind === 'acute').forEach(p => list.push(p));
     }
-    return list;
+    return list.map(p => ({ punch: p, st: null }));
   }
 
   const zTip = (b, die, gDeg, t) => {
@@ -84,11 +95,20 @@ const Planner = (() => {
   const isMoving = (pc, b) => pc.chain === b.edge && pc.reg > b.idx + 0.5;
 
   // ------ evaluate one op from a given state ------
-  function evalOp(D, op, state, punch, place) {
+  function evalOp(D, op, state, punch, place, st) {
     const b = op.bend, die = b.tool.die, t = D.t, M = Tools.lib.machine;
     const ps = Tools.punchShape(punch), ds = Tools.dieShape(die);
     const H = punch.height, len = D.chains[b.edge].len;
     const res = { op, punch, die, place, ok: true, issues: [], cost: 0 };
+    // staged tooling: the station limits the usable tool length
+    const ST = Model.stationsOf(D.part);
+    let stn = null;
+    if (ST) {
+      res.station = st != null ? st : -1; stn = res.station >= 0 ? ST[res.station] : null;
+      if (!stn) { res.ok = false; res.issues.push({ code: 'noStation' }); }
+      else if (Model.stationLayout(D.part, M.length).over) { res.ok = false; res.issues.push({ code: 'bedOver', v: Math.round(Model.stationLayout(D.part, M.length).total) }); }
+      else if (len > (+stn.len || 0) + 1) { res.ok = false; res.issues.push({ code: 'stationShort', v: G.r1(+stn.len || 0), L: G.r1(len) }); }
+    }
     const angAt = g => Object.assign({}, state, { [b.id]: g });
 
     // gauge at start
@@ -147,7 +167,7 @@ const Planner = (() => {
       else if (e.x0 >= b1 - 0.5) f1 = Math.min(f1, e.x0);
       else hard = true;
     }
-    const maxLen = Math.min(total, f1 - f0 - 2 * CLEAR);
+    const maxLen = Math.min(total, f1 - f0 - 2 * CLEAR, stn ? +stn.len || 0 : Infinity);
     let fit = G.segFit(segs, L, maxLen, L);
     // walls at the bend ends: a punch slightly shorter than the bend (within the corner zone) is normal
     if (!fit) fit = G.segFit(segs, L - 2 * (b.r + t) - 2 * CLEAR - 1, maxLen, L);
@@ -161,7 +181,8 @@ const Planner = (() => {
     if (isFinite(f1)) c0 = Math.min(c0, f1 - CLEAR - fit.sum);
     res.punchSegs = fit; res.punchX = [c0, c0 + fit.sum];
     const dsegs = Tools.parseSegs(die.segs);
-    const dfit = G.segFit(dsegs, L, dsegs.reduce((s, x) => s + x.len, 0), L) || { sum: L, parts: [] };
+    const dMax = Math.min(dsegs.reduce((s, x) => s + x.len, 0), stn ? +stn.len || 0 : Infinity);
+    const dfit = G.segFit(dsegs, Math.min(L, dMax), dMax, L) || { sum: Math.min(L, dMax), parts: [] };
     res.dieSegs = dfit; res.dieX = [-dfit.sum / 2, dfit.sum / 2];
     if (hard) { res.ok = false; res.issues.push({ code: 'hitPunch' }); }
 
@@ -236,10 +257,10 @@ const Planner = (() => {
       const k = keyOf(done) + '|' + op.id;
       if (cache.has(k)) return cache.get(k);
       const st = stateOf(done), out = [];
-      for (const p of punchCands(D, op)) {
+      for (const c of punchCands(D, op)) {
         // operator stays at the front: part body on the operator side, flange to the backgauge
-        out.push(evalOp(D, op, st, p, 'back'));
-        if (out.some(o => o.ok && o.punch === p)) break; // preferred punch works -> stop
+        out.push(evalOp(D, op, st, c.punch, 'back', c.st));
+        if (out.some(o => o.ok && o.punch === c.punch && o.station == c.st)) break; // preferred tool works -> stop
       }
       cache.set(k, out); return out;
     }
@@ -259,8 +280,8 @@ const Planner = (() => {
             if (outerLeft) c += 6;
             const pv = node.prev;
             if (pv) {
-              if (pv.punch !== o.punch.id) c += 25;
-              if (pv.die !== o.die.id) c += 15;
+              if (o.station != null) { if (pv.station !== o.station) c += 2; } // walk to another station
+              else { if (pv.punch !== o.punch.id) c += 25; if (pv.die !== o.die.id) c += 15; }
               const h = handling(pv.h, o.T0);
               c += (h.flip ? 3 : 0) + (h.turn ? 1.5 : 0);
             }
@@ -274,9 +295,9 @@ const Planner = (() => {
       const seen = new Set(), nb = [];
       for (const n of next) {
         const d = new Set(n.node.done); d.add(n.op.id);
-        const k = keyOf(d) + '@' + n.o.punch.id;
+        const k = keyOf(d) + '@' + n.o.punch.id + '#' + n.o.station;
         if (seen.has(k)) continue; seen.add(k);
-        nb.push({ done: d, steps: n.node.steps.concat([n.o]), cost: n.c, prev: { punch: n.o.punch.id, die: n.o.die.id, h: { Zb: G.tDir(n.o.T0, [0, 0, 1]), Xb: G.tDir(n.o.T0, [1, 0, 0]) }, op: n.op.id } });
+        nb.push({ done: d, steps: n.node.steps.concat([n.o]), cost: n.c, prev: { punch: n.o.punch.id, die: n.o.die.id, station: n.o.station, h: { Zb: G.tDir(n.o.T0, [0, 0, 1]), Xb: G.tDir(n.o.T0, [1, 0, 0]) }, op: n.op.id } });
         if (nb.length >= BEAM) break;
       }
       beam = nb;
@@ -298,7 +319,7 @@ const Planner = (() => {
   }
 
   // compact form of a plan (to pass between worker and page) and its replay
-  const compact = P => P.steps.map(s => ({ op: s.op.id, punch: s.punch.id, place: s.place }));
+  const compact = P => P.steps.map(s => ({ op: s.op.id, punch: s.punch.id, place: s.place, st: s.station == null ? null : s.station }));
   function replay(D, list) {
     const ops = makeOps(D), raw = [];
     let state = {};
@@ -306,7 +327,7 @@ const Planner = (() => {
       const op = ops.find(o => o.id === c.op);
       if (!op) throw new Error('replay: unknown op ' + c.op);
       const punch = Tools.lib.punches.find(p => p.id === c.punch) || op.bend.tool.punch;
-      raw.push(evalOp(D, op, state, punch, c.place));
+      raw.push(evalOp(D, op, state, punch, c.place, c.st));
       state = Object.assign({}, state, { [op.bend.id]: Math.max(state[op.bend.id] || 0, op.target) });
     }
     return finish(ops, raw);
@@ -332,6 +353,7 @@ const Planner = (() => {
       if (b2) rec = { punch: b2.tool.punch.id, die: b2.tool.die.id };
     }
     const out = { fixed, rec, punches: [], dies: [] };
+    if (Model.stationsOf(D.part)) { out.fixed = true; out.stations = true; return out; }
     if (fixed) return out;
     const AV = Model.availTools(D.part);
     for (const p of Tools.punches().filter(p => p.kind === 'gooseneck' || p.kind === 'acute')) {

@@ -30,7 +30,7 @@ const Tools = (() => {
       stainless: { uts: 650, air: 0.21, rho: 7.93, sb: 3 },
       aluminum: { uts: 230, air: 0.14, rho: 2.7, sb: 2 },
     },
-    prefs: { kOverride: null, punchPref: 'auto', diePref: 'auto' },
+    prefs: { kOverride: null, punchPref: 'auto', diePref: 'auto', tLoad: 5, tPos: 2, tStroke: 3, tFlip: 4, tTurn: 3, tUnload: 3, tSetup: 240, tWalk: 3 },
   };
 
   // bring an older saved library up to the current version (keeps the user's edits); null if unusable
@@ -47,7 +47,11 @@ const Tools = (() => {
       s.machine = Object.assign({}, DEFAULT_LIB.machine, s.machine);
       s.version = 5;
     }
-    return s.version === DEFAULT_LIB.version ? s : null;
+    if (s.version !== DEFAULT_LIB.version) return null;
+    // always fill settings added later (keeps the user's values)
+    s.machine = Object.assign({}, DEFAULT_LIB.machine, s.machine);
+    s.prefs = Object.assign({}, DEFAULT_LIB.prefs, s.prefs);
+    return s;
   }
   let lib = load();
   function load() {

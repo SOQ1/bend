@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 const js = join(dirname(fileURLToPath(import.meta.url)), '..', 'js');
-const NAMES = { geom: 'G', tools: 'Tools', model: 'Model', planner: 'Planner', views: 'Views', dxf: 'DXF', worker: null };
+const NAMES = { geom: 'G', tools: 'Tools', model: 'Model', planner: 'Planner', views: 'Views', dxf: 'DXF', qr: 'QR', worker: null };
 
 export function load(files = ['geom', 'tools', 'model', 'planner', 'views', 'dxf'], { storage = {} } = {}) {
   const ctx = {
@@ -32,5 +32,7 @@ export function part(M, d) {
     p.edges[E].fl = list.map(([len, angle = 90, dir = 'up', type = 'std']) => Object.assign(M.newFlange(len), { angle, dir, type }));
   if (d.avail) p.avail = d.avail;
   if (d.stepTool) p.stepTool = d.stepTool;
+  if (d.stations) { p.useStations = true; p.stations = d.stations; }
+  if (d.seqOrder) p.seqOrder = d.seqOrder;
   return p;
 }

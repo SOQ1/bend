@@ -276,6 +276,88 @@ body.op .step-badge { display: none; }
 .sheet-b { overflow-x: hidden; }
 body.op .toast { bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
 
+/* ---------- phase 3 ---------- */
+.undo-bar { position: absolute; top: 8px; left: 8px; display: flex; gap: 6px; z-index: 2; }
+.undo-bar .icon-btn { background: rgba(255,255,255,.92); color: var(--ink); border: 1px solid var(--line); width: 40px; height: 40px; font-size: 20px; }
+.undo-bar .icon-btn:disabled { opacity: .35; }
+.plan-sum { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin: 6px 0 8px; font-weight: 700; color: var(--ink2); font-size: 14px; }
+.step-card .sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.step-card .mv { margin-left: auto; display: flex; gap: 6px; }
+
+.tick-line { display: flex; gap: 10px; align-items: flex-start; padding: 4px 0 8px; }
+.tick-line input { width: 24px; height: 24px; margin-top: 2px; flex: none; }
+.tick-line small { display: block; color: var(--ink2); font-weight: 500; margin-top: 2px; }
+.st-row { display: grid; grid-template-columns: 26px 1fr 1fr 64px 40px; gap: 6px; align-items: center; margin-top: 6px; }
+.st-row > * { min-width: 0; }
+.st-row .no { width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 13px; }
+.st-row select.txt { height: 44px; border-radius: 10px; font-size: 14px; width: 100%; }
+.st-row .num { height: 44px; font-size: 16px; }
+canvas.bed { width: 100%; display: block; margin-top: 10px; }
+.st-tile b { color: #1d4ed8; }
+.op-tools .st { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+.prod { display: grid; grid-template-columns: 110px 1fr; gap: 12px; align-items: start; }
+
+.bed-warn { margin-top: 6px; }
+.txtin { text-align: left !important; font-size: 17px !important; width: 100%; }
+textarea.txtin { height: auto; padding: 10px 12px; font-family: inherit; resize: vertical; }
+.photo-btn { display: flex; align-items: center; justify-content: center; height: 52px; cursor: pointer; }
+.sv-photo { display: block; max-width: 100%; max-height: 180px; border-radius: 10px; margin: 8px 0; }
+.lib-item { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.lib-item > img, .lib-item > .ph { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; flex: none; }
+.lib-item > .ph { display: grid; place-items: center; background: #e5e7eb; font-size: 26px; font-weight: 800; color: #6b7280; }
+.lib-item .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lib-item .info b { font-size: 16px; overflow-wrap: anywhere; }
+.lib-item .notes { color: #475569; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lib-item .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+/* ---------- job card ---------- */
+#jcStage { position: fixed; left: -10000px; top: 0; width: 640px; pointer-events: none; }
+#jcStage #jcGl { width: 640px; height: 440px; display: block; }
+#jcStage #jcFlat { width: 760px; height: 380px; display: block; }
+#jcStage #jcBed { width: 640px; display: block; }
+#jobCard { position: fixed; inset: 0; z-index: 60; background: #e5e7eb; overflow: auto; -webkit-overflow-scrolling: touch; }
+.jc-bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; justify-content: space-between; padding: 10px; background: var(--ink); }
+.jc-bar .btn { min-height: 48px; }
+.jc-page { background: #fff; color: #111827; max-width: 210mm; margin: 12px auto; padding: 8mm; box-shadow: 0 2px 10px rgba(0,0,0,.15); font-size: 12px; }
+.jc-head { display: flex; gap: 12px; align-items: flex-start; border-bottom: 2px solid #111827; padding-bottom: 6px; }
+.jc-title { flex: 1; min-width: 0; }
+.jc-head h1 { margin: 0 0 6px; font-size: 22px; overflow-wrap: anywhere; }
+.jc-kv { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.jc-kv small { display: block; color: #6b7280; font-size: 10px; text-transform: uppercase; letter-spacing: .03em; }
+.jc-kv b { font-size: 13px; }
+.jc-qr { width: 34mm; flex: none; text-align: center; }
+.jc-qr svg { width: 100%; height: auto; display: block; }
+.jc-qr small { font-size: 9px; color: #6b7280; }
+.jc-views { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 6px; }
+.jc-page figure { margin: 0; border: 1px solid #d1d5db; border-radius: 4px; overflow: hidden; }
+.jc-page figure img { width: 100%; display: block; }
+.jc-page figcaption { font-size: 10px; font-weight: 700; padding: 2px 6px; background: #f3f4f6; }
+.jc-row { display: flex; gap: 6px; margin-top: 6px; align-items: flex-start; }
+.jc-row > * { flex: 1; min-width: 0; }
+.jc-row .jc-photo { flex: 0 0 30%; }
+.jc-page h2 { font-size: 14px; margin: 10px 0 4px; }
+.jc-page h2 small { font-weight: 500; color: #4b5563; font-size: 11px; }
+.jc-steps { width: 100%; border-collapse: collapse; font-size: 11px; }
+.jc-steps th, .jc-steps td { border: 1px solid #d1d5db; padding: 3px 5px; text-align: left; vertical-align: top; }
+.jc-steps th { background: #f3f4f6; }
+.jc-steps tr.bad td { background: #fef2f2; }
+.jc-steps small { color: #6b7280; }
+.jc-setup > div { margin-bottom: 4px; }
+.jc-bed { width: 100%; margin-top: 4px; }
+.jc-notes { white-space: pre-wrap; margin: 0; }
+.jc-page footer { margin-top: 10px; padding-top: 4px; border-top: 1px solid #d1d5db; color: #6b7280; font-size: 10px; }
+@media (max-width: 640px) { .jc-page { margin: 0; padding: 12px; } .jc-views { grid-template-columns: repeat(2, 1fr); } .jc-steps { font-size: 10px; } }
+@media print {
+  @page { size: A4; margin: 8mm; }
+  body.jc > *:not(#jobCard) { display: none !important; }
+  body.jc #jobCard { position: static; overflow: visible; background: #fff; }
+  .jc-bar { display: none !important; }
+  .jc-page { box-shadow: none; margin: 0; padding: 0; max-width: none; }
+  .jc-views { grid-template-columns: repeat(4, 1fr) !important; }
+  .jc-steps tr { break-inside: avoid; }
+}
+.bed-warn[hidden] { display: none; }
+
 </style>
 </head>
 <body>
@@ -298,6 +380,7 @@ body.op .toast { bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
     <div class="preview-wrap" id="pvWrap">
       <canvas id="cvPreview"></canvas>
       <div class="pv-badge" id="pvSize"></div>
+      <div class="undo-bar"><button class="icon-btn" id="btnUndo" aria-label="Undo" disabled>↶</button><button class="icon-btn" id="btnRedo" aria-label="Redo" disabled>↷</button></div>
     </div>
     <div class="card">
       <div class="lbl" data-t="templates"></div>
@@ -357,12 +440,15 @@ body.op .toast { bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
     <div class="card step-card" id="stepCard"></div>
     <div class="card"><div class="lbl" data-t="setup"></div><div id="setupList"></div></div>
     <div class="card"><div class="lbl" data-t="stepsList"></div><div id="stepsList" class="steps-list"></div></div>
+    <div class="card"><div class="lbl" data-t="prodTitle"></div><div id="prodCard"></div></div>
     <div class="card"><div class="lbl" data-t="availTools"></div><div id="toolPick"></div></div>
+    <div class="card"><div class="lbl" data-t="stations"></div><div id="stationsCard"></div></div>
     <div class="spacer"></div>
   </section>
 </main>
 
 <div class="sheet-bg" id="sheetBg"></div>
+<div id="jobCard" hidden></div>
 <div class="sheet" id="sheet"><div class="sheet-h"><b id="sheetTitle"></b><button class="icon-btn" id="sheetClose">✕</button></div><div class="sheet-b" id="sheetBody"></div></div>
 <div class="busy" id="busy"><div class="busy-box"><div class="spin"></div><div data-t="planning"></div><div class="prog"><i id="busyBar"></i></div><button class="btn small" id="busyCancel" data-t="cancel"></button></div></div>
 <div class="toast" id="toast"></div>
@@ -531,6 +617,22 @@ const I18N = {
     backup: 'Backup (save to file)', restore: 'Restore from backup', bkSaved: 'Backup saved: {v}',
     bkBad: 'This is not a Bend Simulator backup file', bkQ: 'Restore {n} saved parts{lib}? Parts with the same name and date are skipped.',
     bkLib: ' and replace the tool library', bkDone: 'Restored {n} parts',
+    sumLine: '{setups} setups · {flips} flips · {turns} turns', sumLineSt: '{setups} station moves · {flips} flips · {turns} turns',
+    stations: 'Tool stations (staged tooling)', useStations: 'Set up several tools on the bed at once', station: 'Station',
+    stationsHint: 'Each station = punch + die + length. The plan moves between stations instead of changing tools.',
+    addStation: 'Add station', suggestStations: 'Suggest from plan', regenStations: 'Generate with these stations', onBed: 'bed',
+    bedOver: 'Stations need {v} mm — longer than the bed', stationTools: 'Station mode: tools come from the stations below.',
+    availStationsNote: 'Station mode is on — the stations decide the tools, ticks are ignored.',
+    i_noStation: 'No station has a tool for this bend', i_bedOver: 'Stations need {v} mm — longer than the bed', i_stationShort: 'Station is {v} mm, bend is {L} mm long',
+    jobCard: 'Job card', printNow: 'Print / PDF', scanToOpen: 'Scan to open on a phone', date: 'Date', prog: 'program',
+    jcBend: 'Bend', jcAngle: 'Angle', jcTool: 'Tool', jcHand: 'Handling',
+    customer: 'Customer', jobNo: 'Job no.', notes: 'Notes', photo: 'Photo', photoAdd: 'Add', photoChange: 'Change', photoBad: 'Could not read the photo',
+    lastMade: 'last made', madeToday: 'Made', madeOk: 'Marked as made today', duplicate: 'Copy', duplicated: 'Copy saved', searchParts: 'Search name, customer, job…',
+    confirmDel: 'Delete "{n}"?', storeFull: 'Storage is full — delete old parts or photos',
+    prodTitle: 'Production time', qty: 'Quantity', perPart: 'Per part', batch: 'Batch', setupTime: 'Setups',
+    cycleHint: 'Estimate: load, positioning, strokes, flips/turns and unload per part; tool setups once per batch. Edit the times in Menu → Tools.',
+    timesTitle: 'Times (seconds)', tmLoad: 'Load', tmPos: 'Position', tmStroke: 'Stroke', tmFlip: 'Flip', tmTurn: 'Turn', tmUnload: 'Unload', tmSetup: 'Tool setup', tmWalk: 'Station move', manualOrder: 'manual order', autoOrder: 'auto',
+    earlier: 'Earlier', later: 'Later', hemOrder: 'Hem must be pre-bent before closing', orderOk: 'Order changed — all steps OK', orderBad: 'Order changed — {n} step(s) have a problem (red)',
     calibrate: 'Bend calibration', calOk: 'calibrated', calEst: 'estimated',
     calHow: 'Cut a strip (measure its flat length), bend it with the die and punch below, then measure both legs on the OUTSIDE. The app works out the real K-factor for this material, thickness and tools and uses it for every flat length. Optional: enter the program angle you used to learn the springback.',
     calBlank: 'Strip flat length (mm)', calLegA: 'Leg A outside (mm)', calLegB: 'Leg B outside (mm)', calAng: 'Measured angle (°)',
@@ -610,6 +712,22 @@ const I18N = {
     backup: 'Нөөц хувь (файлд хадгалах)', restore: 'Нөөцөөс сэргээх', bkSaved: 'Нөөц хадгалагдлаа: {v}',
     bkBad: 'Энэ файл Bend Simulator-ын нөөц биш байна', bkQ: '{n} хадгалсан эдийг сэргээх үү{lib}? Ижил нэр, огноотой эдийг алгасна.',
     bkLib: ', хутганы санг солих', bkDone: '{n} эд сэргээгдлээ',
+    sumLine: '{setups} тохируулга · {flips} урвуулах · {turns} эргүүлэх', sumLineSt: '{setups} станц солих · {flips} урвуулах · {turns} эргүүлэх',
+    stations: 'Хутганы станцууд', useStations: 'Ширээн дээр олон хутга зэрэг тавих', station: 'Станц',
+    stationsHint: 'Станц бүр = дээд + доод хутга + урт. Хутга солихын оронд станц хооронд шилжинэ.',
+    addStation: 'Станц нэмэх', suggestStations: 'Дарааллаас санал болгох', regenStations: 'Эдгээр станцаар тооцоолох', onBed: 'ширээ',
+    bedOver: 'Станцууд {v} мм — ширээнээс урт', stationTools: 'Станцын горим: хутгыг доорх станцууд тодорхойлно.',
+    availStationsNote: 'Станцын горим асаалттай — хутгыг станцууд тодорхойлж, сонголт тооцогдохгүй.',
+    i_noStation: 'Энэ нугалаанд тохирох станц алга', i_bedOver: 'Станцууд {v} мм — ширээнээс урт', i_stationShort: 'Станц {v} мм, нугалаа {L} мм урт',
+    jobCard: 'Ажлын карт', printNow: 'Хэвлэх / PDF', scanToOpen: 'Утсаар уншуулж нээх', date: 'Огноо', prog: 'програм',
+    jcBend: 'Нугалаа', jcAngle: 'Өнцөг', jcTool: 'Хутга', jcHand: 'Эргүүлэх',
+    customer: 'Захиалагч', jobNo: 'Ажлын №', notes: 'Тэмдэглэл', photo: 'Зураг', photoAdd: 'Нэмэх', photoChange: 'Солих', photoBad: 'Зургийг уншиж чадсангүй',
+    lastMade: 'сүүлд хийсэн', madeToday: 'Хийсэн', madeOk: 'Өнөөдөр хийсэн гэж тэмдэглэлээ', duplicate: 'Хуулах', duplicated: 'Хуулбар хадгалагдлаа', searchParts: 'Нэр, захиалагч, ажлын № хайх…',
+    confirmDel: '"{n}"-г устгах уу?', storeFull: 'Санах ой дүүрсэн — хуучин эд, зураг устгана уу',
+    prodTitle: 'Үйлдвэрлэлийн хугацаа', qty: 'Тоо ширхэг', perPart: 'Нэг эд', batch: 'Багц', setupTime: 'Тохируулга',
+    cycleHint: 'Ойролцоо: ачих, байрлуулах, цохилт, урвуулах/эргүүлэх, буулгах; хутганы тохируулга багцад нэг удаа. Цагийг Цэс → Хутга-д засна.',
+    timesTitle: 'Хугацаа (секунд)', tmLoad: 'Ачих', tmPos: 'Байрлуулах', tmStroke: 'Цохилт', tmFlip: 'Урвуулах', tmTurn: 'Эргүүлэх', tmUnload: 'Буулгах', tmSetup: 'Хутга тохируулах', tmWalk: 'Станц шилжих', manualOrder: 'гар дараалал', autoOrder: 'авто',
+    earlier: 'Өмнө', later: 'Дараа', hemOrder: 'Хумихын өмнө урьдчилж нугална', orderOk: 'Дараалал солигдлоо — бүх алхам зөв', orderBad: 'Дараалал солигдлоо — {n} алхамд асуудал байна (улаан)',
     calibrate: 'Нугалааны тохируулга', calOk: 'тохируулсан', calEst: 'тооцоолсон',
     calHow: 'Тууз зүсэж (хавтгай уртыг хэмжиж), доорх хутгаар нугалаад, хоёр талын хэмжээг ГАДНА талаас хэмжинэ. Апп энэ материал, зузаан, хутганы бодит K-коэффициентийг олж, бүх задлалд ашиглана. Нэмэлт: хэрэглэсэн програмын өнцгийг оруулбал буцалтыг сурна.',
     calBlank: 'Туузны хавтгай урт (мм)', calLegA: 'А тал гаднаас (мм)', calLegB: 'Б тал гаднаас (мм)', calAng: 'Хэмжсэн өнцөг (°)',
@@ -695,7 +813,7 @@ const Tools = (() => {
       stainless: { uts: 650, air: 0.21, rho: 7.93, sb: 3 },
       aluminum: { uts: 230, air: 0.14, rho: 2.7, sb: 2 },
     },
-    prefs: { kOverride: null, punchPref: 'auto', diePref: 'auto' },
+    prefs: { kOverride: null, punchPref: 'auto', diePref: 'auto', tLoad: 5, tPos: 2, tStroke: 3, tFlip: 4, tTurn: 3, tUnload: 3, tSetup: 240, tWalk: 3 },
   };
 
   // bring an older saved library up to the current version (keeps the user's edits); null if unusable
@@ -712,7 +830,11 @@ const Tools = (() => {
       s.machine = Object.assign({}, DEFAULT_LIB.machine, s.machine);
       s.version = 5;
     }
-    return s.version === DEFAULT_LIB.version ? s : null;
+    if (s.version !== DEFAULT_LIB.version) return null;
+    // always fill settings added later (keeps the user's values)
+    s.machine = Object.assign({}, DEFAULT_LIB.machine, s.machine);
+    s.prefs = Object.assign({}, DEFAULT_LIB.prefs, s.prefs);
+    return s;
   }
   let lib = load();
   function load() {
@@ -865,10 +987,19 @@ const Model = (() => {
   }
   // tools the operator ticked as available (gooseneck/acute punches, V-dies). Hem and radius tools are always available.
   const isChoice = x => x.kind === 'gooseneck' || x.kind === 'acute' || x.kind === 'v';
+  // staged tooling: several punch+die stations set up along the bed at once
+  const stationsOf = part => (part && part.useStations && Array.isArray(part.stations) && part.stations.length) ? part.stations : null;
+  function stationLayout(part, bedLen) {
+    const ST = stationsOf(part) || [], gap = 40;
+    const total = ST.reduce((s, x) => s + (+x.len || 0), 0) + gap * Math.max(0, ST.length - 1);
+    let x = (bedLen - total) / 2;
+    const out = ST.map((s, i) => { const o = { i, punch: s.punch, die: s.die, len: +s.len || 0, x0: x, x1: x + (+s.len || 0) }; x = o.x1 + gap; return o; });
+    return { stations: out, total, over: total > bedLen };
+  }
   function availTools(part) {
-    const a = (part && part.avail) || {};
-    const okP = p => !isChoice(p) || !a.punches || a.punches.includes(p.id);
-    const okD = d => !isChoice(d) || !a.dies || a.dies.includes(d.id);
+    const a = (part && part.avail) || {}, ST = stationsOf(part);
+    const okP = p => ST ? ST.some(s => s.punch === p.id) : (!isChoice(p) || !a.punches || a.punches.includes(p.id));
+    const okD = d => ST ? ST.some(s => s.die === d.id) : (!isChoice(d) || !a.dies || a.dies.includes(d.id));
     return { P: Tools.punches().filter(okP), Dz: Tools.dies().filter(okD) };
   }
 
@@ -903,6 +1034,27 @@ const Model = (() => {
       if (best) {
         const die = Dz.find(d => d.forPunch === best.id) || Dz.filter(d => d.kind === 'v').sort((a, b) => b.V - a.V)[0];
         return { punch: best, die, r: best.tipR, warn: Math.abs(best.tipR - fl.radius) > 0.5 ? 'radiusSub' : null };
+      }
+    }
+    // stations: choose the best punch + die PAIR that is set up on the bed
+    const ST = stationsOf(part);
+    if (ST) {
+      let pairs = ST.map((s, i) => ({ p: Tools.byId(s.punch), d: Tools.byId(s.die), i }))
+        .filter(x => x.p && x.d && x.d.kind === 'v' && (x.p.kind === 'gooseneck' || x.p.kind === 'acute'));
+      if (pref.diePref !== 'auto' && pairs.some(x => x.d.id === pref.diePref)) pairs = pairs.filter(x => x.d.id === pref.diePref);
+      if (pref.punchPref !== 'auto' && pairs.some(x => x.p.id === pref.punchPref)) pairs = pairs.filter(x => x.p.id === pref.punchPref);
+      let pick = null, bs = Infinity;
+      for (const x of pairs) {
+        let s = Math.abs(Math.log(x.d.V / (8 * t)));
+        if (x.d.V < 4 * t) s += 0.5; if (x.d.V < 2.5 * t) s += 6;
+        if (flatHint && flatHint < 0.72 * x.d.V) s += 4;
+        s += Math.abs(Math.log(Math.max(x.p.tipR, 0.3) / t)) * 0.5;
+        if (x.p.kind === 'gooseneck' && x.p.tipR > Math.max(0.25 * x.d.V, 0.25)) s += 5;
+        if (s < bs) { bs = s; pick = x; }
+      }
+      if (pick) {
+        const die = pick.d, punch = pick.p;
+        return { punch, die, r: Math.max(mat.air * die.V, punch.tipR || 0), warn: flatHint && flatHint < 0.72 * die.V ? 'shortFlange' : null, station: pick.i };
       }
     }
     let vd = Dz.filter(d => d.kind === 'v');
@@ -1134,7 +1286,7 @@ const Model = (() => {
     return { P, aB, uj, m0, g, S3, len: ch.len };
   }
 
-  return { EDGES, FRAME, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor, toolPref, availTools, isChoice, airRadius, solveCal, springback };
+  return { EDGES, FRAME, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor, toolPref, availTools, isChoice, stationsOf, stationLayout, airRadius, solveCal, springback };
 })();
 
 </script>
@@ -1158,16 +1310,27 @@ const Planner = (() => {
     return ops;
   }
 
+  // candidate {punch, st} for an op; st = station index in staged-tooling mode, else null
   function punchCands(D, op) {
-    const b = op.bend, P = Model.availTools(D.part).P;
-    if (op.kind === 'close') { const h = P.find(p => p.kind === 'hem'); return [h || b.tool.punch]; }
-    if (b.type === 'radius') return [b.tool.punch];
+    const b = op.bend, P = Model.availTools(D.part).P, ST = Model.stationsOf(D.part);
+    if (ST) {
+      const fits = p => op.kind === 'close' ? p.kind === 'hem' : b.type === 'radius' ? p.kind === 'radius'
+        : (p.kind === 'gooseneck' || p.kind === 'acute') && tipFits(p, b.tool.die);
+      const out = [];
+      ST.forEach((s, i) => { const p = Tools.byId(s.punch); if (p && s.die === b.tool.die.id && fits(p)) out.push({ punch: p, st: i }); });
+      out.sort((x, y) => (y.st === b.tool.station) - (x.st === b.tool.station));
+      if (out.length) return out;
+      const hem = Tools.punches().find(p => p.kind === 'hem');
+      return [{ punch: op.kind === 'close' && hem ? hem : b.tool.punch, st: -1 }];
+    }
+    if (op.kind === 'close') { const h = P.find(p => p.kind === 'hem'); return [{ punch: h || b.tool.punch, st: null }]; }
+    if (b.type === 'radius') return [{ punch: b.tool.punch, st: null }];
     const list = [b.tool.punch];
     if (Model.toolPref(D.part, b.id).punchPref === 'auto') {
       P.filter(p => p.kind === 'gooseneck' && p !== b.tool.punch && p.tipR <= Math.max(0.25 * b.tool.die.V, 0.25)).forEach(p => list.push(p));
       P.filter(p => p.kind === 'acute').forEach(p => list.push(p));
     }
-    return list;
+    return list.map(p => ({ punch: p, st: null }));
   }
 
   const zTip = (b, die, gDeg, t) => {
@@ -1225,11 +1388,20 @@ const Planner = (() => {
   const isMoving = (pc, b) => pc.chain === b.edge && pc.reg > b.idx + 0.5;
 
   // ------ evaluate one op from a given state ------
-  function evalOp(D, op, state, punch, place) {
+  function evalOp(D, op, state, punch, place, st) {
     const b = op.bend, die = b.tool.die, t = D.t, M = Tools.lib.machine;
     const ps = Tools.punchShape(punch), ds = Tools.dieShape(die);
     const H = punch.height, len = D.chains[b.edge].len;
     const res = { op, punch, die, place, ok: true, issues: [], cost: 0 };
+    // staged tooling: the station limits the usable tool length
+    const ST = Model.stationsOf(D.part);
+    let stn = null;
+    if (ST) {
+      res.station = st != null ? st : -1; stn = res.station >= 0 ? ST[res.station] : null;
+      if (!stn) { res.ok = false; res.issues.push({ code: 'noStation' }); }
+      else if (Model.stationLayout(D.part, M.length).over) { res.ok = false; res.issues.push({ code: 'bedOver', v: Math.round(Model.stationLayout(D.part, M.length).total) }); }
+      else if (len > (+stn.len || 0) + 1) { res.ok = false; res.issues.push({ code: 'stationShort', v: G.r1(+stn.len || 0), L: G.r1(len) }); }
+    }
     const angAt = g => Object.assign({}, state, { [b.id]: g });
 
     // gauge at start
@@ -1288,7 +1460,7 @@ const Planner = (() => {
       else if (e.x0 >= b1 - 0.5) f1 = Math.min(f1, e.x0);
       else hard = true;
     }
-    const maxLen = Math.min(total, f1 - f0 - 2 * CLEAR);
+    const maxLen = Math.min(total, f1 - f0 - 2 * CLEAR, stn ? +stn.len || 0 : Infinity);
     let fit = G.segFit(segs, L, maxLen, L);
     // walls at the bend ends: a punch slightly shorter than the bend (within the corner zone) is normal
     if (!fit) fit = G.segFit(segs, L - 2 * (b.r + t) - 2 * CLEAR - 1, maxLen, L);
@@ -1302,7 +1474,8 @@ const Planner = (() => {
     if (isFinite(f1)) c0 = Math.min(c0, f1 - CLEAR - fit.sum);
     res.punchSegs = fit; res.punchX = [c0, c0 + fit.sum];
     const dsegs = Tools.parseSegs(die.segs);
-    const dfit = G.segFit(dsegs, L, dsegs.reduce((s, x) => s + x.len, 0), L) || { sum: L, parts: [] };
+    const dMax = Math.min(dsegs.reduce((s, x) => s + x.len, 0), stn ? +stn.len || 0 : Infinity);
+    const dfit = G.segFit(dsegs, Math.min(L, dMax), dMax, L) || { sum: Math.min(L, dMax), parts: [] };
     res.dieSegs = dfit; res.dieX = [-dfit.sum / 2, dfit.sum / 2];
     if (hard) { res.ok = false; res.issues.push({ code: 'hitPunch' }); }
 
@@ -1377,10 +1550,10 @@ const Planner = (() => {
       const k = keyOf(done) + '|' + op.id;
       if (cache.has(k)) return cache.get(k);
       const st = stateOf(done), out = [];
-      for (const p of punchCands(D, op)) {
+      for (const c of punchCands(D, op)) {
         // operator stays at the front: part body on the operator side, flange to the backgauge
-        out.push(evalOp(D, op, st, p, 'back'));
-        if (out.some(o => o.ok && o.punch === p)) break; // preferred punch works -> stop
+        out.push(evalOp(D, op, st, c.punch, 'back', c.st));
+        if (out.some(o => o.ok && o.punch === c.punch && o.station == c.st)) break; // preferred tool works -> stop
       }
       cache.set(k, out); return out;
     }
@@ -1400,8 +1573,8 @@ const Planner = (() => {
             if (outerLeft) c += 6;
             const pv = node.prev;
             if (pv) {
-              if (pv.punch !== o.punch.id) c += 25;
-              if (pv.die !== o.die.id) c += 15;
+              if (o.station != null) { if (pv.station !== o.station) c += 2; } // walk to another station
+              else { if (pv.punch !== o.punch.id) c += 25; if (pv.die !== o.die.id) c += 15; }
               const h = handling(pv.h, o.T0);
               c += (h.flip ? 3 : 0) + (h.turn ? 1.5 : 0);
             }
@@ -1415,9 +1588,9 @@ const Planner = (() => {
       const seen = new Set(), nb = [];
       for (const n of next) {
         const d = new Set(n.node.done); d.add(n.op.id);
-        const k = keyOf(d) + '@' + n.o.punch.id;
+        const k = keyOf(d) + '@' + n.o.punch.id + '#' + n.o.station;
         if (seen.has(k)) continue; seen.add(k);
-        nb.push({ done: d, steps: n.node.steps.concat([n.o]), cost: n.c, prev: { punch: n.o.punch.id, die: n.o.die.id, h: { Zb: G.tDir(n.o.T0, [0, 0, 1]), Xb: G.tDir(n.o.T0, [1, 0, 0]) }, op: n.op.id } });
+        nb.push({ done: d, steps: n.node.steps.concat([n.o]), cost: n.c, prev: { punch: n.o.punch.id, die: n.o.die.id, station: n.o.station, h: { Zb: G.tDir(n.o.T0, [0, 0, 1]), Xb: G.tDir(n.o.T0, [1, 0, 0]) }, op: n.op.id } });
         if (nb.length >= BEAM) break;
       }
       beam = nb;
@@ -1439,7 +1612,7 @@ const Planner = (() => {
   }
 
   // compact form of a plan (to pass between worker and page) and its replay
-  const compact = P => P.steps.map(s => ({ op: s.op.id, punch: s.punch.id, place: s.place }));
+  const compact = P => P.steps.map(s => ({ op: s.op.id, punch: s.punch.id, place: s.place, st: s.station == null ? null : s.station }));
   function replay(D, list) {
     const ops = makeOps(D), raw = [];
     let state = {};
@@ -1447,7 +1620,7 @@ const Planner = (() => {
       const op = ops.find(o => o.id === c.op);
       if (!op) throw new Error('replay: unknown op ' + c.op);
       const punch = Tools.lib.punches.find(p => p.id === c.punch) || op.bend.tool.punch;
-      raw.push(evalOp(D, op, state, punch, c.place));
+      raw.push(evalOp(D, op, state, punch, c.place, c.st));
       state = Object.assign({}, state, { [op.bend.id]: Math.max(state[op.bend.id] || 0, op.target) });
     }
     return finish(ops, raw);
@@ -1473,6 +1646,7 @@ const Planner = (() => {
       if (b2) rec = { punch: b2.tool.punch.id, die: b2.tool.die.id };
     }
     const out = { fixed, rec, punches: [], dies: [] };
+    if (Model.stationsOf(D.part)) { out.fixed = true; out.stations = true; return out; }
     if (fixed) return out;
     const AV = Model.availTools(D.part);
     for (const p of Tools.punches().filter(p => p.kind === 'gooseneck' || p.kind === 'acute')) {
@@ -2280,6 +2454,145 @@ const Views = (() => {
 
 </script>
 <script>
+/* Small QR code encoder (byte mode, error correction L or M, versions 1–40). No dependencies.
+   QR.make(text, 'L') -> { size, get(x, y) }   QR.svg(text) -> SVG string */
+const QR = (() => {
+  'use strict';
+  const ECC = {
+    L: { bits: 1, cw: [-1, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+      blocks: [-1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25] },
+    M: { bits: 0, cw: [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28],
+      blocks: [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49] },
+  };
+  function rawModules(v) {
+    let r = (16 * v + 128) * v + 64;
+    if (v >= 2) { const n = Math.floor(v / 7) + 2; r -= (25 * n - 10) * n - 55; if (v >= 7) r -= 36; }
+    return r;
+  }
+  const dataCw = (v, e) => Math.floor(rawModules(v) / 8) - ECC[e].cw[v] * ECC[e].blocks[v];
+  // GF(256) with polynomial 0x11D
+  function mul(x, y) { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; } return z & 0xFF; }
+  function divisor(d) {
+    const r = new Array(d).fill(0); r[d - 1] = 1; let root = 1;
+    for (let i = 0; i < d; i++) { for (let j = 0; j < d; j++) { r[j] = mul(r[j], root); if (j + 1 < d) r[j] ^= r[j + 1]; } root = mul(root, 2); }
+    return r;
+  }
+  function remainder(data, div) {
+    const r = new Array(div.length).fill(0);
+    for (const b of data) { const f = b ^ r.shift(); r.push(0); div.forEach((c, i) => { r[i] ^= mul(c, f); }); }
+    return r;
+  }
+  function alignPos(v) {
+    if (v === 1) return [];
+    const n = Math.floor(v / 7) + 2, size = v * 4 + 17;
+    const step = v === 32 ? 26 : Math.ceil((v * 4 + 4) / (n * 2 - 2)) * 2;
+    const out = [6]; for (let p = size - 7; out.length < n; p -= step) out.splice(1, 0, p);
+    return out;
+  }
+  function utf8(s) { return Array.from(unescape(encodeURIComponent(s)), c => c.charCodeAt(0)); }
+
+  function make(text, ecl = 'L') {
+    const bytes = utf8(text);
+    let v = 1;
+    for (; v <= 40; v++) if (4 + (v <= 9 ? 8 : 16) + bytes.length * 8 <= dataCw(v, ecl) * 8) break;
+    if (v > 40) throw new Error('QR: text too long');
+    // bit stream
+    const bits = [], put = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+    put(4, 4); put(bytes.length, v <= 9 ? 8 : 16); bytes.forEach(b => put(b, 8));
+    const cap = dataCw(v, ecl) * 8;
+    put(0, Math.min(4, cap - bits.length)); put(0, (8 - bits.length % 8) % 8);
+    for (let p = 0xEC; bits.length < cap; p ^= 0xEC ^ 0x11) put(p, 8);
+    const data = []; for (let i = 0; i < bits.length; i += 8) data.push(parseInt(bits.slice(i, i + 8).join(''), 2));
+    // error correction + interleave
+    const nb = ECC[ecl].blocks[v], ec = ECC[ecl].cw[v], raw = Math.floor(rawModules(v) / 8);
+    const nShort = nb - raw % nb, shortLen = Math.floor(raw / nb), div = divisor(ec), blocks = [];
+    for (let i = 0, k = 0; i < nb; i++) {
+      const d = data.slice(k, k + shortLen - ec + (i < nShort ? 0 : 1)); k += d.length;
+      const e = remainder(d, div); if (i < nShort) d.push(0);
+      blocks.push(d.concat(e));
+    }
+    const cw = [];
+    for (let i = 0; i < blocks[0].length; i++) blocks.forEach((b, j) => { if (i !== shortLen - ec || j >= nShort) cw.push(b[i]); });
+
+    const size = v * 4 + 17;
+    const M = Array.from({ length: size }, () => new Array(size).fill(false));
+    const F = Array.from({ length: size }, () => new Array(size).fill(false));
+    const set = (x, y, d) => { M[y][x] = d; F[y][x] = true; };
+    for (let i = 0; i < size; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+    const finder = (cx, cy) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const x = cx + dx, y = cy + dy, dist = Math.max(Math.abs(dx), Math.abs(dy)); if (x >= 0 && x < size && y >= 0 && y < size) set(x, y, dist !== 2 && dist !== 4); } };
+    finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+    const ap = alignPos(v), na = ap.length;
+    for (let i = 0; i < na; i++) for (let j = 0; j < na; j++) {
+      if ((i === 0 && j === 0) || (i === 0 && j === na - 1) || (i === na - 1 && j === 0)) continue;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(ap[i] + dx, ap[j] + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+    }
+    const format = mask => {
+      const d = (ECC[ecl].bits << 3) | mask; let r = d;
+      for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
+      const b = ((d << 10) | r) ^ 0x5412, g = i => ((b >>> i) & 1) === 1;
+      for (let i = 0; i <= 5; i++) set(8, i, g(i));
+      set(8, 7, g(6)); set(8, 8, g(7)); set(7, 8, g(8));
+      for (let i = 9; i < 15; i++) set(14 - i, 8, g(i));
+      for (let i = 0; i < 8; i++) set(size - 1 - i, 8, g(i));
+      for (let i = 8; i < 15; i++) set(8, size - 15 + i, g(i));
+      set(8, size - 8, true);
+    };
+    format(0);
+    if (v >= 7) {
+      let r = v; for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1F25);
+      const b = (v << 12) | r;
+      for (let i = 0; i < 18; i++) { const d = ((b >>> i) & 1) === 1, a = size - 11 + i % 3, c = Math.floor(i / 3); set(a, c, d); set(c, a, d); }
+    }
+    // data
+    let i = 0;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let vert = 0; vert < size; vert++) for (let j = 0; j < 2; j++) {
+        const x = right - j, up = ((right + 1) & 2) === 0, y = up ? size - 1 - vert : vert;
+        if (!F[y][x] && i < cw.length * 8) { M[y][x] = ((cw[i >>> 3] >>> (7 - (i & 7))) & 1) === 1; i++; }
+      }
+    }
+    const MASKS = [(x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, x => x % 3 === 0, (x, y) => (x + y) % 3 === 0,
+      (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0, (x, y) => x * y % 2 + x * y % 3 === 0,
+      (x, y) => (x * y % 2 + x * y % 3) % 2 === 0, (x, y) => ((x + y) % 2 + x * y % 3) % 2 === 0];
+    const apply = m => { for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (!F[y][x] && MASKS[m](x, y)) M[y][x] = !M[y][x]; };
+    const penalty = () => {
+      let p = 0, dark = 0;
+      for (let a = 0; a < size; a++) {
+        let rr = 1, rc = 1;
+        for (let b = 1; b < size; b++) {
+          if (M[a][b] === M[a][b - 1]) { rr++; if (rr === 5) p += 3; else if (rr > 5) p++; } else rr = 1;
+          if (M[b][a] === M[b - 1][a]) { rc++; if (rc === 5) p += 3; else if (rc > 5) p++; } else rc = 1;
+        }
+      }
+      for (let y = 0; y < size - 1; y++) for (let x = 0; x < size - 1; x++) { const c = M[y][x]; if (c === M[y][x + 1] && c === M[y + 1][x] && c === M[y + 1][x + 1]) p += 3; }
+      const pat = [1, 0, 1, 1, 1, 0, 1];
+      for (let a = 0; a < size; a++) for (let b = 0; b + 7 <= size; b++) {
+        let h = true, w = true;
+        for (let k = 0; k < 7; k++) { if (+M[a][b + k] !== pat[k]) h = false; if (+M[b + k][a] !== pat[k]) w = false; }
+        if (h) p += 40; if (w) p += 40;
+      }
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (M[y][x]) dark++;
+      const total = size * size;
+      return p + (Math.ceil(Math.abs(dark * 20 - total * 10) / total) - 1) * 10;
+    };
+    let best = 0, bp = Infinity;
+    for (let m = 0; m < 8; m++) { apply(m); format(m); const p = penalty(); if (p < bp) { bp = p; best = m; } apply(m); }
+    apply(best); format(best);
+    return { size, version: v, mask: best, get: (x, y) => M[y][x] };
+  }
+  function svg(text, ecl = 'L', quiet = 4) {
+    const q = make(text, ecl), n = q.size + quiet * 2;
+    let d = '';
+    for (let y = 0; y < q.size; y++) for (let x = 0; x < q.size; x++) if (q.get(x, y)) d += `M${x + quiet},${y + quiet}h1v1h-1z`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges"><rect width="${n}" height="${n}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  }
+  return { make, svg };
+})();
+if (typeof module !== 'undefined') module.exports = QR;
+
+</script>
+<script>
 /* UI controller: hand input -> check (3 views + dims) -> simulate (sequence animation) */
 'use strict';
 (() => {
@@ -2455,7 +2768,30 @@ const Views = (() => {
   }
 
   let pvView = null;
+  // ---- undo / redo of part edits (snapshots, debounced so typing "120" is one step) ----
+  const hist = { stack: [], i: -1, lock: false, tm: 0 };
+  function snapNow() {
+    clearTimeout(hist.tm); hist.tm = 0;
+    const j = JSON.stringify(S.part);
+    if (hist.stack[hist.i] === j) return;
+    hist.stack = hist.stack.slice(0, hist.i + 1); hist.stack.push(j);
+    if (hist.stack.length > 60) hist.stack.shift();
+    hist.i = hist.stack.length - 1; updUndo();
+  }
+  function snap() { if (hist.lock) return; if (hist.i < 0) return snapNow(); clearTimeout(hist.tm); hist.tm = setTimeout(snapNow, 500); }
+  function undoRedo(d) {
+    if (hist.tm) snapNow();
+    const n = hist.i + d; if (n < 0 || n >= hist.stack.length) return;
+    hist.i = n; hist.lock = true;
+    S.part = JSON.parse(hist.stack[n]); S.matched = false; S.plan = null;
+    renderPartAll(); hist.lock = false; updUndo();
+  }
+  function updUndo() {
+    const u = $('#btnUndo'), r = $('#btnRedo'); if (!u) return;
+    u.disabled = hist.i <= 0; r.disabled = hist.i >= hist.stack.length - 1;
+  }
   function afterChange() {
+    snap();
     savePart(); derive();
     const D = S.D;
     // input error marks
@@ -2718,7 +3054,7 @@ const Views = (() => {
     await ensurePlan();
     if (!S.plan) { if (S.cancelled && S.screen === 'sim') go('check'); return; }
     setSimView(S.simView, true);
-    renderStepsList(); renderSetup(); renderToolPick(); renderStepCard(); drawSim();
+    renderStepsList(); renderSetup(); renderToolPick(); renderStations(); renderProd(); renderStepCard(); drawSim();
   }
   function setSimView(v, quiet) {
     S.simView = v;
@@ -2830,7 +3166,7 @@ const Views = (() => {
       </div>
       ${st.op.kind !== 'close' && st.fingers ? `<div class="op-fing">${gaugeText(st)}</div>` : ''}
       ${sbi ? measHtml(incl, sb) : ''}
-      <div class="op-tools"><span>${esc(st.punch.name)}</span><span>${esc(st.die.name)}</span><span>${f1(st.force)} t</span></div>
+      <div class="op-tools">${st.station != null && st.station >= 0 ? `<span class="st">${T('station')} ${st.station + 1}</span>` : ''}<span>${esc(st.punch.name)}</span><span>${esc(st.die.name)}</span><span>${f1(st.force)} t</span></div>
       ${st.issues.map(i => `<div class="warn ${st.ok ? '' : 'bad'}">⚠ ${esc(issueText(i))}</div>`).join('')}
       ${nav}`;
     bindMeas(el, st, incl, sb);
@@ -2906,12 +3242,13 @@ const Views = (() => {
     const hand = handText(st);
     el.innerHTML = `
       <h3>${T('step')} ${st.idx + 1} ${T('of')} ${S.plan.steps.length}</h3>
-      <div class="sub">${esc(opTitle(st))}</div>
+      <div class="sub">${esc(opTitle(st))}<span class="mv"><button class="btn small" data-mv="-1" ${st.idx === 0 ? 'disabled' : ''}>▲ ${T('earlier')}</button><button class="btn small" data-mv="1" ${st.idx === S.plan.steps.length - 1 ? 'disabled' : ''}>▼ ${T('later')}</button></span></div>
       <div class="op-big"><span class="ang">${st.op.kind === 'close' ? 'HEM' : f1(incl) + '°'}</span>
         <span class="dir" style="background:${b.sign > 0 ? '#dbeafe' : '#fee2e2'};color:${b.sign > 0 ? '#1d4ed8' : '#b91c1c'}">${b.sign > 0 ? '↑ ' + T('up') : '↓ ' + T('down')}</span>
         <span class="hint">L ${f1(S.D.chains[b.edge].len)} mm</span></div>
       <div class="tile-grid">
         ${st.op.kind !== 'close' ? `<div class="tile gauge wide"><small>${T('gauge')}</small><b>${f1(st.gauge)} mm</b><i>${st.place === 'front' ? T('flangeFront') : T('flangeBack')}</i><i>${gaugeText(st)}</i></div>` : ''}
+        ${st.station != null && st.station >= 0 ? `<div class="tile wide st-tile"><small>${T('station')}</small><b>${st.station + 1}</b><i>${stationPos(st.station)}</i></div>` : ''}
         <div class="tile"><small>${T('punch')}</small><b>${esc(st.punch.name)}</b><i>${esc(segText(st.punchSegs))}</i></div>
         <div class="tile"><small>${T('die')}</small><b>${esc(st.die.name)}</b><i>${esc(segText(st.dieSegs))}</i></div>
         <div class="tile"><small>${T('force')}</small><b>${f1(st.force)} ${T('t')}</b><i>/ ${Tools.lib.machine.tonnage} ${T('t')}</i></div>
@@ -2922,6 +3259,7 @@ const Views = (() => {
       ${sbi ? measHtml(incl, sb) : ''}
       <div class="step-tools">${stepToolsHtml(st)}</div>`;
     bindMeas(el, st, incl, sb);
+    el.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => moveStep(st.idx, +b.dataset.mv));
     el.querySelector('.step-tools').addEventListener('click', e => {
       const c = e.target.closest('button'); if (!c || c.disabled) return;
       if (c.dataset.rec) return setStepTool(st, null);
@@ -2934,7 +3272,7 @@ const Views = (() => {
   function stepToolsHtml(st) {
     let o = st._opts;
     if (!o) { try { o = st._opts = Planner.toolOptions(S.D, st); } catch (e) { console.error(e); return ''; } }
-    if (o.fixed) return `<div class="lbl">${T('stepTools')}</div><div class="hint">${T('fixedTools')}</div>`;
+    if (o.fixed) return `<div class="lbl">${T('stepTools')}</div><div class="hint">${T(o.stations ? 'stationTools' : 'fixedTools')}</div>`;
     const row = (k, list) => `<div class="chips tchips">${list.map(x => {
       const on = st[k] === x.tool, rec = o.rec[k] === x.tool.id, off = !x.ok && !on;
       return `<button class="chip tc ${on ? 'on' : ''}" data-k="${k}" data-id="${x.tool.id}" ${off ? 'disabled' : ''}>${rec ? '★ ' : ''}${esc(shortName(x.tool.name))}${off ? `<small>${T('why_' + x.why)}</small>` : ''}</button>`;
@@ -2962,21 +3300,157 @@ const Views = (() => {
   }
   function renderStepsList() {
     const P = S.plan;
+    const sm = planSummary(P);
     $('#stepsList').innerHTML = (P.ok ? `<div class="warn ok">✓ ${T('allOk')}</div>` : `<div class="warn bad">⚠ ${T('hasIssues')}</div>`) +
+      `<div class="plan-sum"><span>${T(Model.stationsOf(S.part) ? 'sumLineSt' : 'sumLine', sm)}</span>${S.part.seqOrder ? `<button class="btn small" data-auto="1">🔒 ${T('manualOrder')} · ↺ ${T('autoOrder')}</button>` : ''}</div>` +
       P.steps.map((s, i) => `<button class="sl ${i === S.step ? 'on' : ''} ${s.ok ? '' : 'bad'}" data-i="${i}"><span class="n">${i + 1}</span>
       <span class="d"><b>${esc(opTitle(s))} · ${s.op.kind === 'close' ? 'HEM' : f1(180 - s.op.target) + '°'} ${s.op.bend.sign > 0 ? '↑' : '↓'}</b>
       <small>${(S.part.stepTool || {})[s.op.bend.id] ? '✎ ' : ''}${esc(s.punch.name)} / ${esc(s.die.name)}${s.op.kind !== 'close' ? ' · X ' + f1(s.gauge) : ''}</small></span></button>`).join('') +
       `<button class="sl" data-i="${P.steps.length}"><span class="n">✓</span><span class="d"><b>${T('done')}</b></span></button>`;
   }
-  function renderSetup() {
-    const groups = [];
-    for (const s of S.plan.steps) {
-      const g = groups[groups.length - 1];
-      if (g && g.punch === s.punch && g.die === s.die) { g.steps.push(s.idx + 1); g.maxLen = Math.max(g.maxLen, s.punchSegs.sum); }
-      else groups.push({ punch: s.punch, die: s.die, steps: [s.idx + 1], maxLen: s.punchSegs.sum, seg: s.punchSegs });
+  // setups, flips and turns of a plan (to compare orders)
+  function planSummary(P) {
+    let setups = 0, flips = 0, turns = 0, prev = null;
+    for (const s of P.steps) {
+      const k = s.punch.id + '/' + s.die.id + (s.station != null ? '@' + s.station : '');
+      if (k !== prev) setups++; prev = k;
+      if (s.idx > 0) { if (s.handling.flip || s.handling.endFlip) flips++; if (s.handling.turn) turns++; }
     }
-    $('#setupList').innerHTML = groups.map((g, i) => `<div class="setup-item"><span class="no">${i + 1}</span><div><b>${esc(g.punch.name)} + ${esc(g.die.name)}</b>
-      <small>${T('steps')}: ${g.steps.join(', ')} · ${T('punch')} ${esc(segText(g.seg))}</small></div></div>`).join('');
+    return { setups, flips, turns, bad: P.steps.filter(s => !s.ok).length };
+  }
+  // move a step earlier/later; the planner then re-checks that exact order
+  async function moveStep(i, d) {
+    const ids = S.plan.steps.map(s => s.op.id), j = i + d;
+    if (j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    const ops = S.plan.ops;
+    const okDeps = ids.every((id, k) => { const op = ops.find(o => o.id === id); return !op.dep || ids.indexOf(op.dep) < k; });
+    if (!okDeps) { toast(T('hemOrder')); return; }
+    const opId = ids[j];
+    S.part.seqOrder = ids; savePart(); derive();
+    S.plan = null; await renderSim();
+    const n = S.plan.steps.findIndex(s => s.op.id === opId); if (n >= 0) gotoStep(n);
+    const bad = S.plan.steps.filter(s => !s.ok).length; toast(bad ? T('orderBad', { n: bad }) : T('orderOk'));
+  }
+  async function autoOrder() {
+    S.part.seqOrder = null; savePart(); derive(); S.plan = null; await renderSim(); toast(T('toolChanged'));
+  }
+  // ---- staged tooling (stations on the bed) ----
+  function stationPos(i) {
+    const L = Model.stationLayout(S.part, Tools.lib.machine.length).stations[i];
+    return L ? `${T('onBed')} ${Math.round(L.x0)}–${Math.round(L.x1)} mm` : '';
+  }
+  function suggestStations() {
+    const out = [];
+    for (const s of (S.plan ? S.plan.steps : [])) {
+      const L = Math.max(S.D.chains[s.op.bend.edge].len, s.punchSegs.sum);
+      const ex = out.find(x => x.punch === s.punch.id && x.die === s.die.id);
+      if (ex) ex.len = Math.max(ex.len, L); else out.push({ punch: s.punch.id, die: s.die.id, len: L });
+    }
+    out.forEach(x => { x.len = Math.ceil((x.len + 20) / 5) * 5; });
+    return out;
+  }
+  function drawBed(cv) {
+    const lay = Model.stationLayout(S.part, Tools.lib.machine.length), bed = Tools.lib.machine.length;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), W = cv.clientWidth || 320, H = 86;
+    cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px';
+    const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    const s = (W - 16) / bed, X = x => 8 + x * s;
+    ctx.fillStyle = '#e5e7eb'; ctx.fillRect(X(0), 50, bed * s, 10);
+    ctx.fillStyle = '#6b7280'; ctx.font = '600 10px system-ui'; ctx.textAlign = 'left'; ctx.fillText('0', X(0), 74); ctx.textAlign = 'right'; ctx.fillText(bed + ' mm', X(bed), 74);
+    const cols = ['#2563eb', '#16a34a', '#ea580c', '#9333ea', '#0891b2', '#be123c'];
+    lay.stations.forEach((st, i) => {
+      const c = cols[i % cols.length], x0 = X(Math.max(0, st.x0)), w = Math.max(2, (Math.min(bed, st.x1) - Math.max(0, st.x0)) * s);
+      ctx.fillStyle = c; ctx.fillRect(x0, 22, w, 26); ctx.fillStyle = c + '55'; ctx.fillRect(x0, 50, w, 10);
+      ctx.fillStyle = '#fff'; ctx.font = '800 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(String(i + 1), x0 + w / 2, 40);
+      const p = Tools.byId(st.punch), d = Tools.byId(st.die);
+      ctx.fillStyle = '#111827'; ctx.font = '600 9px system-ui';
+      ctx.fillText(((p ? shortName(p.name) : '?') + ' / ' + (d ? d.name.replace('Radius die ', 'R') : '?')).slice(0, Math.max(4, Math.floor(w / 5))), x0 + w / 2, 16);
+      ctx.fillStyle = '#6b7280'; ctx.fillText(Math.round(st.len) + '', x0 + w / 2, 84);
+    });
+    const wv = cv.nextElementSibling; if (wv && wv.classList.contains('bed-warn')) { wv.textContent = lay.over ? '⚠ ' + T('bedOver', { v: Math.round(lay.total) }) : ''; wv.hidden = !lay.over; }
+  }
+  function renderStations() {
+    const el = $('#stationsCard'), on = !!S.part.useStations, ST = S.part.stations || [];
+    const L = Tools.lib, pun = L.punches.filter(p => p.on), dies = L.dies.filter(d => d.on);
+    const opt = (list, cur) => list.map(x => `<option value="${x.id}" ${x.id === cur ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+    el.innerHTML = `<label class="tick-line"><input type="checkbox" id="stOn" ${on ? 'checked' : ''}><span><b>${T('useStations')}</b><small>${T('stationsHint')}</small></span></label>
+      ${on ? `${ST.map((s, i) => `<div class="st-row"><span class="no">${i + 1}</span>
+          <select class="txt" data-sp="${i}">${opt(pun, s.punch)}</select><select class="txt" data-sd="${i}">${opt(dies, s.die)}</select>
+          <input class="num" type="text" inputmode="decimal" data-sl="${i}" value="${s.len}"><button class="btn small danger" data-sx="${i}">✕</button></div>`).join('')}
+        <div class="row" style="margin-top:8px"><button class="btn" id="stAdd">＋ ${T('addStation')}</button><button class="btn" id="stSug">⟳ ${T('suggestStations')}</button></div>
+        <canvas class="bed" id="cvBed"></canvas><div class="warn bad bed-warn" hidden></div>
+        <button class="btn primary big" style="width:100%;margin-top:8px" id="stGo">${T('regenStations')}</button>` : ''}`;
+    if (on) requestAnimationFrame(() => drawBed($('#cvBed')));
+    const regen = async () => {
+      S.part.seqOrder = null; S.part.stepTool = {}; savePart(); derive(); if (!S.D) return;
+      S.plan = null; await renderSim(); toast(T('toolChanged'));
+    };
+    el.onchange = e => {
+      const t = e.target;
+      if (t.id === 'stOn') {
+        S.part.useStations = t.checked;
+        if (t.checked && !(S.part.stations && S.part.stations.length)) S.part.stations = suggestStations();
+        regen(); return;
+      }
+      const st = S.part.stations;
+      if (t.dataset.sp != null) st[+t.dataset.sp].punch = t.value;
+      if (t.dataset.sd != null) st[+t.dataset.sd].die = t.value;
+      if (t.dataset.sl != null) { const v = parseFloat(t.value.replace(',', '.')); if (v > 0) st[+t.dataset.sl].len = v; }
+      savePart(); drawBed($('#cvBed'));
+    };
+    el.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.id === 'stGo') return regen();
+      if (b.id === 'stSug') { S.part.stations = suggestStations(); savePart(); renderStations(); return; }
+      if (b.id === 'stAdd') { const p = pun.find(x => x.kind === 'gooseneck') || pun[0], d = dies.find(x => x.kind === 'v') || dies[0]; (S.part.stations = S.part.stations || []).push({ punch: p.id, die: d.id, len: 500 }); savePart(); renderStations(); return; }
+      if (b.dataset.sx != null) { S.part.stations.splice(+b.dataset.sx, 1); savePart(); renderStations(); }
+    };
+  }
+  // ---- cycle time and batch estimate ----
+  function cycleTime(P) {
+    const pr = Tools.lib.prefs, stations = !!Model.stationsOf(S.part);
+    let part = pr.tLoad + pr.tUnload, setups = 0, prev = null;
+    for (const s of P.steps) {
+      part += pr.tPos + pr.tStroke;
+      if (s.idx > 0) { if (s.handling.flip || s.handling.endFlip) part += pr.tFlip; if (s.handling.turn) part += pr.tTurn; }
+      const k = s.punch.id + '/' + s.die.id + '@' + s.station;
+      if (k !== prev) { if (stations && prev != null) part += pr.tWalk; setups++; }
+      prev = k;
+    }
+    // batches are run step by step, so each setup is done once per batch; stations are set up once
+    const setupN = stations ? 1 : setups;
+    return { part, setupN, setupT: setupN * pr.tSetup };
+  }
+  const fmtT = s => s < 90 ? Math.round(s) + ' s' : s < 5400 ? Math.round(s / 60) + ' min' : (s / 3600).toFixed(1) + ' h';
+  function renderProd() {
+    const el = $('#prodCard'), meta = S.part.meta || {}, q = Math.max(1, +meta.qty || 1);
+    const c = cycleTime(S.plan);
+    el.innerHTML = `<div class="prod"><label class="field"><span>${T('qty')}</span><input class="num" type="text" inputmode="numeric" id="qtyIn" value="${q}"></label>
+      <dl class="kv"><dt>${T('perPart')}</dt><dd class="big-num">≈ ${fmtT(c.part)}</dd>
+      <dt>${T('batch')} × ${q}</dt><dd>≈ ${fmtT(c.part * q + c.setupT)}</dd>
+      <dt>${T('setupTime')}</dt><dd>${c.setupN} × ${fmtT(Tools.lib.prefs.tSetup)}</dd></dl></div>
+      <p class="hint">${T('cycleHint')}</p>`;
+    $('#qtyIn').onchange = e => { const v = Math.max(1, Math.round(parseFloat(e.target.value) || 1)); S.part.meta = Object.assign({}, S.part.meta, { qty: v }); savePart(); renderProd(); };
+  }
+  // tool setups: in station mode one entry per station (with bed position), else per tool change
+  function setupGroups(P) {
+    const groups = [], ST = Model.stationsOf(S.part);
+    if (ST) {
+      ST.forEach((x, i) => { const st = P.steps.filter(s => s.station === i); groups.push({ punch: Tools.byId(x.punch), die: Tools.byId(x.die), station: i, steps: st.map(s => s.idx + 1), seg: null, len: x.len }); });
+      return groups;
+    }
+    for (const s of P.steps) {
+      const g = groups[groups.length - 1];
+      if (g && g.punch === s.punch && g.die === s.die) g.steps.push(s.idx + 1);
+      else groups.push({ punch: s.punch, die: s.die, station: null, steps: [s.idx + 1], seg: s.punchSegs });
+    }
+    return groups;
+  }
+  const setupSub = g => `${T('steps')}: ${g.steps.join(', ') || '—'} · ${g.station != null ? f1(g.len) + ' mm · ' + stationPos(g.station) : T('punch') + ' ' + esc(segText(g.seg))}`;
+  function renderSetup() {
+    $('#setupList').innerHTML = setupGroups(S.plan).map((g, i) => `<div class="setup-item"><span class="no">${i + 1}</span><div><b>${g.station != null ? T('station') + ' ' + (g.station + 1) + ': ' : ''}${esc(g.punch ? g.punch.name : '?')} + ${esc(g.die ? g.die.name : '?')}</b>
+      <small>${setupSub(g)}</small></div></div>`).join('');
   }
   // ---- available tools (tick chips), shown on Check and Simulate ----
   function availHtml(withBtn) {
@@ -2985,7 +3459,7 @@ const Views = (() => {
     const used = withBtn && S.plan ? new Set(S.plan.steps.flatMap(s => [s.punch.id, s.die.id])) : new Set();
     const chip = (k, x) => { const on = !av[k] || av[k].includes(x.id);
       return `<button class="chip tc tick ${on ? 'on' : ''}" data-k="${k}" data-id="${x.id}">${on ? '☑' : '☐'} ${esc(shortName(x.name))}${used.has(x.id) ? `<small>● ${T('usedMark')}</small>` : ''}</button>`; };
-    return `<small class="tl">${T('punch')}</small><div class="chips tchips">${pun.map(p => chip('punches', p)).join('')}</div>
+    return `${S.part.useStations ? `<p class="hint">⚠ ${T('availStationsNote')}</p>` : ''}<small class="tl">${T('punch')}</small><div class="chips tchips">${pun.map(p => chip('punches', p)).join('')}</div>
       <small class="tl">${T('die')}</small><div class="chips tchips">${dies.map(d => chip('dies', d)).join('')}</div>
       <p class="hint">${T('availNote')}</p>${withBtn ? `<button class="btn primary big" id="tpGo">${T('regen')}</button>` : ''}`;
   }
@@ -3035,7 +3509,10 @@ const Views = (() => {
       const st = Math.min(N - 1, Math.floor(v)); const changed = st !== S.step; S.step = st; S.prog = Math.min(1, v - st);
       if (changed) renderStepCard(); drawSim();
     });
-    $('#stepsList').addEventListener('click', e => { const b = e.target.closest('.sl'); if (b) gotoStep(+b.dataset.i, true); });
+    $('#stepsList').addEventListener('click', e => {
+      if (e.target.closest('[data-auto]')) return autoOrder();
+      const b = e.target.closest('.sl'); if (b) gotoStep(+b.dataset.i, true);
+    });
   }
   function gotoStep(i, end) {
     pause(); const N = S.plan.steps.length;
@@ -3087,7 +3564,9 @@ const Views = (() => {
 
   // ================= MENU / SHEETS =================
   function openSheet(title, html, onBind) {
-    $('#sheetTitle').textContent = title; $('#sheetBody').innerHTML = html;
+    // fresh body element each time, so click handlers of an earlier sheet never pile up
+    const old = $('#sheetBody'), nb = old.cloneNode(false); old.replaceWith(nb);
+    $('#sheetTitle').textContent = title; nb.innerHTML = html;
     $('#sheet').classList.add('on'); $('#sheetBg').classList.add('on');
     onBind && onBind($('#sheetBody'));
   }
@@ -3102,7 +3581,7 @@ const Views = (() => {
       <button class="menu-item" data-m="tools">🛠 ${T('tools')}</button>
       <button class="menu-item" data-m="backup">⬇ ${T('backup')}</button>
       <button class="menu-item" data-m="restore">⬆ ${T('restore')}</button>
-      <button class="menu-item" data-m="print">🖨 Print</button>`, body => {
+      <button class="menu-item" data-m="print">🖨 ${T('jobCard')}</button>`, body => {
       body.addEventListener('click', e => {
         const m = e.target.closest('[data-m]'); if (!m) return;
         const k = m.dataset.m;
@@ -3114,31 +3593,166 @@ const Views = (() => {
         if (k === 'cal') calSheet();
         if (k === 'backup') { closeSheet(); backup(); }
         if (k === 'restore') { closeSheet(); $('#bkFile').click(); }
-        if (k === 'print') { closeSheet(); setTimeout(() => window.print(), 200); }
+        if (k === 'print') { closeSheet(); jobCard(); }
       });
     });
   }
   const getSaved = () => { try { return JSON.parse(localStorage.getItem('bend.saved') || '[]'); } catch (e) { return []; } };
+  // ---- job card: one printable A4 sheet (views, flat, steps, tools, time, QR) ----
+  let jcView = null;
+  function jcStage() {
+    let st = $('#jcStage');
+    if (!st) {
+      st = document.createElement('div'); st.id = 'jcStage';
+      st.innerHTML = '<canvas id="jcGl"></canvas><canvas id="jcFlat"></canvas><canvas id="jcBed"></canvas>';
+      document.body.appendChild(st);
+    }
+    return st;
+  }
+  function jcViews(D) {
+    jcStage();
+    if (!jcView) jcView = new R3D.View($('#jcGl'));
+    if (!jcView.ok) return {};
+    const geo = Model.geometry(D, finalAng(D)), dims = Views.dimsFor(D, geo), bb = Views.bboxOf(geo);
+    const B = new R3D.Builder(); Views.buildPart(B, D, geo); jcView.set([{ builder: B }]);
+    const out = {};
+    for (const name of ['iso', 'front', 'top', 'side']) {
+      jcView.setView(name); jcView.fit(bb); jcView.cam.margin = 1.6; if (name === 'iso') jcView.cam.dist *= 1.15;
+      jcView.render();
+      const gl = jcView.cv, c = document.createElement('canvas'); c.width = gl.width; c.height = gl.height;
+      const ctx = c.getContext('2d'); ctx.drawImage(gl, 0, 0);
+      ctx.setTransform(gl.width / jcView.cssW, 0, 0, gl.height / jcView.cssH, 0, 0);
+      Views.drawDims(ctx, jcView, dims, name);
+      out[name] = c.toDataURL('image/png');
+    }
+    out.size = dims.size;
+    return out;
+  }
+  async function jobCard() {
+    if (!(S.D && !S.D.errors.length)) { toast(T('fixFirst')); return; }
+    await ensurePlan(); if (!S.plan) return;
+    const D = S.D, P = S.plan, part = S.part, m = part.meta || {}, q = Math.max(1, +m.qty || 1);
+    const img = jcViews(D);
+    Views.drawFlat($('#jcFlat'), D); const flat = $('#jcFlat').toDataURL('image/png');
+    const ST = Model.stationsOf(part);
+    let bed = '';
+    if (ST) { drawBed($('#jcBed')); bed = $('#jcBed').toDataURL('image/png'); }
+    let qr = '';
+    try { qr = QR.svg(shareUrl(), 'L', 2); } catch (e) { qr = ''; }
+    const c = cycleTime(P), sm = planSummary(P);
+    const [W, Dp, H] = img.size || [0, 0, 0];
+    const rows = P.steps.map(st => {
+      const b = st.op.bend, close = st.op.kind === 'close', incl = close ? 0 : 180 - st.op.target;
+      const sbi = b.type === 'std' && st.op.kind === 'bend' ? Model.springback(part, b, st.die.id, st.punch.id) : null;
+      return `<tr class="${st.ok ? '' : 'bad'}"><td><b>${st.idx + 1}</b></td><td>${esc(opTitle(st))}</td>
+        <td><b>${close ? 'HEM' : f1(incl) + '°'}</b>${sbi && sbi.sb ? `<br><small>${T('prog')} ${f1(incl - sbi.sb)}°</small>` : ''}</td>
+        <td>${b.sign > 0 ? '↑' : '↓'}</td>
+        <td>${close ? '—' : `<b>${f1(st.gauge)}</b>${st.R > 0.5 ? `<br><small>R ${f1(st.R)}</small>` : ''}`}</td>
+        <td>${st.station != null && st.station >= 0 ? `<b>${T('station')} ${st.station + 1}</b><br>` : ''}${esc(shortName(st.punch.name))} / ${esc(st.die.name)}</td>
+        <td>${esc(handText(st).join(', '))}</td><td>${st.ok ? '✓' : '⚠ ' + esc(st.issues.map(issueText).join('; '))}</td></tr>`;
+    }).join('');
+    const groups = setupGroups(P);
+    const kv = (k, v) => v ? `<div><small>${k}</small><b>${esc(String(v))}</b></div>` : '';
+    const el = $('#jobCard');
+    el.innerHTML = `<div class="jc-bar"><button class="btn" id="jcClose">✕ ${T('close')}</button><button class="btn primary" id="jcPrint">🖨 ${T('printNow')}</button></div>
+      <div class="jc-page">
+        <header class="jc-head"><div class="jc-title"><h1>${esc(part.name || T('jobCard'))}</h1>
+          <div class="jc-kv">${kv(T('customer'), m.customer)}${kv(T('jobNo'), m.job)}${kv(T('qty'), q)}${kv(T('material'), T(part.material) + ' ' + part.t + ' mm')}
+            ${kv(T('blank'), f1(D.flat.w) + ' × ' + f1(D.flat.h) + ' mm')}${kv(T('outer'), f1(W) + ' × ' + f1(Dp) + ' × ' + f1(H))}
+            ${part.film !== 'none' ? kv(T('film'), T(part.film)) : ''}${kv(T('date'), new Date().toLocaleDateString())}</div></div>
+          ${qr ? `<div class="jc-qr">${qr}<small>${T('scanToOpen')}</small></div>` : ''}</header>
+        <section class="jc-views">${['iso', 'front', 'top', 'side'].map(v => img[v] ? `<figure><img src="${img[v]}" alt=""><figcaption>${T(v === 'top' ? 'topv' : v)}</figcaption></figure>` : '').join('')}</section>
+        <section class="jc-row"><figure class="jc-flat"><img src="${flat}" alt=""><figcaption>${T('blank')}</figcaption></figure>
+          ${m.photo ? `<figure class="jc-photo"><img src="${m.photo}" alt=""><figcaption>${T('photo')}</figcaption></figure>` : ''}</section>
+        <h2>${T('steps')} <small>${P.ok ? '✓ ' + T('allOk') : '⚠ ' + T('hasIssues')} · ${T(ST ? 'sumLineSt' : 'sumLine', sm)}</small></h2>
+        <table class="jc-steps"><thead><tr><th>#</th><th>${T('jcBend')}</th><th>${T('jcAngle')}</th><th></th><th>X</th><th>${T('jcTool')}</th><th>${T('jcHand')}</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+        <section class="jc-row"><div class="jc-setup"><h2>${T('setup')}</h2>${groups.map((g, i) => `<div><b>${i + 1}. ${g.station != null ? T('station') + ' ' + (g.station + 1) + ': ' : ''}${esc(g.punch ? g.punch.name : '?')} + ${esc(g.die ? g.die.name : '?')}</b><br><small>${setupSub(g)}</small></div>`).join('')}
+            ${bed ? `<img class="jc-bed" src="${bed}" alt="">` : ''}</div>
+          <div class="jc-time"><h2>${T('prodTitle')}</h2><div class="jc-kv">${kv(T('perPart'), '≈ ' + fmtT(c.part))}${kv(T('batch') + ' × ' + q, '≈ ' + fmtT(c.part * q + c.setupT))}${kv(T('setupTime'), c.setupN + ' × ' + fmtT(Tools.lib.prefs.tSetup))}</div>
+            ${m.notes ? `<h2>${T('notes')}</h2><p class="jc-notes">${esc(m.notes)}</p>` : ''}</div></section>
+        <footer>${T('app')} · LEK NCP175-40 · ${new Date().toLocaleString()}</footer>
+      </div>`;
+    el.hidden = false; document.body.classList.add('jc');
+    history.pushState({ jc: 1 }, '', '#card');
+    $('#jcClose').onclick = () => history.back();
+    $('#jcPrint').onclick = () => window.print();
+  }
+  function closeJobCard() { const el = $('#jobCard'); if (el && !el.hidden) { el.hidden = true; el.innerHTML = ''; document.body.classList.remove('jc'); } }
+  // ---- part library: name, customer, job no, quantity, notes, photo, last made ----
+  function putSaved(list) {
+    try { localStorage.setItem('bend.saved', JSON.stringify(list.slice(0, 200))); return true; }
+    catch (e) { toast(T('storeFull')); return false; }
+  }
+  // photo -> small JPEG data URL (keeps storage small)
+  function shrinkPhoto(file, max = 320) {
+    return new Promise((res, rej) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        res(c.toDataURL('image/jpeg', 0.7));
+      };
+      img.onerror = rej; img.src = url;
+    });
+  }
   function saveDialog() {
-    openSheet(T('save'), `<label class="field"><span>${T('name')}</span><input class="num" style="text-align:left;font-size:18px" id="svName" type="text" value="${esc(S.part.name || '')}"></label>
+    const m = S.part.meta || {};
+    const txt = (id, v, ph = '') => `<input class="num txtin" id="${id}" type="text" value="${esc(v || '')}" placeholder="${esc(ph)}">`;
+    openSheet(T('save'), `<label class="field"><span>${T('name')}</span>${txt('svName', S.part.name)}</label>
+      <div class="row"><label class="field"><span>${T('customer')}</span>${txt('svCust', m.customer)}</label><label class="field"><span>${T('jobNo')}</span>${txt('svJob', m.job)}</label></div>
+      <div class="row"><label class="field"><span>${T('qty')}</span><input class="num" id="svQty" type="text" inputmode="numeric" value="${m.qty || 1}"></label>
+        <label class="field"><span>${T('photo')}</span><label class="btn photo-btn">📷 ${T(m.photo ? 'photoChange' : 'photoAdd')}<input type="file" accept="image/*" capture="environment" id="svPhoto" hidden></label></label></div>
+      <img class="sv-photo" id="svImg" ${m.photo ? `src="${m.photo}"` : 'hidden'} alt="">
+      <label class="field"><span>${T('notes')}</span><textarea class="num txtin" id="svNotes" rows="3">${esc(m.notes || '')}</textarea></label>
       <button class="btn primary big" style="width:100%;margin-top:12px" id="svGo">${T('save')}</button>`, body => {
+      let photo = m.photo || null;
+      body.querySelector('#svPhoto').onchange = async e => {
+        const f = e.target.files[0]; if (!f) return;
+        try { photo = await shrinkPhoto(f); const im = body.querySelector('#svImg'); im.src = photo; im.hidden = false; } catch (er) { toast(T('photoBad')); }
+      };
       body.querySelector('#svGo').onclick = () => {
-        const nm = body.querySelector('#svName').value.trim() || ('Part ' + new Date().toLocaleString());
-        S.part.name = nm; savePart();
-        const list = getSaved().filter(x => x.name !== nm); list.unshift({ name: nm, part: S.part, at: Date.now() });
-        localStorage.setItem('bend.saved', JSON.stringify(list.slice(0, 200))); closeSheet(); toast(T('savedOk'));
+        const v = id => body.querySelector(id).value.trim();
+        const nm = v('#svName') || ('Part ' + new Date().toLocaleString());
+        S.part.name = nm;
+        S.part.meta = Object.assign({}, m, { customer: v('#svCust'), job: v('#svJob'), notes: v('#svNotes'), qty: Math.max(1, Math.round(parseFloat(v('#svQty')) || 1)), photo });
+        savePart();
+        const all = getSaved(), old = all.find(x => x.name === nm);
+        const list = all.filter(x => x.name !== nm); list.unshift({ name: nm, part: S.part, at: Date.now(), made: old && old.made });
+        if (putSaved(list)) { closeSheet(); toast(T('savedOk')); }
       };
     });
   }
-  function savedList() {
-    const list = getSaved();
-    openSheet(T('saved'), list.length ? list.map((x, i) => `<div class="saved-item"><span class="nm">${esc(x.name)}<br><small class="hint">${new Date(x.at).toLocaleString()} · ${x.part.t}mm</small></span>
-      <button class="btn small" data-o="${i}">${T('load')}</button><button class="btn small danger" data-d="${i}">✕</button></div>`).join('') : '<p class="hint">—</p>', body => {
-      body.addEventListener('click', e => {
-        const o = e.target.closest('[data-o]'), d = e.target.closest('[data-d]');
-        if (o) { S.part = JSON.parse(JSON.stringify(list[+o.dataset.o].part)); S.lastBox = null; S.matched = false; closeSheet(); renderPartAll(); go('part'); }
-        if (d) { list.splice(+d.dataset.d, 1); localStorage.setItem('bend.saved', JSON.stringify(list)); savedList(); }
-      });
+  function savedList(q = '') {
+    const all = getSaved(), qq = q.trim().toLowerCase();
+    const hay = x => [x.name, x.part.meta && x.part.meta.customer, x.part.meta && x.part.meta.job, x.part.meta && x.part.meta.notes, T(x.part.material), x.part.t + 'mm'].join(' ').toLowerCase();
+    const rows = all.map((x, i) => ({ x, i })).filter(r => !qq || qq.split(/\s+/).every(w => hay(r.x).includes(w)));
+    const day = t => t ? new Date(t).toLocaleDateString() : '—';
+    const item = ({ x, i }) => { const m = x.part.meta || {};
+      return `<div class="lib-item">${m.photo ? `<img src="${m.photo}" alt="">` : `<span class="ph">${esc((x.name || '?').slice(0, 1).toUpperCase())}</span>`}
+        <div class="info"><b>${esc(x.name)}</b>
+          <small>${[m.customer, m.job && '#' + m.job].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</small>
+          <small class="hint">${esc(T(x.part.material))} ${x.part.t} mm${m.qty > 1 ? ' · ×' + m.qty : ''} · ${T('lastMade')}: ${day(x.made)}</small>
+          ${m.notes ? `<small class="notes">${esc(m.notes)}</small>` : ''}
+          <div class="acts"><button class="btn small primary" data-o="${i}">${T('load')}</button><button class="btn small" data-m="${i}">✓ ${T('madeToday')}</button><button class="btn small" data-c="${i}">⧉ ${T('duplicate')}</button><button class="btn small danger" data-d="${i}">✕</button></div></div></div>`; };
+    const html = `<input class="num txtin" id="libQ" type="search" placeholder="🔍 ${T('searchParts')}" value="${esc(q)}">
+      <small class="hint">${rows.length} / ${all.length}</small><div id="libRows">${rows.map(item).join('') || '<p class="hint">—</p>'}</div>`;
+    openSheet(T('saved'), html, body => {
+      const qi = body.querySelector('#libQ');
+      qi.oninput = () => { const pos = qi.selectionStart; savedList(qi.value); const n = $('#libQ'); n.focus(); n.setSelectionRange(pos, pos); };
+      body.onclick = e => {
+        const b = e.target.closest('button'); if (!b) return;
+        const list = getSaved();
+        if (b.dataset.o != null) { S.part = JSON.parse(JSON.stringify(list[+b.dataset.o].part)); S.lastBox = null; S.matched = false; S.plan = null; closeSheet(); renderPartAll(); go('part'); return; }
+        if (b.dataset.m != null) { list[+b.dataset.m].made = Date.now(); putSaved(list); savedList(qi.value); toast(T('madeOk')); return; }
+        if (b.dataset.c != null) {
+          const src = list[+b.dataset.c], names = new Set(list.map(x => x.name));
+          let nm = src.name + ' (2)', k = 2; while (names.has(nm)) nm = `${src.name} (${++k})`;
+          const part = JSON.parse(JSON.stringify(src.part)); part.name = nm;
+          list.unshift({ name: nm, part, at: Date.now() }); putSaved(list); savedList(qi.value); toast(T('duplicated')); return;
+        }
+        if (b.dataset.d != null) { if (!confirm(T('confirmDel', { n: list[+b.dataset.d].name }))) return; list.splice(+b.dataset.d, 1); putSaved(list); savedList(qi.value); }
+      };
     });
   }
   // ---- calibration: test bends -> K-factor / radius, springback ----
@@ -3230,8 +3844,12 @@ const Views = (() => {
     S.plan = null; derive(); renderPartAll();
     toast(T('bkDone', { n }));
   }
+  function shareUrl(part = S.part) {
+    const p = JSON.parse(JSON.stringify(part)); if (p.meta) Reflect.deleteProperty(p.meta, 'photo');
+    return location.origin + location.pathname + '#p=' + btoa(unescape(encodeURIComponent(JSON.stringify(p))));
+  }
   async function share() {
-    const url = location.origin + location.pathname + '#p=' + btoa(unescape(encodeURIComponent(JSON.stringify(S.part))));
+    const url = shareUrl();
     try { if (navigator.share) { await navigator.share({ title: T('app'), url }); closeSheet(); return; } } catch (e) { }
     try { await navigator.clipboard.writeText(url); toast(T('copied')); } catch (e) { prompt('URL', url); }
     closeSheet();
@@ -3341,6 +3959,10 @@ const Views = (() => {
         <div class="row3"><label>${T('mTon')}${inp('machine.tonnage', m.tonnage)}</label><label>${T('mLen')}${inp('machine.length', m.length)}</label><label>${T('mBg')}${inp('machine.bgMax', m.bgMax)}</label></div>
         <div class="row3"><label>${T('mRmax')}${inp('machine.rMax', m.rMax)}</label><label>${T('mFingerH')}${inp('machine.fingerH', m.fingerH)}</label></div>
         <p class="hint">${T('toolDataHint')}</p></div>
+      <div class="tool-row"><div class="tr-h"><b>⏱ ${T('timesTitle')}</b></div>
+        <div class="row3"><label>${T('tmLoad')}${inp('prefs.tLoad', L.prefs.tLoad)}</label><label>${T('tmPos')}${inp('prefs.tPos', L.prefs.tPos)}</label><label>${T('tmStroke')}${inp('prefs.tStroke', L.prefs.tStroke)}</label></div>
+        <div class="row3"><label>${T('tmFlip')}${inp('prefs.tFlip', L.prefs.tFlip)}</label><label>${T('tmTurn')}${inp('prefs.tTurn', L.prefs.tTurn)}</label><label>${T('tmUnload')}${inp('prefs.tUnload', L.prefs.tUnload)}</label></div>
+        <div class="row3"><label>${T('tmSetup')}${inp('prefs.tSetup', L.prefs.tSetup)}</label><label>${T('tmWalk')}${inp('prefs.tWalk', L.prefs.tWalk)}</label></div></div>
       <div class="tool-row"><div class="row"><label>${T('punchPref')}${sel('prefs.punchPref', L.prefs.punchPref, [['auto', T('auto')]].concat(L.punches.filter(p => p.kind === 'gooseneck').map(p => [p.id, p.name])))}</label>
         <label>${T('diePref')}${sel('prefs.diePref', L.prefs.diePref, [['auto', T('auto')]].concat(L.dies.filter(d => d.kind === 'v').map(d => [d.id, d.name])))}</label></div>
         <label>${T('kfac')}${inp('prefs.kOverride', L.prefs.kOverride)}</label></div>
@@ -3388,10 +4010,19 @@ const Views = (() => {
     $('#stepsNav').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) go(b.dataset.scr); });
     $('#btnLang').addEventListener('click', () => { LANG = LANG === 'en' ? 'mn' : 'en'; localStorage.setItem('bend.lang', LANG); renderStatic(); renderPartAll(); if (S.screen === 'check') renderCheck(); if (S.screen === 'sim' && S.plan) { renderStepsList(); renderSetup(); renderToolPick(); renderStepCard(); drawSim(); } });
     $('#btnMenu').addEventListener('click', menu);
+    $('#btnUndo').addEventListener('click', () => undoRedo(-1));
+    $('#btnRedo').addEventListener('click', () => undoRedo(1));
+    document.addEventListener('keydown', e => {
+      if (S.screen !== 'part' || !(e.ctrlKey || e.metaKey) || /INPUT|TEXTAREA|SELECT/.test(document.activeElement && document.activeElement.tagName)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); undoRedo(-1); }
+      else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); undoRedo(1); }
+    });
     $('#busyCancel').addEventListener('click', () => { if (S._cancel) S._cancel(); });
     $('#sheetClose').addEventListener('click', closeSheet); $('#sheetBg').addEventListener('click', closeSheet);
     window.addEventListener('popstate', e => {
       closeSheet();
+      if (!$('#jobCard').hidden) { closeJobCard(); return; }
       if (S.op) { exitOp(); return; }
       go((e.state && e.state.scr) || 'part', true);
     });
@@ -3568,7 +4199,7 @@ const Tools = (() => {
       stainless: { uts: 650, air: 0.21, rho: 7.93, sb: 3 },
       aluminum: { uts: 230, air: 0.14, rho: 2.7, sb: 2 },
     },
-    prefs: { kOverride: null, punchPref: 'auto', diePref: 'auto' },
+    prefs: { kOverride: null, punchPref: 'auto', diePref: 'auto', tLoad: 5, tPos: 2, tStroke: 3, tFlip: 4, tTurn: 3, tUnload: 3, tSetup: 240, tWalk: 3 },
   };
 
   // bring an older saved library up to the current version (keeps the user's edits); null if unusable
@@ -3585,7 +4216,11 @@ const Tools = (() => {
       s.machine = Object.assign({}, DEFAULT_LIB.machine, s.machine);
       s.version = 5;
     }
-    return s.version === DEFAULT_LIB.version ? s : null;
+    if (s.version !== DEFAULT_LIB.version) return null;
+    // always fill settings added later (keeps the user's values)
+    s.machine = Object.assign({}, DEFAULT_LIB.machine, s.machine);
+    s.prefs = Object.assign({}, DEFAULT_LIB.prefs, s.prefs);
+    return s;
   }
   let lib = load();
   function load() {
@@ -3737,10 +4372,19 @@ const Model = (() => {
   }
   // tools the operator ticked as available (gooseneck/acute punches, V-dies). Hem and radius tools are always available.
   const isChoice = x => x.kind === 'gooseneck' || x.kind === 'acute' || x.kind === 'v';
+  // staged tooling: several punch+die stations set up along the bed at once
+  const stationsOf = part => (part && part.useStations && Array.isArray(part.stations) && part.stations.length) ? part.stations : null;
+  function stationLayout(part, bedLen) {
+    const ST = stationsOf(part) || [], gap = 40;
+    const total = ST.reduce((s, x) => s + (+x.len || 0), 0) + gap * Math.max(0, ST.length - 1);
+    let x = (bedLen - total) / 2;
+    const out = ST.map((s, i) => { const o = { i, punch: s.punch, die: s.die, len: +s.len || 0, x0: x, x1: x + (+s.len || 0) }; x = o.x1 + gap; return o; });
+    return { stations: out, total, over: total > bedLen };
+  }
   function availTools(part) {
-    const a = (part && part.avail) || {};
-    const okP = p => !isChoice(p) || !a.punches || a.punches.includes(p.id);
-    const okD = d => !isChoice(d) || !a.dies || a.dies.includes(d.id);
+    const a = (part && part.avail) || {}, ST = stationsOf(part);
+    const okP = p => ST ? ST.some(s => s.punch === p.id) : (!isChoice(p) || !a.punches || a.punches.includes(p.id));
+    const okD = d => ST ? ST.some(s => s.die === d.id) : (!isChoice(d) || !a.dies || a.dies.includes(d.id));
     return { P: Tools.punches().filter(okP), Dz: Tools.dies().filter(okD) };
   }
 
@@ -3775,6 +4419,27 @@ const Model = (() => {
       if (best) {
         const die = Dz.find(d => d.forPunch === best.id) || Dz.filter(d => d.kind === 'v').sort((a, b) => b.V - a.V)[0];
         return { punch: best, die, r: best.tipR, warn: Math.abs(best.tipR - fl.radius) > 0.5 ? 'radiusSub' : null };
+      }
+    }
+    // stations: choose the best punch + die PAIR that is set up on the bed
+    const ST = stationsOf(part);
+    if (ST) {
+      let pairs = ST.map((s, i) => ({ p: Tools.byId(s.punch), d: Tools.byId(s.die), i }))
+        .filter(x => x.p && x.d && x.d.kind === 'v' && (x.p.kind === 'gooseneck' || x.p.kind === 'acute'));
+      if (pref.diePref !== 'auto' && pairs.some(x => x.d.id === pref.diePref)) pairs = pairs.filter(x => x.d.id === pref.diePref);
+      if (pref.punchPref !== 'auto' && pairs.some(x => x.p.id === pref.punchPref)) pairs = pairs.filter(x => x.p.id === pref.punchPref);
+      let pick = null, bs = Infinity;
+      for (const x of pairs) {
+        let s = Math.abs(Math.log(x.d.V / (8 * t)));
+        if (x.d.V < 4 * t) s += 0.5; if (x.d.V < 2.5 * t) s += 6;
+        if (flatHint && flatHint < 0.72 * x.d.V) s += 4;
+        s += Math.abs(Math.log(Math.max(x.p.tipR, 0.3) / t)) * 0.5;
+        if (x.p.kind === 'gooseneck' && x.p.tipR > Math.max(0.25 * x.d.V, 0.25)) s += 5;
+        if (s < bs) { bs = s; pick = x; }
+      }
+      if (pick) {
+        const die = pick.d, punch = pick.p;
+        return { punch, die, r: Math.max(mat.air * die.V, punch.tipR || 0), warn: flatHint && flatHint < 0.72 * die.V ? 'shortFlange' : null, station: pick.i };
       }
     }
     let vd = Dz.filter(d => d.kind === 'v');
@@ -4006,7 +4671,7 @@ const Model = (() => {
     return { P, aB, uj, m0, g, S3, len: ch.len };
   }
 
-  return { EDGES, FRAME, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor, toolPref, availTools, isChoice, airRadius, solveCal, springback };
+  return { EDGES, FRAME, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor, toolPref, availTools, isChoice, stationsOf, stationLayout, airRadius, solveCal, springback };
 })();
 
 ;
@@ -4029,16 +4694,27 @@ const Planner = (() => {
     return ops;
   }
 
+  // candidate {punch, st} for an op; st = station index in staged-tooling mode, else null
   function punchCands(D, op) {
-    const b = op.bend, P = Model.availTools(D.part).P;
-    if (op.kind === 'close') { const h = P.find(p => p.kind === 'hem'); return [h || b.tool.punch]; }
-    if (b.type === 'radius') return [b.tool.punch];
+    const b = op.bend, P = Model.availTools(D.part).P, ST = Model.stationsOf(D.part);
+    if (ST) {
+      const fits = p => op.kind === 'close' ? p.kind === 'hem' : b.type === 'radius' ? p.kind === 'radius'
+        : (p.kind === 'gooseneck' || p.kind === 'acute') && tipFits(p, b.tool.die);
+      const out = [];
+      ST.forEach((s, i) => { const p = Tools.byId(s.punch); if (p && s.die === b.tool.die.id && fits(p)) out.push({ punch: p, st: i }); });
+      out.sort((x, y) => (y.st === b.tool.station) - (x.st === b.tool.station));
+      if (out.length) return out;
+      const hem = Tools.punches().find(p => p.kind === 'hem');
+      return [{ punch: op.kind === 'close' && hem ? hem : b.tool.punch, st: -1 }];
+    }
+    if (op.kind === 'close') { const h = P.find(p => p.kind === 'hem'); return [{ punch: h || b.tool.punch, st: null }]; }
+    if (b.type === 'radius') return [{ punch: b.tool.punch, st: null }];
     const list = [b.tool.punch];
     if (Model.toolPref(D.part, b.id).punchPref === 'auto') {
       P.filter(p => p.kind === 'gooseneck' && p !== b.tool.punch && p.tipR <= Math.max(0.25 * b.tool.die.V, 0.25)).forEach(p => list.push(p));
       P.filter(p => p.kind === 'acute').forEach(p => list.push(p));
     }
-    return list;
+    return list.map(p => ({ punch: p, st: null }));
   }
 
   const zTip = (b, die, gDeg, t) => {
@@ -4096,11 +4772,20 @@ const Planner = (() => {
   const isMoving = (pc, b) => pc.chain === b.edge && pc.reg > b.idx + 0.5;
 
   // ------ evaluate one op from a given state ------
-  function evalOp(D, op, state, punch, place) {
+  function evalOp(D, op, state, punch, place, st) {
     const b = op.bend, die = b.tool.die, t = D.t, M = Tools.lib.machine;
     const ps = Tools.punchShape(punch), ds = Tools.dieShape(die);
     const H = punch.height, len = D.chains[b.edge].len;
     const res = { op, punch, die, place, ok: true, issues: [], cost: 0 };
+    // staged tooling: the station limits the usable tool length
+    const ST = Model.stationsOf(D.part);
+    let stn = null;
+    if (ST) {
+      res.station = st != null ? st : -1; stn = res.station >= 0 ? ST[res.station] : null;
+      if (!stn) { res.ok = false; res.issues.push({ code: 'noStation' }); }
+      else if (Model.stationLayout(D.part, M.length).over) { res.ok = false; res.issues.push({ code: 'bedOver', v: Math.round(Model.stationLayout(D.part, M.length).total) }); }
+      else if (len > (+stn.len || 0) + 1) { res.ok = false; res.issues.push({ code: 'stationShort', v: G.r1(+stn.len || 0), L: G.r1(len) }); }
+    }
     const angAt = g => Object.assign({}, state, { [b.id]: g });
 
     // gauge at start
@@ -4159,7 +4844,7 @@ const Planner = (() => {
       else if (e.x0 >= b1 - 0.5) f1 = Math.min(f1, e.x0);
       else hard = true;
     }
-    const maxLen = Math.min(total, f1 - f0 - 2 * CLEAR);
+    const maxLen = Math.min(total, f1 - f0 - 2 * CLEAR, stn ? +stn.len || 0 : Infinity);
     let fit = G.segFit(segs, L, maxLen, L);
     // walls at the bend ends: a punch slightly shorter than the bend (within the corner zone) is normal
     if (!fit) fit = G.segFit(segs, L - 2 * (b.r + t) - 2 * CLEAR - 1, maxLen, L);
@@ -4173,7 +4858,8 @@ const Planner = (() => {
     if (isFinite(f1)) c0 = Math.min(c0, f1 - CLEAR - fit.sum);
     res.punchSegs = fit; res.punchX = [c0, c0 + fit.sum];
     const dsegs = Tools.parseSegs(die.segs);
-    const dfit = G.segFit(dsegs, L, dsegs.reduce((s, x) => s + x.len, 0), L) || { sum: L, parts: [] };
+    const dMax = Math.min(dsegs.reduce((s, x) => s + x.len, 0), stn ? +stn.len || 0 : Infinity);
+    const dfit = G.segFit(dsegs, Math.min(L, dMax), dMax, L) || { sum: Math.min(L, dMax), parts: [] };
     res.dieSegs = dfit; res.dieX = [-dfit.sum / 2, dfit.sum / 2];
     if (hard) { res.ok = false; res.issues.push({ code: 'hitPunch' }); }
 
@@ -4248,10 +4934,10 @@ const Planner = (() => {
       const k = keyOf(done) + '|' + op.id;
       if (cache.has(k)) return cache.get(k);
       const st = stateOf(done), out = [];
-      for (const p of punchCands(D, op)) {
+      for (const c of punchCands(D, op)) {
         // operator stays at the front: part body on the operator side, flange to the backgauge
-        out.push(evalOp(D, op, st, p, 'back'));
-        if (out.some(o => o.ok && o.punch === p)) break; // preferred punch works -> stop
+        out.push(evalOp(D, op, st, c.punch, 'back', c.st));
+        if (out.some(o => o.ok && o.punch === c.punch && o.station == c.st)) break; // preferred tool works -> stop
       }
       cache.set(k, out); return out;
     }
@@ -4271,8 +4957,8 @@ const Planner = (() => {
             if (outerLeft) c += 6;
             const pv = node.prev;
             if (pv) {
-              if (pv.punch !== o.punch.id) c += 25;
-              if (pv.die !== o.die.id) c += 15;
+              if (o.station != null) { if (pv.station !== o.station) c += 2; } // walk to another station
+              else { if (pv.punch !== o.punch.id) c += 25; if (pv.die !== o.die.id) c += 15; }
               const h = handling(pv.h, o.T0);
               c += (h.flip ? 3 : 0) + (h.turn ? 1.5 : 0);
             }
@@ -4286,9 +4972,9 @@ const Planner = (() => {
       const seen = new Set(), nb = [];
       for (const n of next) {
         const d = new Set(n.node.done); d.add(n.op.id);
-        const k = keyOf(d) + '@' + n.o.punch.id;
+        const k = keyOf(d) + '@' + n.o.punch.id + '#' + n.o.station;
         if (seen.has(k)) continue; seen.add(k);
-        nb.push({ done: d, steps: n.node.steps.concat([n.o]), cost: n.c, prev: { punch: n.o.punch.id, die: n.o.die.id, h: { Zb: G.tDir(n.o.T0, [0, 0, 1]), Xb: G.tDir(n.o.T0, [1, 0, 0]) }, op: n.op.id } });
+        nb.push({ done: d, steps: n.node.steps.concat([n.o]), cost: n.c, prev: { punch: n.o.punch.id, die: n.o.die.id, station: n.o.station, h: { Zb: G.tDir(n.o.T0, [0, 0, 1]), Xb: G.tDir(n.o.T0, [1, 0, 0]) }, op: n.op.id } });
         if (nb.length >= BEAM) break;
       }
       beam = nb;
@@ -4310,7 +4996,7 @@ const Planner = (() => {
   }
 
   // compact form of a plan (to pass between worker and page) and its replay
-  const compact = P => P.steps.map(s => ({ op: s.op.id, punch: s.punch.id, place: s.place }));
+  const compact = P => P.steps.map(s => ({ op: s.op.id, punch: s.punch.id, place: s.place, st: s.station == null ? null : s.station }));
   function replay(D, list) {
     const ops = makeOps(D), raw = [];
     let state = {};
@@ -4318,7 +5004,7 @@ const Planner = (() => {
       const op = ops.find(o => o.id === c.op);
       if (!op) throw new Error('replay: unknown op ' + c.op);
       const punch = Tools.lib.punches.find(p => p.id === c.punch) || op.bend.tool.punch;
-      raw.push(evalOp(D, op, state, punch, c.place));
+      raw.push(evalOp(D, op, state, punch, c.place, c.st));
       state = Object.assign({}, state, { [op.bend.id]: Math.max(state[op.bend.id] || 0, op.target) });
     }
     return finish(ops, raw);
@@ -4344,6 +5030,7 @@ const Planner = (() => {
       if (b2) rec = { punch: b2.tool.punch.id, die: b2.tool.die.id };
     }
     const out = { fixed, rec, punches: [], dies: [] };
+    if (Model.stationsOf(D.part)) { out.fixed = true; out.stations = true; return out; }
     if (fixed) return out;
     const AV = Model.availTools(D.part);
     for (const p of Tools.punches().filter(p => p.kind === 'gooseneck' || p.kind === 'acute')) {

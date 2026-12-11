@@ -14,6 +14,12 @@ A press brake bending simulator for phones. It runs in the browser with no serve
 - **Operator mode** (Simulate → ⛶ Operator mode): full screen, one step at a time with a huge angle, backgauge X, tools and a yellow *Do now* box when the part must be flipped or turned. Big Back / ↻ / Next buttons; swipe left/right also works. Phone back button exits.
 - **Screen stays on** while you are on the Simulate screen.
 - **Backup** (Menu → Backup): saves all saved parts and the tool library to one `.json` file (share it to another phone or keep it safe). *Restore from backup* adds parts that are not already there and replaces the tool library.
+- **Change the step order** (step card → ▲ Earlier / ▼ Later): the app re-checks that exact order, shows red steps if something now collides, and locks it (🔒 *manual order*). Tap *↺ auto* to let the app choose again. A hem close can't move before its pre-bend.
+- **Tool stations** (Simulate → *Tool stations*): set up several punch + die pairs side by side on the bed, e.g. R0.5 + V3 at one end and the hem tool next to it. Each station has a length; *Suggest from plan* fills them in. The plan then walks between stations instead of changing tools, each step says which station to use, and a bed drawing shows where they sit. Warns when a bend is longer than its station or the stations don't fit on the 4 m bed.
+- **Production time** (Simulate): time per part and for the whole batch (quantity) including tool setups. Change the seconds for load, stroke, flip, setup… in Menu → Tools.
+- **Job card** (Menu → 🖨 Job card): one A4 sheet with 3D/front/top/side views with sizes, the flat blank, the step table (angle, program angle, X, R, tools/station, handling), tool setups, production time, notes, the part photo and a QR code that opens the part on another phone. *Print / PDF* uses the phone's print dialog (save as PDF there).
+- **Part library** (Menu → Save / Saved parts): customer, job number, quantity, notes and a photo of the real part. Search by any of them, *Copy* a part to make a variant, and tap *✓ Made* to record the last-made date.
+- **Undo / redo** on the Part screen (↶ ↷ on the 3D preview, or Ctrl+Z / Ctrl+Y).
 - **Cancel** a long calculation from the busy screen. The sequence search runs in the background so the phone stays responsive.
 
 ## How it works
@@ -94,5 +100,6 @@ Limits: diagonal bend lines, and bends on a flange that run across the flange (a
 - `js/dxf.js`: DXF import (parser, bend-line detection, blank → part model)
 - `js/app.js`: phone UI; `js/i18n.js`: English and Mongolian strings
 - `js/worker.js`: runs the planner in a background thread
+- `js/qr.js`: small QR code encoder for the job card
 - `sw.js`, `manifest.webmanifest`, `icons/`: offline install (PWA)
 - `tests/`: automated tests; `ROADMAP.md`: planned upgrades

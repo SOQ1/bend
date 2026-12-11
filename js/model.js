@@ -28,10 +28,19 @@ const Model = (() => {
   }
   // tools the operator ticked as available (gooseneck/acute punches, V-dies). Hem and radius tools are always available.
   const isChoice = x => x.kind === 'gooseneck' || x.kind === 'acute' || x.kind === 'v';
+  // staged tooling: several punch+die stations set up along the bed at once
+  const stationsOf = part => (part && part.useStations && Array.isArray(part.stations) && part.stations.length) ? part.stations : null;
+  function stationLayout(part, bedLen) {
+    const ST = stationsOf(part) || [], gap = 40;
+    const total = ST.reduce((s, x) => s + (+x.len || 0), 0) + gap * Math.max(0, ST.length - 1);
+    let x = (bedLen - total) / 2;
+    const out = ST.map((s, i) => { const o = { i, punch: s.punch, die: s.die, len: +s.len || 0, x0: x, x1: x + (+s.len || 0) }; x = o.x1 + gap; return o; });
+    return { stations: out, total, over: total > bedLen };
+  }
   function availTools(part) {
-    const a = (part && part.avail) || {};
-    const okP = p => !isChoice(p) || !a.punches || a.punches.includes(p.id);
-    const okD = d => !isChoice(d) || !a.dies || a.dies.includes(d.id);
+    const a = (part && part.avail) || {}, ST = stationsOf(part);
+    const okP = p => ST ? ST.some(s => s.punch === p.id) : (!isChoice(p) || !a.punches || a.punches.includes(p.id));
+    const okD = d => ST ? ST.some(s => s.die === d.id) : (!isChoice(d) || !a.dies || a.dies.includes(d.id));
     return { P: Tools.punches().filter(okP), Dz: Tools.dies().filter(okD) };
   }
 
@@ -66,6 +75,27 @@ const Model = (() => {
       if (best) {
         const die = Dz.find(d => d.forPunch === best.id) || Dz.filter(d => d.kind === 'v').sort((a, b) => b.V - a.V)[0];
         return { punch: best, die, r: best.tipR, warn: Math.abs(best.tipR - fl.radius) > 0.5 ? 'radiusSub' : null };
+      }
+    }
+    // stations: choose the best punch + die PAIR that is set up on the bed
+    const ST = stationsOf(part);
+    if (ST) {
+      let pairs = ST.map((s, i) => ({ p: Tools.byId(s.punch), d: Tools.byId(s.die), i }))
+        .filter(x => x.p && x.d && x.d.kind === 'v' && (x.p.kind === 'gooseneck' || x.p.kind === 'acute'));
+      if (pref.diePref !== 'auto' && pairs.some(x => x.d.id === pref.diePref)) pairs = pairs.filter(x => x.d.id === pref.diePref);
+      if (pref.punchPref !== 'auto' && pairs.some(x => x.p.id === pref.punchPref)) pairs = pairs.filter(x => x.p.id === pref.punchPref);
+      let pick = null, bs = Infinity;
+      for (const x of pairs) {
+        let s = Math.abs(Math.log(x.d.V / (8 * t)));
+        if (x.d.V < 4 * t) s += 0.5; if (x.d.V < 2.5 * t) s += 6;
+        if (flatHint && flatHint < 0.72 * x.d.V) s += 4;
+        s += Math.abs(Math.log(Math.max(x.p.tipR, 0.3) / t)) * 0.5;
+        if (x.p.kind === 'gooseneck' && x.p.tipR > Math.max(0.25 * x.d.V, 0.25)) s += 5;
+        if (s < bs) { bs = s; pick = x; }
+      }
+      if (pick) {
+        const die = pick.d, punch = pick.p;
+        return { punch, die, r: Math.max(mat.air * die.V, punch.tipR || 0), warn: flatHint && flatHint < 0.72 * die.V ? 'shortFlange' : null, station: pick.i };
       }
     }
     let vd = Dz.filter(d => d.kind === 'v');
@@ -297,5 +327,5 @@ const Model = (() => {
     return { P, aB, uj, m0, g, S3, len: ch.len };
   }
 
-  return { EDGES, FRAME, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor, toolPref, availTools, isChoice, airRadius, solveCal, springback };
+  return { EDGES, FRAME, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor, toolPref, availTools, isChoice, stationsOf, stationLayout, airRadius, solveCal, springback };
 })();

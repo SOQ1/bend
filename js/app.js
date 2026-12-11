@@ -173,7 +173,30 @@
   }
 
   let pvView = null;
+  // ---- undo / redo of part edits (snapshots, debounced so typing "120" is one step) ----
+  const hist = { stack: [], i: -1, lock: false, tm: 0 };
+  function snapNow() {
+    clearTimeout(hist.tm); hist.tm = 0;
+    const j = JSON.stringify(S.part);
+    if (hist.stack[hist.i] === j) return;
+    hist.stack = hist.stack.slice(0, hist.i + 1); hist.stack.push(j);
+    if (hist.stack.length > 60) hist.stack.shift();
+    hist.i = hist.stack.length - 1; updUndo();
+  }
+  function snap() { if (hist.lock) return; if (hist.i < 0) return snapNow(); clearTimeout(hist.tm); hist.tm = setTimeout(snapNow, 500); }
+  function undoRedo(d) {
+    if (hist.tm) snapNow();
+    const n = hist.i + d; if (n < 0 || n >= hist.stack.length) return;
+    hist.i = n; hist.lock = true;
+    S.part = JSON.parse(hist.stack[n]); S.matched = false; S.plan = null;
+    renderPartAll(); hist.lock = false; updUndo();
+  }
+  function updUndo() {
+    const u = $('#btnUndo'), r = $('#btnRedo'); if (!u) return;
+    u.disabled = hist.i <= 0; r.disabled = hist.i >= hist.stack.length - 1;
+  }
   function afterChange() {
+    snap();
     savePart(); derive();
     const D = S.D;
     // input error marks
@@ -436,7 +459,7 @@
     await ensurePlan();
     if (!S.plan) { if (S.cancelled && S.screen === 'sim') go('check'); return; }
     setSimView(S.simView, true);
-    renderStepsList(); renderSetup(); renderToolPick(); renderStepCard(); drawSim();
+    renderStepsList(); renderSetup(); renderToolPick(); renderStations(); renderProd(); renderStepCard(); drawSim();
   }
   function setSimView(v, quiet) {
     S.simView = v;
@@ -548,7 +571,7 @@
       </div>
       ${st.op.kind !== 'close' && st.fingers ? `<div class="op-fing">${gaugeText(st)}</div>` : ''}
       ${sbi ? measHtml(incl, sb) : ''}
-      <div class="op-tools"><span>${esc(st.punch.name)}</span><span>${esc(st.die.name)}</span><span>${f1(st.force)} t</span></div>
+      <div class="op-tools">${st.station != null && st.station >= 0 ? `<span class="st">${T('station')} ${st.station + 1}</span>` : ''}<span>${esc(st.punch.name)}</span><span>${esc(st.die.name)}</span><span>${f1(st.force)} t</span></div>
       ${st.issues.map(i => `<div class="warn ${st.ok ? '' : 'bad'}">⚠ ${esc(issueText(i))}</div>`).join('')}
       ${nav}`;
     bindMeas(el, st, incl, sb);
@@ -624,12 +647,13 @@
     const hand = handText(st);
     el.innerHTML = `
       <h3>${T('step')} ${st.idx + 1} ${T('of')} ${S.plan.steps.length}</h3>
-      <div class="sub">${esc(opTitle(st))}</div>
+      <div class="sub">${esc(opTitle(st))}<span class="mv"><button class="btn small" data-mv="-1" ${st.idx === 0 ? 'disabled' : ''}>▲ ${T('earlier')}</button><button class="btn small" data-mv="1" ${st.idx === S.plan.steps.length - 1 ? 'disabled' : ''}>▼ ${T('later')}</button></span></div>
       <div class="op-big"><span class="ang">${st.op.kind === 'close' ? 'HEM' : f1(incl) + '°'}</span>
         <span class="dir" style="background:${b.sign > 0 ? '#dbeafe' : '#fee2e2'};color:${b.sign > 0 ? '#1d4ed8' : '#b91c1c'}">${b.sign > 0 ? '↑ ' + T('up') : '↓ ' + T('down')}</span>
         <span class="hint">L ${f1(S.D.chains[b.edge].len)} mm</span></div>
       <div class="tile-grid">
         ${st.op.kind !== 'close' ? `<div class="tile gauge wide"><small>${T('gauge')}</small><b>${f1(st.gauge)} mm</b><i>${st.place === 'front' ? T('flangeFront') : T('flangeBack')}</i><i>${gaugeText(st)}</i></div>` : ''}
+        ${st.station != null && st.station >= 0 ? `<div class="tile wide st-tile"><small>${T('station')}</small><b>${st.station + 1}</b><i>${stationPos(st.station)}</i></div>` : ''}
         <div class="tile"><small>${T('punch')}</small><b>${esc(st.punch.name)}</b><i>${esc(segText(st.punchSegs))}</i></div>
         <div class="tile"><small>${T('die')}</small><b>${esc(st.die.name)}</b><i>${esc(segText(st.dieSegs))}</i></div>
         <div class="tile"><small>${T('force')}</small><b>${f1(st.force)} ${T('t')}</b><i>/ ${Tools.lib.machine.tonnage} ${T('t')}</i></div>
@@ -640,6 +664,7 @@
       ${sbi ? measHtml(incl, sb) : ''}
       <div class="step-tools">${stepToolsHtml(st)}</div>`;
     bindMeas(el, st, incl, sb);
+    el.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => moveStep(st.idx, +b.dataset.mv));
     el.querySelector('.step-tools').addEventListener('click', e => {
       const c = e.target.closest('button'); if (!c || c.disabled) return;
       if (c.dataset.rec) return setStepTool(st, null);
@@ -652,7 +677,7 @@
   function stepToolsHtml(st) {
     let o = st._opts;
     if (!o) { try { o = st._opts = Planner.toolOptions(S.D, st); } catch (e) { console.error(e); return ''; } }
-    if (o.fixed) return `<div class="lbl">${T('stepTools')}</div><div class="hint">${T('fixedTools')}</div>`;
+    if (o.fixed) return `<div class="lbl">${T('stepTools')}</div><div class="hint">${T(o.stations ? 'stationTools' : 'fixedTools')}</div>`;
     const row = (k, list) => `<div class="chips tchips">${list.map(x => {
       const on = st[k] === x.tool, rec = o.rec[k] === x.tool.id, off = !x.ok && !on;
       return `<button class="chip tc ${on ? 'on' : ''}" data-k="${k}" data-id="${x.tool.id}" ${off ? 'disabled' : ''}>${rec ? '★ ' : ''}${esc(shortName(x.tool.name))}${off ? `<small>${T('why_' + x.why)}</small>` : ''}</button>`;
@@ -680,21 +705,157 @@
   }
   function renderStepsList() {
     const P = S.plan;
+    const sm = planSummary(P);
     $('#stepsList').innerHTML = (P.ok ? `<div class="warn ok">✓ ${T('allOk')}</div>` : `<div class="warn bad">⚠ ${T('hasIssues')}</div>`) +
+      `<div class="plan-sum"><span>${T(Model.stationsOf(S.part) ? 'sumLineSt' : 'sumLine', sm)}</span>${S.part.seqOrder ? `<button class="btn small" data-auto="1">🔒 ${T('manualOrder')} · ↺ ${T('autoOrder')}</button>` : ''}</div>` +
       P.steps.map((s, i) => `<button class="sl ${i === S.step ? 'on' : ''} ${s.ok ? '' : 'bad'}" data-i="${i}"><span class="n">${i + 1}</span>
       <span class="d"><b>${esc(opTitle(s))} · ${s.op.kind === 'close' ? 'HEM' : f1(180 - s.op.target) + '°'} ${s.op.bend.sign > 0 ? '↑' : '↓'}</b>
       <small>${(S.part.stepTool || {})[s.op.bend.id] ? '✎ ' : ''}${esc(s.punch.name)} / ${esc(s.die.name)}${s.op.kind !== 'close' ? ' · X ' + f1(s.gauge) : ''}</small></span></button>`).join('') +
       `<button class="sl" data-i="${P.steps.length}"><span class="n">✓</span><span class="d"><b>${T('done')}</b></span></button>`;
   }
-  function renderSetup() {
-    const groups = [];
-    for (const s of S.plan.steps) {
-      const g = groups[groups.length - 1];
-      if (g && g.punch === s.punch && g.die === s.die) { g.steps.push(s.idx + 1); g.maxLen = Math.max(g.maxLen, s.punchSegs.sum); }
-      else groups.push({ punch: s.punch, die: s.die, steps: [s.idx + 1], maxLen: s.punchSegs.sum, seg: s.punchSegs });
+  // setups, flips and turns of a plan (to compare orders)
+  function planSummary(P) {
+    let setups = 0, flips = 0, turns = 0, prev = null;
+    for (const s of P.steps) {
+      const k = s.punch.id + '/' + s.die.id + (s.station != null ? '@' + s.station : '');
+      if (k !== prev) setups++; prev = k;
+      if (s.idx > 0) { if (s.handling.flip || s.handling.endFlip) flips++; if (s.handling.turn) turns++; }
     }
-    $('#setupList').innerHTML = groups.map((g, i) => `<div class="setup-item"><span class="no">${i + 1}</span><div><b>${esc(g.punch.name)} + ${esc(g.die.name)}</b>
-      <small>${T('steps')}: ${g.steps.join(', ')} · ${T('punch')} ${esc(segText(g.seg))}</small></div></div>`).join('');
+    return { setups, flips, turns, bad: P.steps.filter(s => !s.ok).length };
+  }
+  // move a step earlier/later; the planner then re-checks that exact order
+  async function moveStep(i, d) {
+    const ids = S.plan.steps.map(s => s.op.id), j = i + d;
+    if (j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    const ops = S.plan.ops;
+    const okDeps = ids.every((id, k) => { const op = ops.find(o => o.id === id); return !op.dep || ids.indexOf(op.dep) < k; });
+    if (!okDeps) { toast(T('hemOrder')); return; }
+    const opId = ids[j];
+    S.part.seqOrder = ids; savePart(); derive();
+    S.plan = null; await renderSim();
+    const n = S.plan.steps.findIndex(s => s.op.id === opId); if (n >= 0) gotoStep(n);
+    const bad = S.plan.steps.filter(s => !s.ok).length; toast(bad ? T('orderBad', { n: bad }) : T('orderOk'));
+  }
+  async function autoOrder() {
+    S.part.seqOrder = null; savePart(); derive(); S.plan = null; await renderSim(); toast(T('toolChanged'));
+  }
+  // ---- staged tooling (stations on the bed) ----
+  function stationPos(i) {
+    const L = Model.stationLayout(S.part, Tools.lib.machine.length).stations[i];
+    return L ? `${T('onBed')} ${Math.round(L.x0)}–${Math.round(L.x1)} mm` : '';
+  }
+  function suggestStations() {
+    const out = [];
+    for (const s of (S.plan ? S.plan.steps : [])) {
+      const L = Math.max(S.D.chains[s.op.bend.edge].len, s.punchSegs.sum);
+      const ex = out.find(x => x.punch === s.punch.id && x.die === s.die.id);
+      if (ex) ex.len = Math.max(ex.len, L); else out.push({ punch: s.punch.id, die: s.die.id, len: L });
+    }
+    out.forEach(x => { x.len = Math.ceil((x.len + 20) / 5) * 5; });
+    return out;
+  }
+  function drawBed(cv) {
+    const lay = Model.stationLayout(S.part, Tools.lib.machine.length), bed = Tools.lib.machine.length;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), W = cv.clientWidth || 320, H = 86;
+    cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px';
+    const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    const s = (W - 16) / bed, X = x => 8 + x * s;
+    ctx.fillStyle = '#e5e7eb'; ctx.fillRect(X(0), 50, bed * s, 10);
+    ctx.fillStyle = '#6b7280'; ctx.font = '600 10px system-ui'; ctx.textAlign = 'left'; ctx.fillText('0', X(0), 74); ctx.textAlign = 'right'; ctx.fillText(bed + ' mm', X(bed), 74);
+    const cols = ['#2563eb', '#16a34a', '#ea580c', '#9333ea', '#0891b2', '#be123c'];
+    lay.stations.forEach((st, i) => {
+      const c = cols[i % cols.length], x0 = X(Math.max(0, st.x0)), w = Math.max(2, (Math.min(bed, st.x1) - Math.max(0, st.x0)) * s);
+      ctx.fillStyle = c; ctx.fillRect(x0, 22, w, 26); ctx.fillStyle = c + '55'; ctx.fillRect(x0, 50, w, 10);
+      ctx.fillStyle = '#fff'; ctx.font = '800 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(String(i + 1), x0 + w / 2, 40);
+      const p = Tools.byId(st.punch), d = Tools.byId(st.die);
+      ctx.fillStyle = '#111827'; ctx.font = '600 9px system-ui';
+      ctx.fillText(((p ? shortName(p.name) : '?') + ' / ' + (d ? d.name.replace('Radius die ', 'R') : '?')).slice(0, Math.max(4, Math.floor(w / 5))), x0 + w / 2, 16);
+      ctx.fillStyle = '#6b7280'; ctx.fillText(Math.round(st.len) + '', x0 + w / 2, 84);
+    });
+    const wv = cv.nextElementSibling; if (wv && wv.classList.contains('bed-warn')) { wv.textContent = lay.over ? '⚠ ' + T('bedOver', { v: Math.round(lay.total) }) : ''; wv.hidden = !lay.over; }
+  }
+  function renderStations() {
+    const el = $('#stationsCard'), on = !!S.part.useStations, ST = S.part.stations || [];
+    const L = Tools.lib, pun = L.punches.filter(p => p.on), dies = L.dies.filter(d => d.on);
+    const opt = (list, cur) => list.map(x => `<option value="${x.id}" ${x.id === cur ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+    el.innerHTML = `<label class="tick-line"><input type="checkbox" id="stOn" ${on ? 'checked' : ''}><span><b>${T('useStations')}</b><small>${T('stationsHint')}</small></span></label>
+      ${on ? `${ST.map((s, i) => `<div class="st-row"><span class="no">${i + 1}</span>
+          <select class="txt" data-sp="${i}">${opt(pun, s.punch)}</select><select class="txt" data-sd="${i}">${opt(dies, s.die)}</select>
+          <input class="num" type="text" inputmode="decimal" data-sl="${i}" value="${s.len}"><button class="btn small danger" data-sx="${i}">✕</button></div>`).join('')}
+        <div class="row" style="margin-top:8px"><button class="btn" id="stAdd">＋ ${T('addStation')}</button><button class="btn" id="stSug">⟳ ${T('suggestStations')}</button></div>
+        <canvas class="bed" id="cvBed"></canvas><div class="warn bad bed-warn" hidden></div>
+        <button class="btn primary big" style="width:100%;margin-top:8px" id="stGo">${T('regenStations')}</button>` : ''}`;
+    if (on) requestAnimationFrame(() => drawBed($('#cvBed')));
+    const regen = async () => {
+      S.part.seqOrder = null; S.part.stepTool = {}; savePart(); derive(); if (!S.D) return;
+      S.plan = null; await renderSim(); toast(T('toolChanged'));
+    };
+    el.onchange = e => {
+      const t = e.target;
+      if (t.id === 'stOn') {
+        S.part.useStations = t.checked;
+        if (t.checked && !(S.part.stations && S.part.stations.length)) S.part.stations = suggestStations();
+        regen(); return;
+      }
+      const st = S.part.stations;
+      if (t.dataset.sp != null) st[+t.dataset.sp].punch = t.value;
+      if (t.dataset.sd != null) st[+t.dataset.sd].die = t.value;
+      if (t.dataset.sl != null) { const v = parseFloat(t.value.replace(',', '.')); if (v > 0) st[+t.dataset.sl].len = v; }
+      savePart(); drawBed($('#cvBed'));
+    };
+    el.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.id === 'stGo') return regen();
+      if (b.id === 'stSug') { S.part.stations = suggestStations(); savePart(); renderStations(); return; }
+      if (b.id === 'stAdd') { const p = pun.find(x => x.kind === 'gooseneck') || pun[0], d = dies.find(x => x.kind === 'v') || dies[0]; (S.part.stations = S.part.stations || []).push({ punch: p.id, die: d.id, len: 500 }); savePart(); renderStations(); return; }
+      if (b.dataset.sx != null) { S.part.stations.splice(+b.dataset.sx, 1); savePart(); renderStations(); }
+    };
+  }
+  // ---- cycle time and batch estimate ----
+  function cycleTime(P) {
+    const pr = Tools.lib.prefs, stations = !!Model.stationsOf(S.part);
+    let part = pr.tLoad + pr.tUnload, setups = 0, prev = null;
+    for (const s of P.steps) {
+      part += pr.tPos + pr.tStroke;
+      if (s.idx > 0) { if (s.handling.flip || s.handling.endFlip) part += pr.tFlip; if (s.handling.turn) part += pr.tTurn; }
+      const k = s.punch.id + '/' + s.die.id + '@' + s.station;
+      if (k !== prev) { if (stations && prev != null) part += pr.tWalk; setups++; }
+      prev = k;
+    }
+    // batches are run step by step, so each setup is done once per batch; stations are set up once
+    const setupN = stations ? 1 : setups;
+    return { part, setupN, setupT: setupN * pr.tSetup };
+  }
+  const fmtT = s => s < 90 ? Math.round(s) + ' s' : s < 5400 ? Math.round(s / 60) + ' min' : (s / 3600).toFixed(1) + ' h';
+  function renderProd() {
+    const el = $('#prodCard'), meta = S.part.meta || {}, q = Math.max(1, +meta.qty || 1);
+    const c = cycleTime(S.plan);
+    el.innerHTML = `<div class="prod"><label class="field"><span>${T('qty')}</span><input class="num" type="text" inputmode="numeric" id="qtyIn" value="${q}"></label>
+      <dl class="kv"><dt>${T('perPart')}</dt><dd class="big-num">≈ ${fmtT(c.part)}</dd>
+      <dt>${T('batch')} × ${q}</dt><dd>≈ ${fmtT(c.part * q + c.setupT)}</dd>
+      <dt>${T('setupTime')}</dt><dd>${c.setupN} × ${fmtT(Tools.lib.prefs.tSetup)}</dd></dl></div>
+      <p class="hint">${T('cycleHint')}</p>`;
+    $('#qtyIn').onchange = e => { const v = Math.max(1, Math.round(parseFloat(e.target.value) || 1)); S.part.meta = Object.assign({}, S.part.meta, { qty: v }); savePart(); renderProd(); };
+  }
+  // tool setups: in station mode one entry per station (with bed position), else per tool change
+  function setupGroups(P) {
+    const groups = [], ST = Model.stationsOf(S.part);
+    if (ST) {
+      ST.forEach((x, i) => { const st = P.steps.filter(s => s.station === i); groups.push({ punch: Tools.byId(x.punch), die: Tools.byId(x.die), station: i, steps: st.map(s => s.idx + 1), seg: null, len: x.len }); });
+      return groups;
+    }
+    for (const s of P.steps) {
+      const g = groups[groups.length - 1];
+      if (g && g.punch === s.punch && g.die === s.die) g.steps.push(s.idx + 1);
+      else groups.push({ punch: s.punch, die: s.die, station: null, steps: [s.idx + 1], seg: s.punchSegs });
+    }
+    return groups;
+  }
+  const setupSub = g => `${T('steps')}: ${g.steps.join(', ') || '—'} · ${g.station != null ? f1(g.len) + ' mm · ' + stationPos(g.station) : T('punch') + ' ' + esc(segText(g.seg))}`;
+  function renderSetup() {
+    $('#setupList').innerHTML = setupGroups(S.plan).map((g, i) => `<div class="setup-item"><span class="no">${i + 1}</span><div><b>${g.station != null ? T('station') + ' ' + (g.station + 1) + ': ' : ''}${esc(g.punch ? g.punch.name : '?')} + ${esc(g.die ? g.die.name : '?')}</b>
+      <small>${setupSub(g)}</small></div></div>`).join('');
   }
   // ---- available tools (tick chips), shown on Check and Simulate ----
   function availHtml(withBtn) {
@@ -703,7 +864,7 @@
     const used = withBtn && S.plan ? new Set(S.plan.steps.flatMap(s => [s.punch.id, s.die.id])) : new Set();
     const chip = (k, x) => { const on = !av[k] || av[k].includes(x.id);
       return `<button class="chip tc tick ${on ? 'on' : ''}" data-k="${k}" data-id="${x.id}">${on ? '☑' : '☐'} ${esc(shortName(x.name))}${used.has(x.id) ? `<small>● ${T('usedMark')}</small>` : ''}</button>`; };
-    return `<small class="tl">${T('punch')}</small><div class="chips tchips">${pun.map(p => chip('punches', p)).join('')}</div>
+    return `${S.part.useStations ? `<p class="hint">⚠ ${T('availStationsNote')}</p>` : ''}<small class="tl">${T('punch')}</small><div class="chips tchips">${pun.map(p => chip('punches', p)).join('')}</div>
       <small class="tl">${T('die')}</small><div class="chips tchips">${dies.map(d => chip('dies', d)).join('')}</div>
       <p class="hint">${T('availNote')}</p>${withBtn ? `<button class="btn primary big" id="tpGo">${T('regen')}</button>` : ''}`;
   }
@@ -753,7 +914,10 @@
       const st = Math.min(N - 1, Math.floor(v)); const changed = st !== S.step; S.step = st; S.prog = Math.min(1, v - st);
       if (changed) renderStepCard(); drawSim();
     });
-    $('#stepsList').addEventListener('click', e => { const b = e.target.closest('.sl'); if (b) gotoStep(+b.dataset.i, true); });
+    $('#stepsList').addEventListener('click', e => {
+      if (e.target.closest('[data-auto]')) return autoOrder();
+      const b = e.target.closest('.sl'); if (b) gotoStep(+b.dataset.i, true);
+    });
   }
   function gotoStep(i, end) {
     pause(); const N = S.plan.steps.length;
@@ -805,7 +969,9 @@
 
   // ================= MENU / SHEETS =================
   function openSheet(title, html, onBind) {
-    $('#sheetTitle').textContent = title; $('#sheetBody').innerHTML = html;
+    // fresh body element each time, so click handlers of an earlier sheet never pile up
+    const old = $('#sheetBody'), nb = old.cloneNode(false); old.replaceWith(nb);
+    $('#sheetTitle').textContent = title; nb.innerHTML = html;
     $('#sheet').classList.add('on'); $('#sheetBg').classList.add('on');
     onBind && onBind($('#sheetBody'));
   }
@@ -820,7 +986,7 @@
       <button class="menu-item" data-m="tools">🛠 ${T('tools')}</button>
       <button class="menu-item" data-m="backup">⬇ ${T('backup')}</button>
       <button class="menu-item" data-m="restore">⬆ ${T('restore')}</button>
-      <button class="menu-item" data-m="print">🖨 Print</button>`, body => {
+      <button class="menu-item" data-m="print">🖨 ${T('jobCard')}</button>`, body => {
       body.addEventListener('click', e => {
         const m = e.target.closest('[data-m]'); if (!m) return;
         const k = m.dataset.m;
@@ -832,31 +998,166 @@
         if (k === 'cal') calSheet();
         if (k === 'backup') { closeSheet(); backup(); }
         if (k === 'restore') { closeSheet(); $('#bkFile').click(); }
-        if (k === 'print') { closeSheet(); setTimeout(() => window.print(), 200); }
+        if (k === 'print') { closeSheet(); jobCard(); }
       });
     });
   }
   const getSaved = () => { try { return JSON.parse(localStorage.getItem('bend.saved') || '[]'); } catch (e) { return []; } };
+  // ---- job card: one printable A4 sheet (views, flat, steps, tools, time, QR) ----
+  let jcView = null;
+  function jcStage() {
+    let st = $('#jcStage');
+    if (!st) {
+      st = document.createElement('div'); st.id = 'jcStage';
+      st.innerHTML = '<canvas id="jcGl"></canvas><canvas id="jcFlat"></canvas><canvas id="jcBed"></canvas>';
+      document.body.appendChild(st);
+    }
+    return st;
+  }
+  function jcViews(D) {
+    jcStage();
+    if (!jcView) jcView = new R3D.View($('#jcGl'));
+    if (!jcView.ok) return {};
+    const geo = Model.geometry(D, finalAng(D)), dims = Views.dimsFor(D, geo), bb = Views.bboxOf(geo);
+    const B = new R3D.Builder(); Views.buildPart(B, D, geo); jcView.set([{ builder: B }]);
+    const out = {};
+    for (const name of ['iso', 'front', 'top', 'side']) {
+      jcView.setView(name); jcView.fit(bb); jcView.cam.margin = 1.6; if (name === 'iso') jcView.cam.dist *= 1.15;
+      jcView.render();
+      const gl = jcView.cv, c = document.createElement('canvas'); c.width = gl.width; c.height = gl.height;
+      const ctx = c.getContext('2d'); ctx.drawImage(gl, 0, 0);
+      ctx.setTransform(gl.width / jcView.cssW, 0, 0, gl.height / jcView.cssH, 0, 0);
+      Views.drawDims(ctx, jcView, dims, name);
+      out[name] = c.toDataURL('image/png');
+    }
+    out.size = dims.size;
+    return out;
+  }
+  async function jobCard() {
+    if (!(S.D && !S.D.errors.length)) { toast(T('fixFirst')); return; }
+    await ensurePlan(); if (!S.plan) return;
+    const D = S.D, P = S.plan, part = S.part, m = part.meta || {}, q = Math.max(1, +m.qty || 1);
+    const img = jcViews(D);
+    Views.drawFlat($('#jcFlat'), D); const flat = $('#jcFlat').toDataURL('image/png');
+    const ST = Model.stationsOf(part);
+    let bed = '';
+    if (ST) { drawBed($('#jcBed')); bed = $('#jcBed').toDataURL('image/png'); }
+    let qr = '';
+    try { qr = QR.svg(shareUrl(), 'L', 2); } catch (e) { qr = ''; }
+    const c = cycleTime(P), sm = planSummary(P);
+    const [W, Dp, H] = img.size || [0, 0, 0];
+    const rows = P.steps.map(st => {
+      const b = st.op.bend, close = st.op.kind === 'close', incl = close ? 0 : 180 - st.op.target;
+      const sbi = b.type === 'std' && st.op.kind === 'bend' ? Model.springback(part, b, st.die.id, st.punch.id) : null;
+      return `<tr class="${st.ok ? '' : 'bad'}"><td><b>${st.idx + 1}</b></td><td>${esc(opTitle(st))}</td>
+        <td><b>${close ? 'HEM' : f1(incl) + '°'}</b>${sbi && sbi.sb ? `<br><small>${T('prog')} ${f1(incl - sbi.sb)}°</small>` : ''}</td>
+        <td>${b.sign > 0 ? '↑' : '↓'}</td>
+        <td>${close ? '—' : `<b>${f1(st.gauge)}</b>${st.R > 0.5 ? `<br><small>R ${f1(st.R)}</small>` : ''}`}</td>
+        <td>${st.station != null && st.station >= 0 ? `<b>${T('station')} ${st.station + 1}</b><br>` : ''}${esc(shortName(st.punch.name))} / ${esc(st.die.name)}</td>
+        <td>${esc(handText(st).join(', '))}</td><td>${st.ok ? '✓' : '⚠ ' + esc(st.issues.map(issueText).join('; '))}</td></tr>`;
+    }).join('');
+    const groups = setupGroups(P);
+    const kv = (k, v) => v ? `<div><small>${k}</small><b>${esc(String(v))}</b></div>` : '';
+    const el = $('#jobCard');
+    el.innerHTML = `<div class="jc-bar"><button class="btn" id="jcClose">✕ ${T('close')}</button><button class="btn primary" id="jcPrint">🖨 ${T('printNow')}</button></div>
+      <div class="jc-page">
+        <header class="jc-head"><div class="jc-title"><h1>${esc(part.name || T('jobCard'))}</h1>
+          <div class="jc-kv">${kv(T('customer'), m.customer)}${kv(T('jobNo'), m.job)}${kv(T('qty'), q)}${kv(T('material'), T(part.material) + ' ' + part.t + ' mm')}
+            ${kv(T('blank'), f1(D.flat.w) + ' × ' + f1(D.flat.h) + ' mm')}${kv(T('outer'), f1(W) + ' × ' + f1(Dp) + ' × ' + f1(H))}
+            ${part.film !== 'none' ? kv(T('film'), T(part.film)) : ''}${kv(T('date'), new Date().toLocaleDateString())}</div></div>
+          ${qr ? `<div class="jc-qr">${qr}<small>${T('scanToOpen')}</small></div>` : ''}</header>
+        <section class="jc-views">${['iso', 'front', 'top', 'side'].map(v => img[v] ? `<figure><img src="${img[v]}" alt=""><figcaption>${T(v === 'top' ? 'topv' : v)}</figcaption></figure>` : '').join('')}</section>
+        <section class="jc-row"><figure class="jc-flat"><img src="${flat}" alt=""><figcaption>${T('blank')}</figcaption></figure>
+          ${m.photo ? `<figure class="jc-photo"><img src="${m.photo}" alt=""><figcaption>${T('photo')}</figcaption></figure>` : ''}</section>
+        <h2>${T('steps')} <small>${P.ok ? '✓ ' + T('allOk') : '⚠ ' + T('hasIssues')} · ${T(ST ? 'sumLineSt' : 'sumLine', sm)}</small></h2>
+        <table class="jc-steps"><thead><tr><th>#</th><th>${T('jcBend')}</th><th>${T('jcAngle')}</th><th></th><th>X</th><th>${T('jcTool')}</th><th>${T('jcHand')}</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+        <section class="jc-row"><div class="jc-setup"><h2>${T('setup')}</h2>${groups.map((g, i) => `<div><b>${i + 1}. ${g.station != null ? T('station') + ' ' + (g.station + 1) + ': ' : ''}${esc(g.punch ? g.punch.name : '?')} + ${esc(g.die ? g.die.name : '?')}</b><br><small>${setupSub(g)}</small></div>`).join('')}
+            ${bed ? `<img class="jc-bed" src="${bed}" alt="">` : ''}</div>
+          <div class="jc-time"><h2>${T('prodTitle')}</h2><div class="jc-kv">${kv(T('perPart'), '≈ ' + fmtT(c.part))}${kv(T('batch') + ' × ' + q, '≈ ' + fmtT(c.part * q + c.setupT))}${kv(T('setupTime'), c.setupN + ' × ' + fmtT(Tools.lib.prefs.tSetup))}</div>
+            ${m.notes ? `<h2>${T('notes')}</h2><p class="jc-notes">${esc(m.notes)}</p>` : ''}</div></section>
+        <footer>${T('app')} · LEK NCP175-40 · ${new Date().toLocaleString()}</footer>
+      </div>`;
+    el.hidden = false; document.body.classList.add('jc');
+    history.pushState({ jc: 1 }, '', '#card');
+    $('#jcClose').onclick = () => history.back();
+    $('#jcPrint').onclick = () => window.print();
+  }
+  function closeJobCard() { const el = $('#jobCard'); if (el && !el.hidden) { el.hidden = true; el.innerHTML = ''; document.body.classList.remove('jc'); } }
+  // ---- part library: name, customer, job no, quantity, notes, photo, last made ----
+  function putSaved(list) {
+    try { localStorage.setItem('bend.saved', JSON.stringify(list.slice(0, 200))); return true; }
+    catch (e) { toast(T('storeFull')); return false; }
+  }
+  // photo -> small JPEG data URL (keeps storage small)
+  function shrinkPhoto(file, max = 320) {
+    return new Promise((res, rej) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        res(c.toDataURL('image/jpeg', 0.7));
+      };
+      img.onerror = rej; img.src = url;
+    });
+  }
   function saveDialog() {
-    openSheet(T('save'), `<label class="field"><span>${T('name')}</span><input class="num" style="text-align:left;font-size:18px" id="svName" type="text" value="${esc(S.part.name || '')}"></label>
+    const m = S.part.meta || {};
+    const txt = (id, v, ph = '') => `<input class="num txtin" id="${id}" type="text" value="${esc(v || '')}" placeholder="${esc(ph)}">`;
+    openSheet(T('save'), `<label class="field"><span>${T('name')}</span>${txt('svName', S.part.name)}</label>
+      <div class="row"><label class="field"><span>${T('customer')}</span>${txt('svCust', m.customer)}</label><label class="field"><span>${T('jobNo')}</span>${txt('svJob', m.job)}</label></div>
+      <div class="row"><label class="field"><span>${T('qty')}</span><input class="num" id="svQty" type="text" inputmode="numeric" value="${m.qty || 1}"></label>
+        <label class="field"><span>${T('photo')}</span><label class="btn photo-btn">📷 ${T(m.photo ? 'photoChange' : 'photoAdd')}<input type="file" accept="image/*" capture="environment" id="svPhoto" hidden></label></label></div>
+      <img class="sv-photo" id="svImg" ${m.photo ? `src="${m.photo}"` : 'hidden'} alt="">
+      <label class="field"><span>${T('notes')}</span><textarea class="num txtin" id="svNotes" rows="3">${esc(m.notes || '')}</textarea></label>
       <button class="btn primary big" style="width:100%;margin-top:12px" id="svGo">${T('save')}</button>`, body => {
+      let photo = m.photo || null;
+      body.querySelector('#svPhoto').onchange = async e => {
+        const f = e.target.files[0]; if (!f) return;
+        try { photo = await shrinkPhoto(f); const im = body.querySelector('#svImg'); im.src = photo; im.hidden = false; } catch (er) { toast(T('photoBad')); }
+      };
       body.querySelector('#svGo').onclick = () => {
-        const nm = body.querySelector('#svName').value.trim() || ('Part ' + new Date().toLocaleString());
-        S.part.name = nm; savePart();
-        const list = getSaved().filter(x => x.name !== nm); list.unshift({ name: nm, part: S.part, at: Date.now() });
-        localStorage.setItem('bend.saved', JSON.stringify(list.slice(0, 200))); closeSheet(); toast(T('savedOk'));
+        const v = id => body.querySelector(id).value.trim();
+        const nm = v('#svName') || ('Part ' + new Date().toLocaleString());
+        S.part.name = nm;
+        S.part.meta = Object.assign({}, m, { customer: v('#svCust'), job: v('#svJob'), notes: v('#svNotes'), qty: Math.max(1, Math.round(parseFloat(v('#svQty')) || 1)), photo });
+        savePart();
+        const all = getSaved(), old = all.find(x => x.name === nm);
+        const list = all.filter(x => x.name !== nm); list.unshift({ name: nm, part: S.part, at: Date.now(), made: old && old.made });
+        if (putSaved(list)) { closeSheet(); toast(T('savedOk')); }
       };
     });
   }
-  function savedList() {
-    const list = getSaved();
-    openSheet(T('saved'), list.length ? list.map((x, i) => `<div class="saved-item"><span class="nm">${esc(x.name)}<br><small class="hint">${new Date(x.at).toLocaleString()} · ${x.part.t}mm</small></span>
-      <button class="btn small" data-o="${i}">${T('load')}</button><button class="btn small danger" data-d="${i}">✕</button></div>`).join('') : '<p class="hint">—</p>', body => {
-      body.addEventListener('click', e => {
-        const o = e.target.closest('[data-o]'), d = e.target.closest('[data-d]');
-        if (o) { S.part = JSON.parse(JSON.stringify(list[+o.dataset.o].part)); S.lastBox = null; S.matched = false; closeSheet(); renderPartAll(); go('part'); }
-        if (d) { list.splice(+d.dataset.d, 1); localStorage.setItem('bend.saved', JSON.stringify(list)); savedList(); }
-      });
+  function savedList(q = '') {
+    const all = getSaved(), qq = q.trim().toLowerCase();
+    const hay = x => [x.name, x.part.meta && x.part.meta.customer, x.part.meta && x.part.meta.job, x.part.meta && x.part.meta.notes, T(x.part.material), x.part.t + 'mm'].join(' ').toLowerCase();
+    const rows = all.map((x, i) => ({ x, i })).filter(r => !qq || qq.split(/\s+/).every(w => hay(r.x).includes(w)));
+    const day = t => t ? new Date(t).toLocaleDateString() : '—';
+    const item = ({ x, i }) => { const m = x.part.meta || {};
+      return `<div class="lib-item">${m.photo ? `<img src="${m.photo}" alt="">` : `<span class="ph">${esc((x.name || '?').slice(0, 1).toUpperCase())}</span>`}
+        <div class="info"><b>${esc(x.name)}</b>
+          <small>${[m.customer, m.job && '#' + m.job].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</small>
+          <small class="hint">${esc(T(x.part.material))} ${x.part.t} mm${m.qty > 1 ? ' · ×' + m.qty : ''} · ${T('lastMade')}: ${day(x.made)}</small>
+          ${m.notes ? `<small class="notes">${esc(m.notes)}</small>` : ''}
+          <div class="acts"><button class="btn small primary" data-o="${i}">${T('load')}</button><button class="btn small" data-m="${i}">✓ ${T('madeToday')}</button><button class="btn small" data-c="${i}">⧉ ${T('duplicate')}</button><button class="btn small danger" data-d="${i}">✕</button></div></div></div>`; };
+    const html = `<input class="num txtin" id="libQ" type="search" placeholder="🔍 ${T('searchParts')}" value="${esc(q)}">
+      <small class="hint">${rows.length} / ${all.length}</small><div id="libRows">${rows.map(item).join('') || '<p class="hint">—</p>'}</div>`;
+    openSheet(T('saved'), html, body => {
+      const qi = body.querySelector('#libQ');
+      qi.oninput = () => { const pos = qi.selectionStart; savedList(qi.value); const n = $('#libQ'); n.focus(); n.setSelectionRange(pos, pos); };
+      body.onclick = e => {
+        const b = e.target.closest('button'); if (!b) return;
+        const list = getSaved();
+        if (b.dataset.o != null) { S.part = JSON.parse(JSON.stringify(list[+b.dataset.o].part)); S.lastBox = null; S.matched = false; S.plan = null; closeSheet(); renderPartAll(); go('part'); return; }
+        if (b.dataset.m != null) { list[+b.dataset.m].made = Date.now(); putSaved(list); savedList(qi.value); toast(T('madeOk')); return; }
+        if (b.dataset.c != null) {
+          const src = list[+b.dataset.c], names = new Set(list.map(x => x.name));
+          let nm = src.name + ' (2)', k = 2; while (names.has(nm)) nm = `${src.name} (${++k})`;
+          const part = JSON.parse(JSON.stringify(src.part)); part.name = nm;
+          list.unshift({ name: nm, part, at: Date.now() }); putSaved(list); savedList(qi.value); toast(T('duplicated')); return;
+        }
+        if (b.dataset.d != null) { if (!confirm(T('confirmDel', { n: list[+b.dataset.d].name }))) return; list.splice(+b.dataset.d, 1); putSaved(list); savedList(qi.value); }
+      };
     });
   }
   // ---- calibration: test bends -> K-factor / radius, springback ----
@@ -948,8 +1249,12 @@
     S.plan = null; derive(); renderPartAll();
     toast(T('bkDone', { n }));
   }
+  function shareUrl(part = S.part) {
+    const p = JSON.parse(JSON.stringify(part)); if (p.meta) Reflect.deleteProperty(p.meta, 'photo');
+    return location.origin + location.pathname + '#p=' + btoa(unescape(encodeURIComponent(JSON.stringify(p))));
+  }
   async function share() {
-    const url = location.origin + location.pathname + '#p=' + btoa(unescape(encodeURIComponent(JSON.stringify(S.part))));
+    const url = shareUrl();
     try { if (navigator.share) { await navigator.share({ title: T('app'), url }); closeSheet(); return; } } catch (e) { }
     try { await navigator.clipboard.writeText(url); toast(T('copied')); } catch (e) { prompt('URL', url); }
     closeSheet();
@@ -1059,6 +1364,10 @@
         <div class="row3"><label>${T('mTon')}${inp('machine.tonnage', m.tonnage)}</label><label>${T('mLen')}${inp('machine.length', m.length)}</label><label>${T('mBg')}${inp('machine.bgMax', m.bgMax)}</label></div>
         <div class="row3"><label>${T('mRmax')}${inp('machine.rMax', m.rMax)}</label><label>${T('mFingerH')}${inp('machine.fingerH', m.fingerH)}</label></div>
         <p class="hint">${T('toolDataHint')}</p></div>
+      <div class="tool-row"><div class="tr-h"><b>⏱ ${T('timesTitle')}</b></div>
+        <div class="row3"><label>${T('tmLoad')}${inp('prefs.tLoad', L.prefs.tLoad)}</label><label>${T('tmPos')}${inp('prefs.tPos', L.prefs.tPos)}</label><label>${T('tmStroke')}${inp('prefs.tStroke', L.prefs.tStroke)}</label></div>
+        <div class="row3"><label>${T('tmFlip')}${inp('prefs.tFlip', L.prefs.tFlip)}</label><label>${T('tmTurn')}${inp('prefs.tTurn', L.prefs.tTurn)}</label><label>${T('tmUnload')}${inp('prefs.tUnload', L.prefs.tUnload)}</label></div>
+        <div class="row3"><label>${T('tmSetup')}${inp('prefs.tSetup', L.prefs.tSetup)}</label><label>${T('tmWalk')}${inp('prefs.tWalk', L.prefs.tWalk)}</label></div></div>
       <div class="tool-row"><div class="row"><label>${T('punchPref')}${sel('prefs.punchPref', L.prefs.punchPref, [['auto', T('auto')]].concat(L.punches.filter(p => p.kind === 'gooseneck').map(p => [p.id, p.name])))}</label>
         <label>${T('diePref')}${sel('prefs.diePref', L.prefs.diePref, [['auto', T('auto')]].concat(L.dies.filter(d => d.kind === 'v').map(d => [d.id, d.name])))}</label></div>
         <label>${T('kfac')}${inp('prefs.kOverride', L.prefs.kOverride)}</label></div>
@@ -1106,10 +1415,19 @@
     $('#stepsNav').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) go(b.dataset.scr); });
     $('#btnLang').addEventListener('click', () => { LANG = LANG === 'en' ? 'mn' : 'en'; localStorage.setItem('bend.lang', LANG); renderStatic(); renderPartAll(); if (S.screen === 'check') renderCheck(); if (S.screen === 'sim' && S.plan) { renderStepsList(); renderSetup(); renderToolPick(); renderStepCard(); drawSim(); } });
     $('#btnMenu').addEventListener('click', menu);
+    $('#btnUndo').addEventListener('click', () => undoRedo(-1));
+    $('#btnRedo').addEventListener('click', () => undoRedo(1));
+    document.addEventListener('keydown', e => {
+      if (S.screen !== 'part' || !(e.ctrlKey || e.metaKey) || /INPUT|TEXTAREA|SELECT/.test(document.activeElement && document.activeElement.tagName)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); undoRedo(-1); }
+      else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); undoRedo(1); }
+    });
     $('#busyCancel').addEventListener('click', () => { if (S._cancel) S._cancel(); });
     $('#sheetClose').addEventListener('click', closeSheet); $('#sheetBg').addEventListener('click', closeSheet);
     window.addEventListener('popstate', e => {
       closeSheet();
+      if (!$('#jobCard').hidden) { closeJobCard(); return; }
       if (S.op) { exitOp(); return; }
       go((e.state && e.state.scr) || 'part', true);
     });

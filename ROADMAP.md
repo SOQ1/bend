@@ -46,7 +46,7 @@ Value: ★★★ = changes the result on the shop floor, ★ = nice to have.
 11. **Sheet sag and handling for big parts** — S ★
     Warn when a part is larger than about 1.5 m or heavier than about 15 kg (two people, or sheet followers). Use the weight that is already calculated.
 
-## Phase 3 — Workflow and production
+## Phase 3 — Workflow and production ✅ done
 
 12. **Manual step order** — M ★★★
     Drag steps up or down; the app re-checks the collisions and shows the cost. Can lock the order, as already happens after a per-step tool pick.

@@ -265,3 +265,85 @@ body.op .step-badge { display: none; }
 .field select.txt { height: 48px; border-radius: 10px; font-size: 16px; }
 .sheet-b { overflow-x: hidden; }
 body.op .toast { bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
+
+/* ---------- phase 3 ---------- */
+.undo-bar { position: absolute; top: 8px; left: 8px; display: flex; gap: 6px; z-index: 2; }
+.undo-bar .icon-btn { background: rgba(255,255,255,.92); color: var(--ink); border: 1px solid var(--line); width: 40px; height: 40px; font-size: 20px; }
+.undo-bar .icon-btn:disabled { opacity: .35; }
+.plan-sum { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin: 6px 0 8px; font-weight: 700; color: var(--ink2); font-size: 14px; }
+.step-card .sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.step-card .mv { margin-left: auto; display: flex; gap: 6px; }
+
+.tick-line { display: flex; gap: 10px; align-items: flex-start; padding: 4px 0 8px; }
+.tick-line input { width: 24px; height: 24px; margin-top: 2px; flex: none; }
+.tick-line small { display: block; color: var(--ink2); font-weight: 500; margin-top: 2px; }
+.st-row { display: grid; grid-template-columns: 26px 1fr 1fr 64px 40px; gap: 6px; align-items: center; margin-top: 6px; }
+.st-row > * { min-width: 0; }
+.st-row .no { width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 13px; }
+.st-row select.txt { height: 44px; border-radius: 10px; font-size: 14px; width: 100%; }
+.st-row .num { height: 44px; font-size: 16px; }
+canvas.bed { width: 100%; display: block; margin-top: 10px; }
+.st-tile b { color: #1d4ed8; }
+.op-tools .st { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+.prod { display: grid; grid-template-columns: 110px 1fr; gap: 12px; align-items: start; }
+
+.bed-warn { margin-top: 6px; }
+.txtin { text-align: left !important; font-size: 17px !important; width: 100%; }
+textarea.txtin { height: auto; padding: 10px 12px; font-family: inherit; resize: vertical; }
+.photo-btn { display: flex; align-items: center; justify-content: center; height: 52px; cursor: pointer; }
+.sv-photo { display: block; max-width: 100%; max-height: 180px; border-radius: 10px; margin: 8px 0; }
+.lib-item { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.lib-item > img, .lib-item > .ph { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; flex: none; }
+.lib-item > .ph { display: grid; place-items: center; background: #e5e7eb; font-size: 26px; font-weight: 800; color: #6b7280; }
+.lib-item .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lib-item .info b { font-size: 16px; overflow-wrap: anywhere; }
+.lib-item .notes { color: #475569; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lib-item .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+/* ---------- job card ---------- */
+#jcStage { position: fixed; left: -10000px; top: 0; width: 640px; pointer-events: none; }
+#jcStage #jcGl { width: 640px; height: 440px; display: block; }
+#jcStage #jcFlat { width: 760px; height: 380px; display: block; }
+#jcStage #jcBed { width: 640px; display: block; }
+#jobCard { position: fixed; inset: 0; z-index: 60; background: #e5e7eb; overflow: auto; -webkit-overflow-scrolling: touch; }
+.jc-bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; justify-content: space-between; padding: 10px; background: var(--ink); }
+.jc-bar .btn { min-height: 48px; }
+.jc-page { background: #fff; color: #111827; max-width: 210mm; margin: 12px auto; padding: 8mm; box-shadow: 0 2px 10px rgba(0,0,0,.15); font-size: 12px; }
+.jc-head { display: flex; gap: 12px; align-items: flex-start; border-bottom: 2px solid #111827; padding-bottom: 6px; }
+.jc-title { flex: 1; min-width: 0; }
+.jc-head h1 { margin: 0 0 6px; font-size: 22px; overflow-wrap: anywhere; }
+.jc-kv { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.jc-kv small { display: block; color: #6b7280; font-size: 10px; text-transform: uppercase; letter-spacing: .03em; }
+.jc-kv b { font-size: 13px; }
+.jc-qr { width: 34mm; flex: none; text-align: center; }
+.jc-qr svg { width: 100%; height: auto; display: block; }
+.jc-qr small { font-size: 9px; color: #6b7280; }
+.jc-views { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 6px; }
+.jc-page figure { margin: 0; border: 1px solid #d1d5db; border-radius: 4px; overflow: hidden; }
+.jc-page figure img { width: 100%; display: block; }
+.jc-page figcaption { font-size: 10px; font-weight: 700; padding: 2px 6px; background: #f3f4f6; }
+.jc-row { display: flex; gap: 6px; margin-top: 6px; align-items: flex-start; }
+.jc-row > * { flex: 1; min-width: 0; }
+.jc-row .jc-photo { flex: 0 0 30%; }
+.jc-page h2 { font-size: 14px; margin: 10px 0 4px; }
+.jc-page h2 small { font-weight: 500; color: #4b5563; font-size: 11px; }
+.jc-steps { width: 100%; border-collapse: collapse; font-size: 11px; }
+.jc-steps th, .jc-steps td { border: 1px solid #d1d5db; padding: 3px 5px; text-align: left; vertical-align: top; }
+.jc-steps th { background: #f3f4f6; }
+.jc-steps tr.bad td { background: #fef2f2; }
+.jc-steps small { color: #6b7280; }
+.jc-setup > div { margin-bottom: 4px; }
+.jc-bed { width: 100%; margin-top: 4px; }
+.jc-notes { white-space: pre-wrap; margin: 0; }
+.jc-page footer { margin-top: 10px; padding-top: 4px; border-top: 1px solid #d1d5db; color: #6b7280; font-size: 10px; }
+@media (max-width: 640px) { .jc-page { margin: 0; padding: 12px; } .jc-views { grid-template-columns: repeat(2, 1fr); } .jc-steps { font-size: 10px; } }
+@media print {
+  @page { size: A4; margin: 8mm; }
+  body.jc > *:not(#jobCard) { display: none !important; }
+  body.jc #jobCard { position: static; overflow: visible; background: #fff; }
+  .jc-bar { display: none !important; }
+  .jc-page { box-shadow: none; margin: 0; padding: 0; max-width: none; }
+  .jc-views { grid-template-columns: repeat(4, 1fr) !important; }
+  .jc-steps tr { break-inside: avoid; }
+}
+.bed-warn[hidden] { display: none; }
