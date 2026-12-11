@@ -7,12 +7,12 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 
 const root = dirname(fileURLToPath(import.meta.url));
-const rd = f => readFileSync(join(root, f), 'utf8');
+const rd = f => readFileSync(join(root, f), 'utf8').replace(/\r\n/g, '\n'); // LF everywhere: same output on Windows and Linux
 
 // ---- version stamp ----
 const srcFiles = ['css/app.css', ...readdirSync(join(root, 'js')).filter(f => f.endsWith('.js')).sort().map(f => 'js/' + f), 'manifest.webmanifest'];
 const h = createHash('sha256');
-for (const f of srcFiles) h.update(f + '\0' + rd(f).replace(/\r\n/g, '\n'));
+for (const f of srcFiles) h.update(f + '\0' + rd(f));
 const V = h.digest('hex').slice(0, 10);
 
 let index = rd('index.html').replace(/\?v=[\w-]+/g, '?v=' + V);
