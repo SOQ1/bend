@@ -6,9 +6,9 @@ if (typeof Planner === 'undefined') {
   importScripts('geom.js' + q, 'tools.js' + q, 'model.js' + q, 'planner.js' + q);
 }
 self.onmessage = async e => {
-  const { id, part, lib, order } = e.data;
+  const { id, part, lib, cal, order } = e.data;
   try {
-    Tools.setLib(lib);
+    Tools.setLib(lib); Tools.setCal(cal || []);
     const D = Model.derive(part);
     let last = 0;
     const P = await Planner.plan(D, p => { const now = Date.now(); if (now - last > 80) { last = now; self.postMessage({ id, prog: p }); } }, order);

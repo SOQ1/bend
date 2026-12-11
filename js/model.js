@@ -35,6 +35,22 @@ const Model = (() => {
     return { P: Tools.punches().filter(okP), Dz: Tools.dies().filter(okD) };
   }
 
+  // air-bend inner radius for a die / punch (same rule as chooseTooling)
+  const airRadius = (material, die, punch) => Math.max(Tools.mat(material).air * die.V, (punch && punch.tipR) || 0);
+  // K-factor from a test strip: flat length `blank` bent to included angle `incl`, outside legs a and b, inner radius r
+  function solveCal({ t, blank, a, b, incl = 90, r }) {
+    const thDeg = 180 - incl, th = G.rad(thDeg);
+    const ded = thDeg <= 90.0001 ? Math.tan(th / 2) * (r + t) : (r + t);
+    const Lb = blank - (a - ded) - (b - ded);
+    return { K: (Lb / th - r) / t, Lb, bd: a + b - blank, ded };
+  }
+  // springback (degrees) for a bend: learned from measured angles, else the material estimate
+  function springback(part, b, dieId, punchId) {
+    const c = Tools.calFor(part.material, +part.t, dieId, punchId);
+    if (c && c.sbr != null) return { sb: c.sbr * b.theta, learned: true, n: c.nSb };
+    return { sb: Tools.mat(part.material).sb * (1 + 0.04 * b.r / part.t), learned: false, n: 0 };
+  }
+
   const kFactor = (r, t) => {
     const o = Tools.lib.prefs.kOverride; if (o > 0 && o < 1) return o;
     return 0.5 - 0.18 * Math.exp(-0.6 * r / t);
@@ -97,8 +113,11 @@ const Model = (() => {
         let theta, r = tool.r, type = fl.type;
         if (type === 'hem') { theta = 180; r = Math.max(0.01, (+fl.gap || 0) / 2); }
         else theta = G.clamp(180 - (+fl.angle || 90), 0.5, 179);
-        const K = kFactor(Math.max(r, 0.01), t);
-        const b = { id: E + i, edge: E, idx: i, type, fl, theta, sign: fl.dir === 'down' ? -1 : 1, r, K, Lb: G.rad(theta) * (r + K * t), tool };
+        let K = kFactor(Math.max(r, 0.01), t);
+        // measured test bends for this material / thickness / die / punch replace the formula
+        const calc = type === 'std' ? Tools.calFor(part.material, t, tool.die.id, tool.punch.id) : null;
+        if (calc && calc.K != null) { r = calc.r; K = calc.K; }
+        const b = { id: E + i, edge: E, idx: i, type, fl, theta, sign: fl.dir === 'down' ? -1 : 1, r, K, Lb: G.rad(theta) * (r + K * t), tool, cal: !!(calc && calc.K != null) };
         b.ded = ded(b);
         if (tool.warn) warns.push({ bend: b.id, code: tool.warn });
         ch.bends.push(b); bends.push(b);
@@ -147,6 +166,9 @@ const Model = (() => {
     const flat = flatOutline(rects);
     const mat = Tools.mat(part.material);
     flat.weight = flat.area * t * mat.rho / 1e6;
+    // handling: heavy or big sheets need a second person or sheet followers
+    if (flat.weight > 15) warns.push({ code: 'heavy', v: G.r1(flat.weight) });
+    if (Math.max(flat.w, flat.h) > 2000 && Math.min(flat.w, flat.h) > 600) warns.push({ code: 'bigSheet' });
     flat.bendLines = bendLines;
     return { part, t, chains, bends, base, errors, warns, flat };
   }
@@ -275,5 +297,5 @@ const Model = (() => {
     return { P, aB, uj, m0, g, S3, len: ch.len };
   }
 
-  return { EDGES, FRAME, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor, toolPref, availTools, isChoice };
+  return { EDGES, FRAME, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor, toolPref, availTools, isChoice, airRadius, solveCal, springback };
 })();

@@ -247,3 +247,21 @@ body.op .op-panel { display: block; padding-bottom: calc(96px + env(safe-area-in
 .op-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: grid; grid-template-columns: 1fr 64px 1.4fr; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); background: rgba(255,255,255,.97); border-top: 1px solid var(--line); }
 .op-nav .btn { min-height: 68px; font-size: 20px; }
 body.op .step-badge { display: none; }
+
+/* ---------- phase 2 ---------- */
+.meas { display: flex; gap: 8px; align-items: flex-end; margin-top: 10px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 12px; padding: 8px; }
+.meas label { flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; color: #475569; }
+.meas .num { height: 48px; font-size: 20px; }
+.meas .btn { min-height: 48px; }
+.cal-res { margin: 8px 0; }
+.op-x em { font-style: normal; font-size: 16px; font-weight: 800; color: #b45309; margin-top: 2px; }
+.op-fing { font-size: 15px; font-weight: 700; color: #1d4ed8; margin: -4px 0 8px; }
+.tool-pv { display: flex; gap: 8px; align-items: flex-start; }
+.tool-pv canvas { width: 84px; height: 96px; flex: none; background: #f8fafc; border: 1px solid var(--line); border-radius: 8px; }
+.tool-pv > div { flex: 1; min-width: 0; }
+.pair { display: flex; gap: 4px; } .pair input { min-width: 0; }
+.row > *, .row3 > *, .field { min-width: 0; }
+.field select.txt, .field .num { width: 100%; min-width: 0; }
+.field select.txt { height: 48px; border-radius: 10px; font-size: 16px; }
+.sheet-b { overflow-x: hidden; }
+body.op .toast { bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }

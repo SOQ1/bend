@@ -7,6 +7,10 @@ A press brake bending simulator for phones. It runs in the browser with no serve
 **To run locally on a PC:** `python -m http.server 5173`, then open http://localhost:5173
 
 ### On the shop floor
+- **Bend calibration** (Menu → 📏 Bend calibration, or the button on the Check screen when a tool combination is *estimated*): cut a strip, measure its flat length, bend it, measure both legs on the outside. The app works out the real K-factor for that material + thickness + die + punch and uses it for every flat length (Check screen shows *✓ calibrated*). Several test bends are averaged.
+- **Springback learning:** after a bend, type the measured angle in the step card (or operator mode) and tap *Learn*. The next program angle uses your machine's real springback (average of the last 5 measurements, scaled to the bend angle).
+- **Backgauge fingers:** each step shows the finger height **R** (raised when gauging on a bent flange) and the two finger positions **Z** from the bend centre. Warns when the edge is too narrow for two fingers or too high to reach.
+- **Handling warnings:** heavy blanks (> 15 kg), large sheets, and steps where the sheet sticks out more than 800 mm toward you.
 - **Operator mode** (Simulate → ⛶ Operator mode): full screen, one step at a time with a huge angle, backgauge X, tools and a yellow *Do now* box when the part must be flipped or turned. Big Back / ↻ / Next buttons; swipe left/right also works. Phone back button exits.
 - **Screen stays on** while you are on the Simulate screen.
 - **Backup** (Menu → Backup): saves all saved parts and the tool library to one `.json` file (share it to another phone or keep it safe). *Restore from backup* adds parts that are not already there and replaces the tool library.
@@ -40,6 +44,8 @@ A press brake bending simulator for phones. It runs in the browser with no serve
   The search scores fewer tool changes, fewer flips and turns, and outer bends first. Segmented punch lengths are fitted between existing walls by subset-sum over the 835 mm sectional set.
 
 ## Check the tool data (Menu → Tools)
+
+Each punch and die has a live side-profile preview. Gooseneck punches have editable body width, throat depth and throat height; dies have V, angle, height and width. The machine card has the finger R range and finger face height.
 
 The default library comes from your tool list. Please check these values against the real tools:
 - **"V-opening 3mm":** V3 is very small. If it is really V8 or V6, edit it. Thin 0.9 mm sheet currently uses V3, because V32 is too big (r ≈ 5 mm, minimum flange ≈ 23 mm).

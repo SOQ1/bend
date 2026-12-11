@@ -44,7 +44,7 @@
   }
   const finalAng = D => Object.fromEntries(D.bends.map(b => [b.id, b.theta]));
   const errText = e => T('e_' + e.code, { v: e.v });
-  const partKey = () => JSON.stringify(S.part) + JSON.stringify(Tools.lib);
+  const partKey = () => JSON.stringify(S.part) + JSON.stringify(Tools.lib) + JSON.stringify(Tools.cal.filter(c => c.K != null));
 
   // ================= PART SCREEN =================
   function renderStatic() {
@@ -296,8 +296,9 @@
     const [W, Dp, H] = chkDims.size;
     const mat = Tools.mat(S.part.material);
     const ops = Planner.makeOps(D);
-    const warns = D.warns.map(w => `<div class="warn">⚠ ${esc(T('e' + D.bends.find(b => b.id === w.bend).edge))} ${+w.bend.slice(1) + 1}: ${esc(T('w_' + w.code))}</div>`).join('');
-    const tools = [...new Set(D.bends.map(b => `${b.tool.punch.name} + ${b.tool.die.name} → r≈${f1(b.r)}`))];
+    const warns = D.warns.map(w => w.bend ? `<div class="warn">⚠ ${esc(T('e' + D.bends.find(b => b.id === w.bend).edge))} ${+w.bend.slice(1) + 1}: ${esc(T('w_' + w.code))}</div>` : `<div class="warn">⚠ ${esc(T('w_' + w.code, { v: w.v }))}</div>`).join('');
+    const tools = [...new Set(D.bends.map(b => `${b.tool.punch.name} + ${b.tool.die.name} → r≈${f1(b.r)}` + (b.type === 'std' ? (b.cal ? ' · ✓ ' + T('calOk') : ' · ' + T('calEst')) : '')))];
+    const uncal = D.bends.find(b => b.type === 'std' && !b.cal);
     $('#chkSummary').innerHTML = `
       <dl class="kv">
         <dt>${T('outer')}</dt><dd class="big-num">${f1(W)} × ${f1(Dp)} × ${f1(H)}</dd>
@@ -308,8 +309,10 @@
         <dt>K</dt><dd>${[...new Set(D.bends.map(b => b.K.toFixed(2)))].join(', ') || '—'}</dd>
       </dl>
       <div class="hint" style="margin-top:8px">${tools.map(esc).join('<br>')}</div>
+      ${uncal ? `<button class="btn small" style="margin-top:8px" id="btnCalChk">📏 ${T('calibrate')}</button>` : ''}
       ${warns}`;
     requestAnimationFrame(() => Views.drawFlat($('#cvFlat'), D));
+    if ($('#btnCalChk')) $('#btnCalChk').onclick = () => calSheet({ die: uncal.tool.die.id, punch: uncal.tool.punch.id });
     $('#chkMatch').checked = S.matched;
     $('#btnGenerate').disabled = !S.matched;
   }
@@ -385,7 +388,7 @@
       };
       w.onerror = ev => { ev.preventDefault && ev.preventDefault(); fallback(); };
       S._cancel = () => { if (worker) worker.terminate(); worker = null; reject(new Error('cancel')); };
-      w.postMessage({ id, part: JSON.parse(JSON.stringify(D.part)), lib: Tools.lib, order: order || null });
+      w.postMessage({ id, part: JSON.parse(JSON.stringify(D.part)), lib: Tools.lib, cal: Tools.cal, order: order || null });
     });
   }
   async function ensurePlan() {
@@ -534,18 +537,42 @@
     }
     const b = st.op.bend, incl = st.op.kind === 'close' ? 0 : 180 - st.op.target;
     const mat = Tools.mat(S.part.material);
-    const sb = b.type === 'std' && st.op.kind === 'bend' ? mat.sb * (1 + 0.04 * b.r / S.D.t) : 0;
+    const sbi = b.type === 'std' && st.op.kind === 'bend' ? Model.springback(S.part, b, st.die.id, st.punch.id) : null, sb = sbi ? sbi.sb : 0;
     const filmInside = (S.part.film === 'top' && b.sign > 0) || (S.part.film === 'bottom' && b.sign < 0);
     const hand = handText(st), act = st.idx > 0 && (st.handling.flip || st.handling.turn || st.handling.endFlip);
     el.innerHTML = `<div class="op-top"><b>${T('step')} ${st.idx + 1} / ${N}</b><span>${esc(opTitle(st))}</span><button class="btn small" data-op="exit">✕ ${T('opExit')}</button></div>
       <div class="op-hand ${act ? 'act' : ''}">${act ? '⚠ ' + T('opDo') + ': ' : ''}${esc(hand.join(', '))}${S.part.film !== 'none' ? `<small>${filmInside ? T('filmUp') : T('filmDown')}</small>` : ''}</div>
       <div class="op-main">
-        <div class="op-ang ${b.sign > 0 ? 'up' : 'down'}"><b>${st.op.kind === 'close' ? 'HEM' : f1(incl) + '°'}</b><span>${b.sign > 0 ? '↑ ' + T('up') : '↓ ' + T('down')}</span>${sb ? `<small>${T('springback', { a: f1(incl - sb), s: f1(sb) })}</small>` : ''}</div>
-        ${st.op.kind !== 'close' ? `<div class="op-x"><small>X</small><b>${f1(st.gauge)}</b><span>mm</span></div>` : ''}
+        <div class="op-ang ${b.sign > 0 ? 'up' : 'down'}"><b>${st.op.kind === 'close' ? 'HEM' : f1(incl) + '°'}</b><span>${b.sign > 0 ? '↑ ' + T('up') : '↓ ' + T('down')}</span>${sb ? `<small>${sbText(incl, sbi)}</small>` : ''}</div>
+        ${st.op.kind !== 'close' ? `<div class="op-x"><small>X</small><b>${f1(st.gauge)}</b><span>mm</span>${st.R > 0.5 ? `<em>R ${f1(st.R)}</em>` : ''}</div>` : ''}
       </div>
+      ${st.op.kind !== 'close' && st.fingers ? `<div class="op-fing">${gaugeText(st)}</div>` : ''}
+      ${sbi ? measHtml(incl, sb) : ''}
       <div class="op-tools"><span>${esc(st.punch.name)}</span><span>${esc(st.die.name)}</span><span>${f1(st.force)} t</span></div>
       ${st.issues.map(i => `<div class="warn ${st.ok ? '' : 'bad'}">⚠ ${esc(issueText(i))}</div>`).join('')}
       ${nav}`;
+    bindMeas(el, st, incl, sb);
+  }
+  // ---- backgauge text, springback text and "measured angle" learning ----
+  function gaugeText(st) {
+    if (st.gauge == null) return '';
+    const f = (st.fingers || []).map(x => (x >= 0 ? '+' : '−') + f1(Math.abs(x))).join(' / ');
+    return `R ${f1(st.R || 0)} mm` + (f ? ` · ${T('fingers')} Z ${f}` : '');
+  }
+  function sbText(incl, sbi) {
+    return sbi.learned ? T('springbackL', { a: f1(incl - sbi.sb), s: f1(sbi.sb), n: sbi.n }) : T('springback', { a: f1(incl - sbi.sb), s: f1(sbi.sb) });
+  }
+  const measHtml = (incl, sb) => `<div class="meas"><label>${T('measAng', { p: f1(incl - sb) })}<input class="num" type="text" inputmode="decimal" data-meas placeholder="${f1(incl)}"></label><button class="btn" data-meas-save>✓ ${T('learn')}</button></div>`;
+  function bindMeas(el, st, incl, sb) {
+    const btn = el.querySelector('[data-meas-save]'); if (!btn) return;
+    btn.onclick = () => {
+      const M = parseFloat(String(el.querySelector('[data-meas]').value).replace(',', '.'));
+      const P = incl - sb;
+      if (!(M > 0 && M < 180) || Math.abs(M - incl) > 20) { toast(T('measBad')); return; }
+      Tools.addCal({ material: S.part.material, t: +S.part.t, die: st.die.id, punch: st.punch.id, sbr: (M - P) / (180 - M), sb: M - P, prog: P, meas: M });
+      toast(T('learned', { s: f1(M - P) }));
+      renderStepCard();
+    };
   }
   function opAction(k) {
     const N = S.plan.steps.length;
@@ -592,7 +619,7 @@
     if (!st) { el.innerHTML = `<div class="warn ok">✓ ${T('allOk')}</div>`; return; }
     const b = st.op.bend, mat = Tools.mat(S.part.material);
     const incl = st.op.kind === 'close' ? 0 : 180 - st.op.target;
-    const sb = b.type === 'std' && st.op.kind === 'bend' ? mat.sb * (1 + 0.04 * b.r / S.D.t) : 0;
+    const sbi = b.type === 'std' && st.op.kind === 'bend' ? Model.springback(S.part, b, st.die.id, st.punch.id) : null, sb = sbi ? sbi.sb : 0;
     const filmInside = (S.part.film === 'top' && b.sign > 0) || (S.part.film === 'bottom' && b.sign < 0);
     const hand = handText(st);
     el.innerHTML = `
@@ -602,15 +629,17 @@
         <span class="dir" style="background:${b.sign > 0 ? '#dbeafe' : '#fee2e2'};color:${b.sign > 0 ? '#1d4ed8' : '#b91c1c'}">${b.sign > 0 ? '↑ ' + T('up') : '↓ ' + T('down')}</span>
         <span class="hint">L ${f1(S.D.chains[b.edge].len)} mm</span></div>
       <div class="tile-grid">
-        ${st.op.kind !== 'close' ? `<div class="tile gauge wide"><small>${T('gauge')}</small><b>${f1(st.gauge)} mm</b><i>${st.place === 'front' ? T('flangeFront') : T('flangeBack')}</i></div>` : ''}
+        ${st.op.kind !== 'close' ? `<div class="tile gauge wide"><small>${T('gauge')}</small><b>${f1(st.gauge)} mm</b><i>${st.place === 'front' ? T('flangeFront') : T('flangeBack')}</i><i>${gaugeText(st)}</i></div>` : ''}
         <div class="tile"><small>${T('punch')}</small><b>${esc(st.punch.name)}</b><i>${esc(segText(st.punchSegs))}</i></div>
         <div class="tile"><small>${T('die')}</small><b>${esc(st.die.name)}</b><i>${esc(segText(st.dieSegs))}</i></div>
         <div class="tile"><small>${T('force')}</small><b>${f1(st.force)} ${T('t')}</b><i>/ ${Tools.lib.machine.tonnage} ${T('t')}</i></div>
         <div class="tile"><small>${T('handling')}</small><b style="font-size:15px">${esc(hand.join(', '))}</b>${S.part.film !== 'none' ? `<i>${filmInside ? T('filmUp') : T('filmDown')}</i>` : ''}</div>
-        ${sb ? `<div class="tile wide"><i>${T('springback', { a: f1(incl - sb), s: f1(sb) })}</i></div>` : ''}
+        ${sb ? `<div class="tile wide"><i>${sbText(incl, sbi)}</i></div>` : ''}
       </div>
       ${st.issues.map(i => `<div class="warn ${st.ok ? '' : 'bad'}">⚠ ${esc(issueText(i))}</div>`).join('')}
+      ${sbi ? measHtml(incl, sb) : ''}
       <div class="step-tools">${stepToolsHtml(st)}</div>`;
+    bindMeas(el, st, incl, sb);
     el.querySelector('.step-tools').addEventListener('click', e => {
       const c = e.target.closest('button'); if (!c || c.disabled) return;
       if (c.dataset.rec) return setStepTool(st, null);
@@ -787,6 +816,7 @@
       <button class="menu-item" data-m="save">💾 ${T('save')}</button>
       <button class="menu-item" data-m="saved">📂 ${T('saved')}</button>
       <button class="menu-item" data-m="share">🔗 ${T('share')}</button>
+      <button class="menu-item" data-m="cal">📏 ${T('calibrate')}</button>
       <button class="menu-item" data-m="tools">🛠 ${T('tools')}</button>
       <button class="menu-item" data-m="backup">⬇ ${T('backup')}</button>
       <button class="menu-item" data-m="restore">⬆ ${T('restore')}</button>
@@ -799,6 +829,7 @@
         if (k === 'saved') savedList();
         if (k === 'share') share();
         if (k === 'tools') toolsEditor();
+        if (k === 'cal') calSheet();
         if (k === 'backup') { closeSheet(); backup(); }
         if (k === 'restore') { closeSheet(); $('#bkFile').click(); }
         if (k === 'print') { closeSheet(); setTimeout(() => window.print(), 200); }
@@ -828,9 +859,69 @@
       });
     });
   }
+  // ---- calibration: test bends -> K-factor / radius, springback ----
+  function calSheet(pre) {
+    const L = Tools.lib, mats = Object.keys(L.materials);
+    const dies = L.dies.filter(d => d.on && d.kind === 'v'), pun = L.punches.filter(p => p.on && (p.kind === 'gooseneck' || p.kind === 'acute'));
+    const b0 = S.D && S.D.bends.find(b => b.type === 'std' && !b.cal) || (S.D && S.D.bends.find(b => b.type === 'std'));
+    const p = Object.assign({ material: S.part.material, t: S.part.t, die: b0 ? b0.tool.die.id : dies[0].id, punch: b0 ? b0.tool.punch.id : pun[0].id }, pre);
+    const opt = (list, cur, lab) => list.map(x => `<option value="${x}" ${x === cur ? 'selected' : ''}>${esc(lab(x))}</option>`).join('');
+    const num = (id, ph = '', v = '') => `<input class="num" type="text" inputmode="decimal" id="${id}" placeholder="${ph}" value="${v}">`;
+    const name = id => { const x = Tools.byId(id); return x ? x.name : id; };
+    const rows = Tools.cal.map((c, i) => `<div class="saved-item"><span class="nm">${esc(T(c.material))} ${c.t} mm · ${esc(name(c.die))} · ${esc(name(c.punch).replace(/^Gooseneck\s*/i, ''))}<br><small class="hint">${c.K != null ? `K ${c.K.toFixed(3)} · r ${f1(c.r)} · BD ${f1(c.bd)}` : ''}${c.K != null && c.sbr != null ? ' · ' : ''}${c.sbr != null ? `${T('sbShort')} ${f1(c.sb)}°` : ''} · ${new Date(c.at).toLocaleDateString()}</small></span><button class="btn small danger" data-cd="${i}">✕</button></div>`).reverse().join('');
+    openSheet('📏 ' + T('calibrate'), `
+      <p class="hint">${T('calHow')}</p>
+      <div class="row"><label class="field"><span>${T('material')}</span><select class="txt" id="cMat">${opt(mats, p.material, m => T(m))}</select></label>
+        <label class="field"><span>${T('thickness')}</span>${num('cT', '', p.t)}</label></div>
+      <div class="row"><label class="field"><span>${T('die')}</span><select class="txt" id="cDie">${opt(dies.map(d => d.id), p.die, name)}</select></label>
+        <label class="field"><span>${T('punch')}</span><select class="txt" id="cPun">${opt(pun.map(x => x.id), p.punch, name)}</select></label></div>
+      <label class="field"><span>${T('calBlank')}</span>${num('cBlank', '100')}</label>
+      <div class="row"><label class="field"><span>${T('calLegA')}</span>${num('cA', '50.6')}</label><label class="field"><span>${T('calLegB')}</span>${num('cB', '50.6')}</label></div>
+      <div class="row"><label class="field"><span>${T('calAng')}</span>${num('cAng', '90', '90')}</label><label class="field"><span>${T('calR')}</span>${num('cR', T('optional'))}</label></div>
+      <label class="field"><span>${T('calProg')}</span>${num('cProg', T('optional'))}</label>
+      <div id="calRes" class="cal-res"></div>
+      <button class="btn primary big" style="width:100%" id="calSave" disabled>${T('calSave')}</button>
+      <div class="lbl" style="margin-top:14px">${T('calList')} (${Tools.cal.length})</div>${rows || '<p class="hint">—</p>'}`, body => {
+      const v = id => { const x = parseFloat(String(body.querySelector('#' + id).value).replace(',', '.')); return isFinite(x) ? x : null; };
+      let cur = null;
+      const calc = () => {
+        cur = null;
+        const t = v('cT'), blank = v('cBlank'), a = v('cA'), b = v('cB'), ang = v('cAng') || 90, rIn = v('cR'), prog = v('cProg');
+        const die = Tools.byId(body.querySelector('#cDie').value), punch = Tools.byId(body.querySelector('#cPun').value), m = body.querySelector('#cMat').value;
+        const out = body.querySelector('#calRes'), save = body.querySelector('#calSave');
+        let html = '';
+        if (t > 0 && blank > 0 && a > 0 && b > 0 && ang > 20 && ang < 175) {
+          const r = rIn > 0 ? rIn : Model.airRadius(m, die, punch);
+          const res = Model.solveCal({ t, blank, a, b, incl: ang, r });
+          const ok = res.K > 0.1 && res.K < 0.65;
+          html += `<div class="warn ${ok ? 'ok' : 'bad'}"><span>${ok ? '✓' : '⚠'} K = <b>${res.K.toFixed(3)}</b> · r = ${f1(r)} mm · ${T('calBD')} ${f1(res.bd)} mm${ok ? '' : '<br>' + T('calOdd')}</span></div>`;
+          if (ok) cur = { material: m, t, die: die.id, punch: punch.id, K: res.K, r, bd: res.bd, blank, a, b, incl: ang };
+        }
+        if (prog > 0 && ang > 0 && Math.abs(ang - prog) < 20) {
+          const sb = ang - prog;
+          html += `<div class="warn ok">${T('sbShort')}: ${f1(sb)}°</div>`;
+          cur = Object.assign(cur || { material: m, t, die: die.id, punch: punch.id }, { sbr: sb / (180 - ang), sb, prog, meas: ang });
+        }
+        out.innerHTML = html; save.disabled = !cur;
+      };
+      body.addEventListener('input', calc); body.addEventListener('change', calc);
+      body.querySelector('#calSave').onclick = () => {
+        if (!cur) return;
+        Tools.addCal(cur); toast(T('calSaved'));
+        S.plan = null; derive(); afterChange(); if (S.screen === 'check') renderCheck();
+        calSheet({ material: cur.material, t: cur.t, die: cur.die, punch: cur.punch });
+      };
+      body.addEventListener('click', e => {
+        const d = e.target.closest('[data-cd]'); if (!d) return;
+        if (!confirm(T('sure'))) return;
+        Tools.delCal(+d.dataset.cd);
+        S.plan = null; derive(); afterChange(); if (S.screen === 'check') renderCheck(); calSheet(p);
+      });
+    });
+  }
   // ---- backup / restore: all saved parts + tool library + current part in one JSON file ----
   async function backup() {
-    const data = { app: 'bend-simulator', kind: 'backup', v: 1, at: new Date().toISOString(), lib: Tools.lib, saved: getSaved(), part: S.part };
+    const data = { app: 'bend-simulator', kind: 'backup', v: 1, at: new Date().toISOString(), lib: Tools.lib, cal: Tools.cal, saved: getSaved(), part: S.part };
     const name = 'bend-backup-' + new Date().toISOString().slice(0, 10) + '.json';
     const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
     try {
@@ -853,6 +944,7 @@
     for (const x of d.saved) if (x && x.part && x.part.edges && !have.has(key(x))) { cur.push(x); have.add(key(x)); n++; }
     localStorage.setItem('bend.saved', JSON.stringify(cur));
     if (hasLib) { Tools.setLib(d.lib, true); }
+    if (Array.isArray(d.cal)) { const seen = new Set(Tools.cal.map(c => c.at + '|' + c.die)); Tools.setCal(Tools.cal.concat(d.cal.filter(c => c && !seen.has(c.at + '|' + c.die))), true); }
     S.plan = null; derive(); renderPartAll();
     toast(T('bkDone', { n }));
   }
@@ -949,23 +1041,32 @@
   function toolsEditor() {
     const L = Tools.lib, m = L.machine;
     const inp = (path, v, w) => `<input class="txt" data-lp="${path}" value="${esc(v == null ? '' : v)}" ${w ? '' : 'inputmode="decimal"'}>`;
-    const punchRows = L.punches.map((p, i) => `<div class="tool-row"><div class="tr-h"><b>${esc(p.name)}</b><label><input type="checkbox" data-lc="punches.${i}.on" ${p.on ? 'checked' : ''}> ${T('tOn')}</label></div>
+    const punchRows = L.punches.map((p, i) => { const g = Tools.gooseDims(p); return `<div class="tool-row"><div class="tr-h"><b>${esc(p.name)}</b><label><input type="checkbox" data-lc="punches.${i}.on" ${p.on ? 'checked' : ''}> ${T('tOn')}</label></div>
+      <div class="tool-pv"><canvas data-pv="p${i}"></canvas><div>
       <div class="row3"><label>${T('tHeight')}${inp(`punches.${i}.height`, p.height)}</label><label>${T('tTipR')}${inp(`punches.${i}.tipR`, p.tipR)}</label><label>${T('tAngle')}${inp(`punches.${i}.tipAngle`, p.tipAngle)}</label></div>
-      <label>${T('tSegs')}${inp(`punches.${i}.segs`, p.segs, 1)}</label></div>`).join('');
+      ${p.kind === 'gooseneck' ? `<div class="row3"><label>${T('tBodyW')}${inp(`punches.${i}.bodyW`, g.bodyW)}</label><label>${T('tThroat')}${inp(`punches.${i}.throat`, g.throat)}</label><label>${T('tThrZ')}<span class="pair">${inp(`punches.${i}.throatZ0`, g.throatZ0)}${inp(`punches.${i}.throatZ1`, g.throatZ1)}</span></label></div>` : ''}
+      </div></div>
+      <label>${T('tSegs')}${inp(`punches.${i}.segs`, p.segs, 1)}</label></div>`; }).join('');
     const dieRows = L.dies.map((d, i) => `<div class="tool-row"><div class="tr-h"><b>${esc(d.name)}</b><label><input type="checkbox" data-lc="dies.${i}.on" ${d.on ? 'checked' : ''}> ${T('tOn')}</label></div>
+      <div class="tool-pv"><canvas data-pv="d${i}"></canvas><div>
       <div class="row3"><label>${T('tV')}${inp(`dies.${i}.V`, d.V)}</label><label>${T('tAngle')}${inp(`dies.${i}.angle`, d.angle)}</label><label>${T('tHeight')}${inp(`dies.${i}.height`, d.height)}</label></div>
+      <div class="row3"><label>${T('tWidth')}${inp(`dies.${i}.width`, d.width)}</label></div>
+      </div></div>
       <label>${T('tSegs')}${inp(`dies.${i}.segs`, d.segs, 1)}</label></div>`).join('');
     const sel = (path, cur, opts) => `<select class="txt" data-ls="${path}" style="width:100%;height:44px;border-radius:10px">${opts.map(([v, l]) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
     openSheet(T('tools'), `
       <div class="tool-row"><div class="tr-h"><b>${T('mName')}: ${esc(m.name)}</b></div>
-        <div class="row3"><label>${T('mTon')}${inp('machine.tonnage', m.tonnage)}</label><label>${T('mLen')}${inp('machine.length', m.length)}</label><label>${T('mBg')}${inp('machine.bgMax', m.bgMax)}</label></div></div>
+        <div class="row3"><label>${T('mTon')}${inp('machine.tonnage', m.tonnage)}</label><label>${T('mLen')}${inp('machine.length', m.length)}</label><label>${T('mBg')}${inp('machine.bgMax', m.bgMax)}</label></div>
+        <div class="row3"><label>${T('mRmax')}${inp('machine.rMax', m.rMax)}</label><label>${T('mFingerH')}${inp('machine.fingerH', m.fingerH)}</label></div>
+        <p class="hint">${T('toolDataHint')}</p></div>
       <div class="tool-row"><div class="row"><label>${T('punchPref')}${sel('prefs.punchPref', L.prefs.punchPref, [['auto', T('auto')]].concat(L.punches.filter(p => p.kind === 'gooseneck').map(p => [p.id, p.name])))}</label>
         <label>${T('diePref')}${sel('prefs.diePref', L.prefs.diePref, [['auto', T('auto')]].concat(L.dies.filter(d => d.kind === 'v').map(d => [d.id, d.name])))}</label></div>
         <label>${T('kfac')}${inp('prefs.kOverride', L.prefs.kOverride)}</label></div>
       <div class="lbl" style="margin-top:12px">${T('punch')}</div>${punchRows}
       <div class="lbl" style="margin-top:12px">${T('die')}</div>${dieRows}
       <button class="btn danger" style="width:100%;margin-top:8px" id="libReset">${T('reset')}</button>`, body => {
-      const setL = (path, val) => { const ks = path.split('.'); let o = Tools.lib; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = val; Tools.save(); derive(); afterChange(); };
+      const setL = (path, val) => { const ks = path.split('.'); let o = Tools.lib; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = val; Tools.save(); derive(); afterChange(); drawToolPreviews(body); };
+      requestAnimationFrame(() => drawToolPreviews(body));
       body.addEventListener('change', e => {
         const el = e.target;
         if (el.dataset.lp) { const isStr = /segs$/.test(el.dataset.lp); let v = isStr ? el.value : parseFloat(el.value.replace(',', '.')); if (!isStr && Number.isNaN(v)) v = el.dataset.lp === 'prefs.kOverride' ? null : 0; setL(el.dataset.lp, v); }
@@ -973,6 +1074,23 @@
         if (el.dataset.ls) setL(el.dataset.ls, el.value);
       });
       body.querySelector('#libReset').onclick = () => { Tools.reset(); derive(); afterChange(); toolsEditor(); };
+    });
+  }
+
+  // side-profile previews in the tool editor (punch tip down at the bottom, die below)
+  function drawToolPreviews(body) {
+    body.querySelectorAll('canvas[data-pv]').forEach(cv => {
+      const k = cv.dataset.pv, i = +k.slice(1), isP = k[0] === 'p';
+      const tool = isP ? Tools.lib.punches[i] : Tools.lib.dies[i]; if (!tool) return;
+      const poly = isP ? Tools.punchShape(tool).outline : Tools.dieShape(tool).outline;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2), W = cv.clientWidth || 84, H = cv.clientHeight || 96;
+      cv.width = W * dpr; cv.height = H * dpr;
+      const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+      const bb = G.bbox2(poly), s = Math.min((W - 10) / (bb[2] - bb[0]), (H - 10) / (bb[3] - bb[1]));
+      const X = y => W / 2 + (y - (bb[0] + bb[2]) / 2) * s, Y = z => H / 2 - (z - (bb[1] + bb[3]) / 2) * s;
+      ctx.beginPath(); poly.forEach((p, j) => j ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]))); ctx.closePath();
+      ctx.fillStyle = isP ? '#9ca3af' : '#4b5563'; ctx.fill(); ctx.strokeStyle = '#111827'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = '#6b7280'; ctx.font = '600 9px system-ui'; ctx.fillText(isP ? 'front ←' : '', 3, H - 3);
     });
   }
 

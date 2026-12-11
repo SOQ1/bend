@@ -140,3 +140,59 @@ test('old (v3) tool library is migrated and keeps user edits', () => {
   assert.equal(L.punches.map(p => p.id).join(','), 'gn30,gn05,gn02');
   assert.equal(L.punches[2].segs, 'MY EDIT');
 });
+
+// ---------- phase 2: calibration, springback, backgauge, handling ----------
+test('calibration: solved K reproduces the measured strip and is used for flat length', () => {
+  const T = load();
+  const p = part(T.Model, CASES.U);
+  const D0 = T.Model.derive(p), b0 = D0.bends[0];
+  // pretend the shop measured a strip that needs 0.4 mm less blank per bend than the formula
+  const r = T.Model.airRadius(p.material, b0.tool.die, b0.tool.punch);
+  const t = 0.9, ded = r + t, Lb0 = (Math.PI / 2) * (r + b0.K * t);
+  const blank = 2 * (50 - ded) + Lb0 - 0.4;
+  const s = T.Model.solveCal({ t, blank, a: 50, b: 50, incl: 90, r });
+  near(s.bd, 100 - blank, 1e-9);
+  near((Math.PI / 2) * (r + s.K * t), Lb0 - 0.4, 1e-9, 'Lb');
+  T.Tools.addCal({ material: p.material, t, die: b0.tool.die.id, punch: b0.tool.punch.id, K: s.K, r });
+  const D1 = T.Model.derive(p);
+  assert.ok(D1.bends.every(b => b.cal), 'bends marked calibrated');
+  near(D1.flat.w, D0.flat.w - 0.8, 0.001, 'two bends, 0.4 mm each');
+  // other thickness is not affected
+  assert.ok(!T.Model.derive({ ...p, t: 1.5 }).bends.some(b => b.cal));
+});
+
+test('springback: learned value replaces the estimate and scales with bend angle', () => {
+  const T = load();
+  const D = T.Model.derive(part(T.Model, CASES.U)), b = D.bends[0];
+  const est = T.Model.springback(D.part, b, b.tool.die.id, b.tool.punch.id);
+  assert.equal(est.learned, false);
+  // bent at program 88°, measured 90.8° -> springback 2.8°
+  T.Tools.addCal({ material: D.part.material, t: 0.9, die: b.tool.die.id, punch: b.tool.punch.id, sbr: (90.8 - 88) / (180 - 90.8), sb: 2.8 });
+  const sb = T.Model.springback(D.part, b, b.tool.die.id, b.tool.punch.id);
+  assert.equal(sb.learned, true);
+  near(sb.sb, 2.8 * 90 / 89.2, 0.001);
+});
+
+test('backgauge: R height and finger positions are reported', async () => {
+  const P = await Planner.plan(derive(CASES.U));
+  for (const s of P.steps) {
+    assert.ok(s.R >= 0 && s.R <= Tools.lib.machine.rMax, 'R in range');
+    assert.ok(Array.isArray(s.fingers) && s.fingers.length === 2, 'two fingers on a 1 m edge');
+  }
+  // narrow part: one finger
+  const N = await Planner.plan(derive({ x: 100, y: 50, t: 0.9, edges: { R: [[30]] } }));
+  assert.ok(N.steps[0].issues.some(i => i.code === 'oneFinger'));
+});
+
+test('handling: heavy blank warns', () => {
+  const D = derive({ x: 1200, y: 2500, t: 3, edges: { R: [[50]] } });
+  assert.ok(D.warns.some(w => w.code === 'heavy'));
+});
+
+test('v4 library gets finger data added', () => {
+  const v4 = JSON.parse(JSON.stringify(Tools.DEFAULT_LIB)); v4.version = 4; delete v4.machine.rMax; delete v4.machine.fingerH; v4.machine.tonnage = 160;
+  const L = load(['geom', 'tools'], { storage: { 'bend.lib': JSON.stringify(v4) } }).Tools.lib;
+  assert.equal(L.version, 5);
+  assert.equal(L.machine.rMax, 150);
+  assert.equal(L.machine.tonnage, 160, 'user value kept');
+});

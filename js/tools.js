@@ -3,8 +3,8 @@
 const Tools = (() => {
   const SEG_DEFAULT = '835*4, 300, 200, 100H, 100H, 50, 40, 20, 15, 10';
   const DEFAULT_LIB = {
-    version: 4,
-    machine: { name: 'LEK NCP175-40', tonnage: 175, length: 4000, bgMax: 600, bgMin: 5, clampW: 70, beamW: 60, holderW: 80 },
+    version: 5,
+    machine: { name: 'LEK NCP175-40', tonnage: 175, length: 4000, bgMax: 600, bgMin: 5, clampW: 70, beamW: 60, holderW: 80, rMax: 150, fingerH: 30 },
     punches: [
       { id: 'gn30', name: 'Gooseneck R3.0', kind: 'gooseneck', tipR: 3.0, tipAngle: 86, height: 65, segs: SEG_DEFAULT, on: true },
       { id: 'gn05', name: 'Gooseneck R0.5', kind: 'gooseneck', tipR: 0.5, tipAngle: 86, height: 65, segs: SEG_DEFAULT, on: true },
@@ -36,15 +36,18 @@ const Tools = (() => {
   // bring an older saved library up to the current version (keeps the user's edits); null if unusable
   function migrate(s) {
     if (!s || !Array.isArray(s.punches) || !Array.isArray(s.dies)) return null;
-    if (s.version === DEFAULT_LIB.version) return s;
     if (s.version === 3) { // v4 added the R0.5 punch
       if (!s.punches.some(p => p.id === 'gn05')) {
         const i = s.punches.findIndex(p => p.id === 'gn02');
         s.punches.splice(i < 0 ? s.punches.length : i, 0, JSON.parse(JSON.stringify(DEFAULT_LIB.punches.find(p => p.id === 'gn05'))));
       }
-      s.version = DEFAULT_LIB.version; return s;
+      s.version = 4;
     }
-    return null;
+    if (s.version === 4) { // v5 added backgauge finger data (R axis, finger height)
+      s.machine = Object.assign({}, DEFAULT_LIB.machine, s.machine);
+      s.version = 5;
+    }
+    return s.version === DEFAULT_LIB.version ? s : null;
   }
   let lib = load();
   function load() {
@@ -92,13 +95,23 @@ const Tools = (() => {
       pts.push([-13, H]); pts.push([-13, Math.max(zw + 10, H * 0.7)]); pts.push([-7, zw]);
       return pts;
     }
-    // gooseneck: neck recess on the front (-Y) side
+    // gooseneck: neck recess (throat) on the front (-Y) side. Editable: body width, throat depth, throat bottom/top height
+    const g = gooseDims(p), bw = g.bodyW / 2, thrY = g.throat - bw;
     const z9 = end[1] + (9 - end[0]) / Math.tan(h);
-    pts.push([9, z9]); pts.push([13, z9 + 10]); pts.push([13, H]);
-    pts.push([-13, H]); pts.push([-13, H * 0.78]);
-    pts.push([4, H * 0.62]); pts.push([4, Math.max(z9 + 12, H * 0.38)]);
-    pts.push([-10, Math.max(z9 + 5, H * 0.24)]); pts.push([-9, z9]);
+    const z0 = Math.max(z9 + 12, g.throatZ0), z1 = Math.max(z0 + 4, g.throatZ1);
+    pts.push([9, z9]); pts.push([bw, z9 + 10]); pts.push([bw, H]);
+    pts.push([-bw, H]); pts.push([-bw, Math.min(H - 2, z1 + 0.16 * H)]);
+    pts.push([thrY, z1]); pts.push([thrY, z0]);
+    pts.push([-10, Math.min(z0 - 2, Math.max(z9 + 5, H * 0.24))]); pts.push([-9, z9]);
     return pts;
+  }
+  // gooseneck dimensions with defaults (old libraries have none of these fields)
+  function gooseDims(p) {
+    const H = p.height;
+    return {
+      bodyW: Math.max(20, +p.bodyW || 26), throat: Math.max(14, +p.throat || 17),
+      throatZ0: +p.throatZ0 || Math.round(H * 0.38 * 10) / 10, throatZ1: +p.throatZ1 || Math.round(H * 0.62 * 10) / 10,
+    };
   }
   // Die: two convex shoulders, top at z=0, groove centered at y=0
   function dieParts(d) {
@@ -129,9 +142,28 @@ const Tools = (() => {
       lower: [box(-m.holderW / 2, m.holderW / 2, -Hd - 70, -Hd), box(-m.beamW / 2 - 10, m.beamW / 2 + 10, -Hd - 900, -Hd - 70)],
     };
   }
+  // ---- shop calibration: measured test bends (per material, thickness, die, punch) ----
+  let cal = loadCal();
+  function loadCal() {
+    try { const c = typeof localStorage === 'undefined' ? null : JSON.parse(localStorage.getItem('bend.cal') || 'null'); return Array.isArray(c) ? c : []; } catch (e) { return []; }
+  }
+  function saveCal() { if (typeof localStorage !== 'undefined') localStorage.setItem('bend.cal', JSON.stringify(cal)); }
+  function setCal(c, persist) { cal = Array.isArray(c) ? JSON.parse(JSON.stringify(c)) : []; if (persist) saveCal(); }
+  function addCal(s) { cal.push(Object.assign({ at: Date.now() }, s)); saveCal(); }
+  function delCal(i) { cal.splice(i, 1); saveCal(); }
+  // averaged calibration for a tool combination; the exact punch wins, else any punch on the same die
+  function calFor(material, t, dieId, punchId) {
+    const m = cal.filter(c => c.material === material && Math.abs(c.t - t) <= 0.03 && c.die === dieId);
+    if (!m.length) return null;
+    const exact = m.filter(c => c.punch === punchId), use = exact.length ? exact : m;
+    const avg = arr => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
+    const kS = use.filter(c => c.K != null && isFinite(c.K)), sS = use.filter(c => c.sbr != null && isFinite(c.sbr)).slice(-5);
+    if (!kS.length && !sS.length) return null;
+    return { K: avg(kS.map(c => c.K)), r: avg(kS.map(c => c.r)), sbr: avg(sS.map(c => c.sbr)), nK: kS.length, nSb: sS.length, exact: exact.length > 0 };
+  }
   const mat = name => lib.materials[name] || lib.materials.steel;
   const punches = () => lib.punches.filter(p => p.on);
   const dies = () => lib.dies.filter(d => d.on);
   const byId = id => lib.punches.find(p => p.id === id) || lib.dies.find(d => d.id === id);
-  return { get lib() { return lib; }, save, reset, setLib, migrate, parseSegs, punchShape, dieShape, machineBoxes, mat, punches, dies, byId, DEFAULT_LIB };
+  return { get lib() { return lib; }, get cal() { return cal; }, setCal, addCal, delCal, calFor, gooseDims, save, reset, setLib, migrate, parseSegs, punchShape, dieShape, machineBoxes, mat, punches, dies, byId, DEFAULT_LIB };
 })();

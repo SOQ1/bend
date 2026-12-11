@@ -96,12 +96,31 @@ const Planner = (() => {
     const p0 = pose(D, op, angAt(g0), place);
     const X0 = xform(p0.geo, p0.T);
     if (op.kind !== 'close') {
-      let gx = -Infinity, gxAll = -Infinity;
+      // backgauge finger: face from R to R+fh above the die top. Gauge on the backmost point the face can reach.
+      const rMax = M.rMax != null ? M.rMax : 150, fh = M.fingerH || 30;
+      let face = null, back = null, gxAll = -Infinity;
       for (const e of X0) for (const p of e.c) {
         if (p[1] > gxAll) gxAll = p[1];
-        if (p[2] > -2 && p[2] < 35 && p[1] > gx) gx = p[1];
+        if (p[2] <= -1) continue;
+        if (!back || p[1] > back[1]) back = p;
+        if (p[2] < fh && (!face || p[1] > face[1])) face = p;
       }
-      res.gauge = gx > -Infinity ? gx : gxAll;
+      if (face && (!back || back[1] <= face[1] + 0.5)) { res.gauge = face[1]; res.R = 0; }
+      else if (back) {
+        res.gauge = back[1]; res.R = G.clamp(back[2] - fh / 2, 0, rMax);
+        if (back[2] > rMax + fh) res.issues.push({ code: 'gaugeHigh', v: G.r1(back[2]) });
+      } else { res.gauge = gxAll; res.R = 0; }
+      // finger positions (Z1/Z2) along the edge that touches the gauge, from the bend centre
+      let x0 = Infinity, x1 = -Infinity;
+      for (const e of X0) for (const p of e.c) if (p[1] > res.gauge - 0.6 && p[2] > -1) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); }
+      if (isFinite(x0)) {
+        const w = x1 - x0;
+        if (w >= 80) { const m = Math.min(w * 0.25, 300); res.fingers = [x0 + m, x1 - m]; }
+        else { res.fingers = [(x0 + x1) / 2]; res.issues.push({ code: 'oneFinger', v: G.r1(w) }); }
+      }
+      // sheet sticking far out toward the operator needs support
+      let yMin = Infinity; for (const e of X0) for (const p of e.c) yMin = Math.min(yMin, p[1]);
+      if (yMin < -800) res.issues.push({ code: 'sheetSupport', v: G.r1(-yMin) });
       if (res.gauge > M.bgMax) { res.ok = false; res.issues.push({ code: 'gaugeFar', v: G.r1(res.gauge) }); }
       if (res.gauge < die.V * 0.6) res.issues.push({ code: 'flangeShort', v: G.r1(res.gauge) });
     }

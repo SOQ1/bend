@@ -33,7 +33,7 @@ Value: ★★★ = changes the result on the shop floor, ★ = nice to have.
 6. **Automated tests and CI** — M ★★
    Node tests for the flat-length math, the DXF round trip and the planner on the templates, run on every push by GitHub Actions.
 
-## Phase 2 — Accuracy (makes the numbers trustworthy)
+## Phase 2 — Accuracy (makes the numbers trustworthy) ✅ done (item 9: editor done, real catalog sizes still needed)
 
 7. **Bend calibration table** — M ★★★
    Bend a test strip, measure the two legs, and enter them. The app works out the real bend deduction and inner radius for that combination of material, thickness, die and punch, and saves it. Flat length then uses measured data, with the formula only as a fallback. The Check screen shows "calibrated ✓" or "estimated".

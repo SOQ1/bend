@@ -56,10 +56,12 @@ const Views = (() => {
     // backgauge fingers
     if (gauge != null && isFinite(gauge)) {
       const half = Math.max(30, (step.dieX[1] - step.dieX[0]) / 2 - 60);
-      for (const fx of [-half, half]) {
-        const f = [[0, 0], [25, 0], [25, 30], [0, 30]].map(p => [p[0] + gauge, p[1]]);
+      const xs = step.fingers && step.fingers.length ? step.fingers : [-half, half];
+      const R = step.R || 0, fh = Tools.lib.machine.fingerH || 30;
+      for (const fx of xs) {
+        const f = [[0, R], [25, R], [25, R + fh], [0, R + fh]].map(p => [p[0] + gauge, p[1]]);
         B.extrudeYZ(f, fx - 12, fx + 12, COL.gauge, 0, 0, COL.line);
-        B.extrudeYZ([[gauge + 25, -40], [gauge + 60, -40], [gauge + 60, 30], [gauge + 25, 30]], fx - 15, fx + 15, [0.3, 0.3, 0.32], 0, 0);
+        B.extrudeYZ([[gauge + 25, -40], [gauge + 60, -40], [gauge + 60, R + fh], [gauge + 25, R + fh]], fx - 15, fx + 15, [0.3, 0.3, 0.32], 0, 0);
       }
     }
   }

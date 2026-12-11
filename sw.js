@@ -1,7 +1,7 @@
 /* Service worker: lets the app open and work without internet.
    The version below is stamped by `node build.mjs`; a new version replaces the old cache. */
 'use strict';
-const V = '1def36f1a8';
+const V = '0bbb657e7f';
 const CACHE = 'bend-' + V;
 const Q = '?v=' + V;
 const ASSETS = [
