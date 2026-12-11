@@ -2,9 +2,15 @@
 
 A press brake bending simulator for phones. It runs in the browser with no server, no internet and no libraries.
 
-**For the phone:** copy `dist/bend-simulator.html` to the phone, or host the folder (GitHub Pages, Netlify drop, or any shared folder) and open it in Chrome or Safari. Use "Add to Home screen" to open it like an app.
-**To rebuild the single file after editing the source:** `node build.mjs`
+**For the phone (best):** open https://soq1.github.io/bend/ in Chrome, then *Add to Home screen* / *Install app*. After the first visit it works **without internet**, and updates itself when online.
+**Single file:** copy `dist/bend-simulator.html` to the phone and open it (works offline, but cannot be installed as an app).
 **To run locally on a PC:** `python -m http.server 5173`, then open http://localhost:5173
+
+### On the shop floor
+- **Operator mode** (Simulate → ⛶ Operator mode): full screen, one step at a time with a huge angle, backgauge X, tools and a yellow *Do now* box when the part must be flipped or turned. Big Back / ↻ / Next buttons; swipe left/right also works. Phone back button exits.
+- **Screen stays on** while you are on the Simulate screen.
+- **Backup** (Menu → Backup): saves all saved parts and the tool library to one `.json` file (share it to another phone or keep it safe). *Restore from backup* adds parts that are not already there and replaces the tool library.
+- **Cancel** a long calculation from the busy screen. The sequence search runs in the background so the phone stays responsive.
 
 ## How it works
 
@@ -66,6 +72,12 @@ What the importer does:
 
 Limits: diagonal bend lines, and bends on a flange that run across the flange (a tab bent off a side wall), are skipped with a warning. Holes are ignored (not needed for bending). Our own DXF export now writes the same notes, so export → import round-trips exactly (tested on 8 part types).
 
+## Development
+
+- `npm test` (or `node --test`): flat length, DXF round trip, planner, worker and tool-library tests. GitHub Actions runs them on every push.
+- `node build.mjs` **after every change**: stamps a new version into `index.html` and `sw.js` (so installed phones pick up the update) and rebuilds `dist/bend-simulator.html`. CI fails if you forget.
+- `node tools/make-icons.mjs`: regenerates the app icons.
+
 ## Files
 
 - `js/model.js`: part definition, bends, flat pattern, 3D geometry for any bend state
@@ -75,3 +87,6 @@ Limits: diagonal bend lines, and bends on a flange that run across the flange (a
 - `js/views.js`: part, machine and tool meshes, dimensions, flat pattern, DXF export
 - `js/dxf.js`: DXF import (parser, bend-line detection, blank → part model)
 - `js/app.js`: phone UI; `js/i18n.js`: English and Mongolian strings
+- `js/worker.js`: runs the planner in a background thread
+- `sw.js`, `manifest.webmanifest`, `icons/`: offline install (PWA)
+- `tests/`: automated tests; `ROADMAP.md`: planned upgrades

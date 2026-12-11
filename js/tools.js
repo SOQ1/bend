@@ -33,22 +33,26 @@ const Tools = (() => {
     prefs: { kOverride: null, punchPref: 'auto', diePref: 'auto' },
   };
 
+  // bring an older saved library up to the current version (keeps the user's edits); null if unusable
+  function migrate(s) {
+    if (!s || !Array.isArray(s.punches) || !Array.isArray(s.dies)) return null;
+    if (s.version === DEFAULT_LIB.version) return s;
+    if (s.version === 3) { // v4 added the R0.5 punch
+      if (!s.punches.some(p => p.id === 'gn05')) {
+        const i = s.punches.findIndex(p => p.id === 'gn02');
+        s.punches.splice(i < 0 ? s.punches.length : i, 0, JSON.parse(JSON.stringify(DEFAULT_LIB.punches.find(p => p.id === 'gn05'))));
+      }
+      s.version = DEFAULT_LIB.version; return s;
+    }
+    return null;
+  }
   let lib = load();
   function load() {
-    try {
-      const s = JSON.parse(localStorage.getItem('bend.lib') || 'null');
-      if (s && s.version === DEFAULT_LIB.version) return s;
-      if (s && s.version === 3 && Array.isArray(s.punches)) { // keep user edits, add the R0.5 punch
-        if (!s.punches.some(p => p.id === 'gn05')) {
-          const i = s.punches.findIndex(p => p.id === 'gn02');
-          s.punches.splice(i < 0 ? s.punches.length : i, 0, JSON.parse(JSON.stringify(DEFAULT_LIB.punches.find(p => p.id === 'gn05'))));
-        }
-        s.version = DEFAULT_LIB.version; return s;
-      }
-    } catch (e) { }
+    try { const s = typeof localStorage === 'undefined' ? null : JSON.parse(localStorage.getItem('bend.lib') || 'null'); const m = migrate(s); if (m) return m; } catch (e) { }
     return JSON.parse(JSON.stringify(DEFAULT_LIB));
   }
-  function save() { localStorage.setItem('bend.lib', JSON.stringify(lib)); }
+  function save() { if (typeof localStorage !== 'undefined') localStorage.setItem('bend.lib', JSON.stringify(lib)); }
+  function setLib(l, persist) { lib = migrate(JSON.parse(JSON.stringify(l))) || JSON.parse(JSON.stringify(DEFAULT_LIB)); if (persist) save(); }
   function reset() { lib = JSON.parse(JSON.stringify(DEFAULT_LIB)); save(); }
 
   function parseSegs(str) {
@@ -129,5 +133,5 @@ const Tools = (() => {
   const punches = () => lib.punches.filter(p => p.on);
   const dies = () => lib.dies.filter(d => d.on);
   const byId = id => lib.punches.find(p => p.id === id) || lib.dies.find(d => d.id === id);
-  return { get lib() { return lib; }, save, reset, parseSegs, punchShape, dieShape, machineBoxes, mat, punches, dies, byId, DEFAULT_LIB };
+  return { get lib() { return lib; }, save, reset, setLib, migrate, parseSegs, punchShape, dieShape, machineBoxes, mat, punches, dies, byId, DEFAULT_LIB };
 })();

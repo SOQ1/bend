@@ -159,7 +159,7 @@ const DXF = (() => {
     for (const s of segs) for (const p of [s.a, s.b]) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); }
     return b;
   }
-  const NOTE = /(UP|DOWN|DN|ДЭЭШ|ДООШ)\s*([0-9]+(?:[.,][0-9]+)?)?\s*°?\s*(?:R\s*=?\s*([0-9]+(?:[.,][0-9]+)?))?/i;
+  const NOTE = /(UP|DOWN|DN|ДЭЭШ|ДООШ)\s*([0-9]+(?:[.,][0-9]+)?)?\s*(?:°|%%[dD])?\s*(?:R\s*=?\s*([0-9]+(?:[.,][0-9]+)?))?/i;
   function parseNote(s) {
     const m = s.match(NOTE); if (!m) return null;
     const dir = /^(UP|ДЭЭШ)$/i.test(m[1]) ? 'up' : 'down';

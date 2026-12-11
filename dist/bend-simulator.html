@@ -7,6 +7,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Bend Simulator</title>
+
+
+
 <style>
 :root {
   --red: #b91c1c; --red2: #dc2626; --ink: #111827; --ink2: #4b5563; --mute: #9ca3af; --line: #e5e7eb;
@@ -224,6 +227,40 @@ canvas.dxfpv { width: 100%; height: 260px; display: block; background: #fff; bor
 .chip.tc:disabled { background: #f1f5f9; color: #a8b0bc; border-color: #e5e7eb; cursor: not-allowed; }
 .step-tools .hint { margin-top: 6px; }
 
+#busyCancel { margin-top: 12px; }
+
+/* ---------- operator mode ---------- */
+.op-enter { width: 100%; margin-bottom: 10px; background: #111827; color: #fff; border-color: #111827; }
+.op-panel { display: none; }
+body.op .top, body.op .steps, body.op #scr-sim > :not(#simViewer):not(#opPanel) { display: none !important; }
+body.op main { padding-top: 0; }
+body.op #simViewer { height: 38vh; min-height: 220px; margin: 0 0 8px; border-radius: 0 0 14px 14px; }
+body.op #simTabs { display: none; }
+body.op .op-panel { display: block; padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+.op-top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.op-top b { font-size: 22px; white-space: nowrap; }
+.op-top span { flex: 1; color: var(--ink2); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.op-hand { background: #f1f5f9; border-radius: 12px; padding: 10px 12px; font-size: 19px; font-weight: 800; margin-bottom: 10px; }
+.op-hand.act { background: #fef3c7; color: #92400e; border: 2px solid #f59e0b; }
+.op-hand small { display: block; font-size: 14px; font-weight: 600; color: var(--film); margin-top: 2px; }
+.op-main { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.op-ang, .op-x { background: #fff; border: 2px solid var(--line); border-radius: 16px; padding: 10px; text-align: center; display: flex; flex-direction: column; justify-content: center; }
+.op-ang b { font-size: 54px; line-height: 1; font-weight: 900; }
+.op-ang span { font-size: 22px; font-weight: 800; margin-top: 4px; }
+.op-ang.up { border-color: #93c5fd; } .op-ang.up span { color: #1d4ed8; }
+.op-ang.down { border-color: #fca5a5; } .op-ang.down span { color: #b91c1c; }
+.op-ang small { font-size: 12px; color: var(--ink2); margin-top: 4px; }
+.op-x { border-color: #93c5fd; color: #1d4ed8; }
+.op-x small { font-size: 18px; font-weight: 800; }
+.op-x b { font-size: 50px; line-height: 1; font-weight: 900; }
+.op-x span { font-size: 16px; font-weight: 700; }
+.op-tools { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.op-tools span { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font-weight: 700; font-size: 15px; }
+.op-finish { font-size: 34px; font-weight: 900; color: var(--green); text-align: center; padding: 40px 0; }
+.op-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: grid; grid-template-columns: 1fr 64px 1.4fr; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); background: rgba(255,255,255,.97); border-top: 1px solid var(--line); }
+.op-nav .btn { min-height: 68px; font-size: 20px; }
+body.op .step-badge { display: none; }
+
 </style>
 </head>
 <body>
@@ -256,7 +293,7 @@ canvas.dxfpv { width: 100%; height: 260px; display: block; background: #fff; bor
     <div id="edgeCards"></div>
     <div class="card">
       <div class="lbl" data-t="importT"></div>
-      <label class="btn ghost import-btn">📐 <span data-t="importDxf"></span><input type="file" id="dxfFile" accept=".dxf,.DXF,application/dxf,image/vnd.dxf" hidden></label>
+      <label class="btn ghost import-btn">📐 <span data-t="importDxf"></span><input type="file" id="dxfFile" accept=".dxf,.DXF,application/dxf,image/vnd.dxf" hidden><input type="file" id="bkFile" accept=".json,application/json" hidden></label>
       <div class="hint" style="margin-top:8px" data-t="importHint"></div>
       <div class="hint future" style="margin-top:6px"><span data-t="future"></span> <span class="pill" data-t="soon"></span></div>
     </div>
@@ -300,6 +337,8 @@ canvas.dxfpv { width: 100%; height: 260px; display: block; background: #fff; bor
       <input type="range" id="pSlider" min="0" max="1000" value="0">
       <button class="pbtn small" id="pSpeed">1×</button>
     </div>
+    <button class="btn big op-enter" id="btnOp">⛶ <span data-t="opMode"></span></button>
+    <div class="op-panel" id="opPanel"></div>
     <div class="card step-card" id="stepCard"></div>
     <div class="card"><div class="lbl" data-t="setup"></div><div id="setupList"></div></div>
     <div class="card"><div class="lbl" data-t="stepsList"></div><div id="stepsList" class="steps-list"></div></div>
@@ -310,7 +349,7 @@ canvas.dxfpv { width: 100%; height: 260px; display: block; background: #fff; bor
 
 <div class="sheet-bg" id="sheetBg"></div>
 <div class="sheet" id="sheet"><div class="sheet-h"><b id="sheetTitle"></b><button class="icon-btn" id="sheetClose">✕</button></div><div class="sheet-b" id="sheetBody"></div></div>
-<div class="busy" id="busy"><div class="busy-box"><div class="spin"></div><div data-t="planning"></div><div class="prog"><i id="busyBar"></i></div></div></div>
+<div class="busy" id="busy"><div class="busy-box"><div class="spin"></div><div data-t="planning"></div><div class="prog"><i id="busyBar"></i></div><button class="btn small" id="busyCancel" data-t="cancel"></button></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -473,6 +512,12 @@ const I18N = {
     why_gaugeFar: 'past gauge', why_punchNoFit: 'no length', why_overForce: 'over tonnage', why_bad: 'not possible',
     availTools: 'Tools you have — tap to tick', availNote: 'The plan uses only ticked punches and V-dies and picks the best one for each step. Hem and R20/R25 radius tools are used automatically.',
     needOne: 'Keep at least one punch and one V-die ticked', why_notAvail: 'not ticked', usedMark: 'used in plan',
+    cancel: 'Cancel', cancelled: 'Calculation cancelled',
+    backup: 'Backup (save to file)', restore: 'Restore from backup', bkSaved: 'Backup saved: {v}',
+    bkBad: 'This is not a Bend Simulator backup file', bkQ: 'Restore {n} saved parts{lib}? Parts with the same name and date are skipped.',
+    bkLib: ' and replace the tool library', bkDone: 'Restored {n} parts',
+    opMode: 'Operator mode', opBack: 'Back', opNext: 'Next', opReplay: 'Replay', opExit: 'Exit', opDone: 'Part finished',
+    opAgain: 'Start next part', opDo: 'Do now',
     chooseTools: 'Choose your tools', regen: 'Generate with these tools', toolAuto: 'Auto (best fit)',
     toolNote: 'Applies to all steps and clears per-step picks. Hem closing and R20/R25 radius bends keep their own tools. Changing the die changes the bend radius, so the flat length is recalculated.',
     toolSame: 'Already generated with these tools', toolChanged: 'New sequence generated', flatChanged: 'Flat length changed: {v}',
@@ -532,6 +577,12 @@ const I18N = {
     why_gaugeFar: 'зогсоолоос хол', why_punchNoFit: 'урт таарахгүй', why_overForce: 'хүч хэтэрнэ', why_bad: 'боломжгүй',
     availTools: 'Байгаа хутгууд — дарж сонго', availNote: 'Зөвхөн сонгосон дээд болон V доод хутгыг ашиглаж, алхам бүрт хамгийн тохиромжтойг нь сонгоно. Хумих болон R20/R25 радиус хутга автоматаар орно.',
     needOne: 'Дор хаяж нэг дээд, нэг доод хутга сонгоно уу', why_notAvail: 'сонгоогүй', usedMark: 'ашиглагдсан',
+    cancel: 'Болих', cancelled: 'Тооцоолол зогслоо',
+    backup: 'Нөөц хувь (файлд хадгалах)', restore: 'Нөөцөөс сэргээх', bkSaved: 'Нөөц хадгалагдлаа: {v}',
+    bkBad: 'Энэ файл Bend Simulator-ын нөөц биш байна', bkQ: '{n} хадгалсан эдийг сэргээх үү{lib}? Ижил нэр, огноотой эдийг алгасна.',
+    bkLib: ', хутганы санг солих', bkDone: '{n} эд сэргээгдлээ',
+    opMode: 'Операторын горим', opBack: 'Буцах', opNext: 'Дараах', opReplay: 'Дахин', opExit: 'Гарах', opDone: 'Эд бэлэн боллоо',
+    opAgain: 'Дараагийн эд', opDo: 'Одоо хий',
     chooseTools: 'Хутгаа сонгох', regen: 'Энэ хутгаар дахин тооцоолох', toolAuto: 'Авто (тохиромжтой)',
     toolNote: 'Бүх алхамд хэрэглэгдэж, алхам тус бүрийн сонголтыг цэвэрлэнэ. Хумих болон R20/R25 радиус нугалаа өөрийн хутгаа ашиглана. Доод хутга солиход нугалааны радиус өөрчлөгдөж, задлалын урт дахин тооцоологдоно.',
     toolSame: 'Энэ хутгаар аль хэдийн тооцоолсон', toolChanged: 'Шинэ дараалал гарлаа', flatChanged: 'Задлалын урт өөрчлөгдлөө: {v}',
@@ -604,22 +655,26 @@ const Tools = (() => {
     prefs: { kOverride: null, punchPref: 'auto', diePref: 'auto' },
   };
 
+  // bring an older saved library up to the current version (keeps the user's edits); null if unusable
+  function migrate(s) {
+    if (!s || !Array.isArray(s.punches) || !Array.isArray(s.dies)) return null;
+    if (s.version === DEFAULT_LIB.version) return s;
+    if (s.version === 3) { // v4 added the R0.5 punch
+      if (!s.punches.some(p => p.id === 'gn05')) {
+        const i = s.punches.findIndex(p => p.id === 'gn02');
+        s.punches.splice(i < 0 ? s.punches.length : i, 0, JSON.parse(JSON.stringify(DEFAULT_LIB.punches.find(p => p.id === 'gn05'))));
+      }
+      s.version = DEFAULT_LIB.version; return s;
+    }
+    return null;
+  }
   let lib = load();
   function load() {
-    try {
-      const s = JSON.parse(localStorage.getItem('bend.lib') || 'null');
-      if (s && s.version === DEFAULT_LIB.version) return s;
-      if (s && s.version === 3 && Array.isArray(s.punches)) { // keep user edits, add the R0.5 punch
-        if (!s.punches.some(p => p.id === 'gn05')) {
-          const i = s.punches.findIndex(p => p.id === 'gn02');
-          s.punches.splice(i < 0 ? s.punches.length : i, 0, JSON.parse(JSON.stringify(DEFAULT_LIB.punches.find(p => p.id === 'gn05'))));
-        }
-        s.version = DEFAULT_LIB.version; return s;
-      }
-    } catch (e) { }
+    try { const s = typeof localStorage === 'undefined' ? null : JSON.parse(localStorage.getItem('bend.lib') || 'null'); const m = migrate(s); if (m) return m; } catch (e) { }
     return JSON.parse(JSON.stringify(DEFAULT_LIB));
   }
-  function save() { localStorage.setItem('bend.lib', JSON.stringify(lib)); }
+  function save() { if (typeof localStorage !== 'undefined') localStorage.setItem('bend.lib', JSON.stringify(lib)); }
+  function setLib(l, persist) { lib = migrate(JSON.parse(JSON.stringify(l))) || JSON.parse(JSON.stringify(DEFAULT_LIB)); if (persist) save(); }
   function reset() { lib = JSON.parse(JSON.stringify(DEFAULT_LIB)); save(); }
 
   function parseSegs(str) {
@@ -700,7 +755,7 @@ const Tools = (() => {
   const punches = () => lib.punches.filter(p => p.on);
   const dies = () => lib.dies.filter(d => d.on);
   const byId = id => lib.punches.find(p => p.id === id) || lib.dies.find(d => d.id === id);
-  return { get lib() { return lib; }, save, reset, parseSegs, punchShape, dieShape, machineBoxes, mat, punches, dies, byId, DEFAULT_LIB };
+  return { get lib() { return lib; }, save, reset, setLib, migrate, parseSegs, punchShape, dieShape, machineBoxes, mat, punches, dies, byId, DEFAULT_LIB };
 })();
 
 </script>
@@ -1251,17 +1306,35 @@ const Planner = (() => {
       }
       beam = nb;
     }
-    const best = beam[0];
-    // annotate
+    return finish(ops, beam[0].steps);
+  }
+
+  // annotate raw step results with handling and before/after angles
+  function finish(ops, raw) {
     let prevH = null, state = {};
-    const steps = best.steps.map((o, i) => {
+    const steps = raw.map((o, i) => {
       const h = handling(prevH, o.T0); prevH = h;
       const s = { ...o, idx: i, handling: h, before: Object.assign({}, state) };
-      state = Object.assign({}, state, { [o.op.bend.id]: o.op.target });
+      state = Object.assign({}, state, { [o.op.bend.id]: Math.max(state[o.op.bend.id] || 0, o.op.target) });
       s.after = Object.assign({}, state);
       return s;
     });
     return { steps, ok: steps.every(s => s.ok), ops, final: state };
+  }
+
+  // compact form of a plan (to pass between worker and page) and its replay
+  const compact = P => P.steps.map(s => ({ op: s.op.id, punch: s.punch.id, place: s.place }));
+  function replay(D, list) {
+    const ops = makeOps(D), raw = [];
+    let state = {};
+    for (const c of list) {
+      const op = ops.find(o => o.id === c.op);
+      if (!op) throw new Error('replay: unknown op ' + c.op);
+      const punch = Tools.lib.punches.find(p => p.id === c.punch) || op.bend.tool.punch;
+      raw.push(evalOp(D, op, state, punch, c.place));
+      state = Object.assign({}, state, { [op.bend.id]: Math.max(state[op.bend.id] || 0, op.target) });
+    }
+    return finish(ops, raw);
   }
 
   // ------ which tools can do this step (for the step card picker) ------
@@ -1332,7 +1405,7 @@ const Planner = (() => {
     return { ang, T: ps.T, geo: ps.geo, punchZ: pz + lift, g, phase: p < 0.18 ? 0 : p < 0.82 ? 1 : 2 };
   }
 
-  return { plan, animPose, xform, makeOps, zTip, toolOptions };
+  return { plan, animPose, xform, makeOps, zTip, toolOptions, compact, replay };
 })();
 
 </script>
@@ -1681,7 +1754,7 @@ const DXF = (() => {
     for (const s of segs) for (const p of [s.a, s.b]) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); }
     return b;
   }
-  const NOTE = /(UP|DOWN|DN|ДЭЭШ|ДООШ)\s*([0-9]+(?:[.,][0-9]+)?)?\s*°?\s*(?:R\s*=?\s*([0-9]+(?:[.,][0-9]+)?))?/i;
+  const NOTE = /(UP|DOWN|DN|ДЭЭШ|ДООШ)\s*([0-9]+(?:[.,][0-9]+)?)?\s*(?:°|%%[dD])?\s*(?:R\s*=?\s*([0-9]+(?:[.,][0-9]+)?))?/i;
   function parseNote(s) {
     const m = s.match(NOTE); if (!m) return null;
     const dir = /^(UP|ДЭЭШ)$/i.test(m[1]) ? 'up' : 'down';
@@ -2451,15 +2524,49 @@ const Views = (() => {
 
   // ================= SIMULATE =================
   let simView = null, raf = 0, lastT = 0;
+  // ---- planner worker (keeps the phone responsive); falls back to the main thread ----
+  const VERQ = (() => { const s = document.currentScript && document.currentScript.src; return s && s.includes('?') ? '?' + s.split('?')[1] : ''; })();
+  let worker = null, workerBroken = false, wreq = 0;
+  function getWorker() {
+    if (worker || workerBroken || typeof Worker === 'undefined') return worker;
+    try {
+      const src = document.getElementById('workerSrc');
+      worker = src ? new Worker(URL.createObjectURL(new Blob([src.textContent], { type: 'text/javascript' }))) : new Worker('js/worker.js' + VERQ);
+    } catch (e) { workerBroken = true; worker = null; }
+    return worker;
+  }
+  function planAsync(D, onProg, order) {
+    const w = getWorker();
+    if (!w) return Planner.plan(D, onProg, order);
+    return new Promise((resolve, reject) => {
+      const id = ++wreq;
+      const fallback = () => { workerBroken = true; if (worker) worker.terminate(); worker = null; Planner.plan(D, onProg, order).then(resolve, reject); };
+      w.onmessage = e => {
+        const m = e.data; if (m.id !== id) return;
+        if (m.prog != null) onProg(m.prog);
+        else if (m.err) { console.warn('worker:', m.err); fallback(); }
+        else { try { resolve(Planner.replay(D, m.done)); } catch (err) { console.warn(err); fallback(); } }
+      };
+      w.onerror = ev => { ev.preventDefault && ev.preventDefault(); fallback(); };
+      S._cancel = () => { if (worker) worker.terminate(); worker = null; reject(new Error('cancel')); };
+      w.postMessage({ id, part: JSON.parse(JSON.stringify(D.part)), lib: Tools.lib, order: order || null });
+    });
+  }
   async function ensurePlan() {
     const key = partKey();
     if (S.plan && S.planKey === key) return;
+    S.cancelled = false;
     $('#busy').classList.add('on'); $('#busyBar').style.width = '0%';
     await new Promise(r => setTimeout(r, 30));
     try {
-      S.plan = await Planner.plan(S.D, p => { $('#busyBar').style.width = Math.round(p * 100) + '%'; }, S.part.seqOrder);
+      S.plan = await planAsync(S.D, p => { $('#busyBar').style.width = Math.round(p * 100) + '%'; }, S.part.seqOrder);
       S.planKey = key; S.step = 0; S.prog = 0;
-    } catch (e) { console.error(e); toast('Error: ' + e.message); }
+    } catch (e) {
+      S.plan = null;
+      if (e.message === 'cancel') { S.cancelled = true; toast(T('cancelled')); }
+      else { console.error(e); toast('Error: ' + e.message); }
+    }
+    S._cancel = null;
     $('#busy').classList.remove('on');
   }
   function simFit() {
@@ -2488,7 +2595,7 @@ const Views = (() => {
       simView.onDouble = () => { setSimView(S.simView); };
     }
     await ensurePlan();
-    if (!S.plan) return;
+    if (!S.plan) { if (S.cancelled && S.screen === 'sim') go('check'); return; }
     setSimView(S.simView, true);
     renderStepsList(); renderSetup(); renderToolPick(); renderStepCard(); drawSim();
   }
@@ -2570,17 +2677,88 @@ const Views = (() => {
     const c = {}; fit.parts.forEach(p => { const k = p.len + (p.horn ? 'H' : ''); c[k] = (c[k] || 0) + 1; });
     return `${f1(fit.sum)} mm = ` + Object.entries(c).sort((a, b) => parseFloat(b[0]) - parseFloat(a[0])).map(([k, n]) => (n > 1 ? n + '×' : '') + k.replace('H', ' ' + T('horn'))).join(' + ');
   }
+  function handText(st) {
+    const h = st.handling, hand = [];
+    if (st.idx === 0) hand.push(T('keep'));
+    else { if (h.flip) hand.push(T('flip')); if (h.endFlip) hand.push(T('flipTurn')); if (h.turn === 90) hand.push(T('turn90')); if (h.turn === 180) hand.push(T('turn180')); if (!hand.length) hand.push(T('keep')); }
+    return hand;
+  }
+  // ---- operator mode: one big step at a time ----
+  function renderOp() {
+    if (!S.op || !S.plan) return;
+    const N = S.plan.steps.length, done = S.step >= N - 1 && S.prog >= 1 && S.opDone;
+    const st = curStep(), el = $('#opPanel');
+    const nav = `<div class="op-nav"><button class="btn big" data-op="prev">◀ ${T('opBack')}</button>
+      <button class="btn big" data-op="replay">↻</button>
+      <button class="btn big primary" data-op="next">${done ? T('opAgain') : T('opNext') + ' ▶'}</button></div>`;
+    if (done || !st) {
+      el.innerHTML = `<div class="op-top"><b>✓</b><button class="btn small" data-op="exit">✕ ${T('opExit')}</button></div>
+        <div class="op-finish">✓ ${T('opDone')}</div>${nav}`;
+      return;
+    }
+    const b = st.op.bend, incl = st.op.kind === 'close' ? 0 : 180 - st.op.target;
+    const mat = Tools.mat(S.part.material);
+    const sb = b.type === 'std' && st.op.kind === 'bend' ? mat.sb * (1 + 0.04 * b.r / S.D.t) : 0;
+    const filmInside = (S.part.film === 'top' && b.sign > 0) || (S.part.film === 'bottom' && b.sign < 0);
+    const hand = handText(st), act = st.idx > 0 && (st.handling.flip || st.handling.turn || st.handling.endFlip);
+    el.innerHTML = `<div class="op-top"><b>${T('step')} ${st.idx + 1} / ${N}</b><span>${esc(opTitle(st))}</span><button class="btn small" data-op="exit">✕ ${T('opExit')}</button></div>
+      <div class="op-hand ${act ? 'act' : ''}">${act ? '⚠ ' + T('opDo') + ': ' : ''}${esc(hand.join(', '))}${S.part.film !== 'none' ? `<small>${filmInside ? T('filmUp') : T('filmDown')}</small>` : ''}</div>
+      <div class="op-main">
+        <div class="op-ang ${b.sign > 0 ? 'up' : 'down'}"><b>${st.op.kind === 'close' ? 'HEM' : f1(incl) + '°'}</b><span>${b.sign > 0 ? '↑ ' + T('up') : '↓ ' + T('down')}</span>${sb ? `<small>${T('springback', { a: f1(incl - sb), s: f1(sb) })}</small>` : ''}</div>
+        ${st.op.kind !== 'close' ? `<div class="op-x"><small>X</small><b>${f1(st.gauge)}</b><span>mm</span></div>` : ''}
+      </div>
+      <div class="op-tools"><span>${esc(st.punch.name)}</span><span>${esc(st.die.name)}</span><span>${f1(st.force)} t</span></div>
+      ${st.issues.map(i => `<div class="warn ${st.ok ? '' : 'bad'}">⚠ ${esc(issueText(i))}</div>`).join('')}
+      ${nav}`;
+  }
+  function opAction(k) {
+    const N = S.plan.steps.length;
+    if (k === 'exit') return history.back();
+    if (k === 'replay') { if (S.opDone) return; S.prog = 0; playOne(); return; }
+    if (k === 'prev') { pause(); S.opDone = false; if (S.prog > 0.05 && S.step >= 0) { S.prog = 0; } else S.step = Math.max(0, S.step - 1); S.prog = 0; renderStepCard(); drawSim(); return; }
+    if (k === 'next') {
+      if (S.opDone) { S.opDone = false; S.step = 0; S.prog = 0; renderStepCard(); drawSim(); return; }
+      if (S.step >= N - 1 && S.prog >= 1) { S.opDone = true; renderOp(); return; }
+      if (S.prog >= 1 || S.prog > 0.05) { if (S.step < N - 1) { S.step++; S.prog = 0; } else { S.opDone = true; renderOp(); return; } }
+      renderStepCard(); playOne();
+    }
+  }
+  function playOne() { S.playOnce = true; play(); }
+  function enterOp() {
+    if (!S.plan || !S.plan.steps.length) return;
+    S.op = true; S.opDone = false; S.prevView = S.simView;
+    document.body.classList.add('op');
+    history.pushState({ scr: 'sim', op: true }, '', '#sim-op');
+    if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => { });
+    setSimView('end');
+    renderOp(); window.scrollTo(0, 0);
+  }
+  function exitOp() {
+    if (!S.op) return;
+    S.op = false; pause();
+    document.body.classList.remove('op');
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => { });
+    setSimView(S.prevView || 'machine');
+    renderStepCard();
+  }
+  // ---- keep the screen on while simulating ----
+  let wakeLock = null;
+  async function updateWake() {
+    const want = S.screen === 'sim' && document.visibilityState === 'visible';
+    try {
+      if (want && !wakeLock && navigator.wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
+      else if (!want && wakeLock) { const w = wakeLock; wakeLock = null; await w.release(); }
+    } catch (e) { wakeLock = null; }
+  }
   function renderStepCard() {
+    if (S.op) renderOp();
     const st = curStep(), el = $('#stepCard');
     if (!st) { el.innerHTML = `<div class="warn ok">✓ ${T('allOk')}</div>`; return; }
     const b = st.op.bend, mat = Tools.mat(S.part.material);
     const incl = st.op.kind === 'close' ? 0 : 180 - st.op.target;
     const sb = b.type === 'std' && st.op.kind === 'bend' ? mat.sb * (1 + 0.04 * b.r / S.D.t) : 0;
     const filmInside = (S.part.film === 'top' && b.sign > 0) || (S.part.film === 'bottom' && b.sign < 0);
-    const h = st.handling;
-    const hand = [];
-    if (st.idx === 0) hand.push(T('keep'));
-    else { if (h.flip) hand.push(T('flip')); if (h.endFlip) hand.push(T('flipTurn')); if (h.turn === 90) hand.push(T('turn90')); if (h.turn === 180) hand.push(T('turn180')); if (!hand.length) hand.push(T('keep')); }
+    const hand = handText(st);
     el.innerHTML = `
       <h3>${T('step')} ${st.idx + 1} ${T('of')} ${S.plan.steps.length}</h3>
       <div class="sub">${esc(opTitle(st))}</div>
@@ -2724,11 +2902,12 @@ const Views = (() => {
     S.playing = true; $('#pPlay').textContent = '⏸'; lastT = performance.now();
     cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
   }
-  function pause() { S.playing = false; $('#pPlay').textContent = '▶'; cancelAnimationFrame(raf); }
+  function pause() { S.playing = false; S.playOnce = false; $('#pPlay').textContent = '▶'; cancelAnimationFrame(raf); }
   function tick(now) {
     if (!S.playing) return;
     const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
     S.prog += dt * S.speed / 3.2;
+    if (S.playOnce && S.prog >= 1) { S.prog = 1; drawSim(); pause(); if (S.op) renderOp(); return; }
     if (S.prog >= 1) {
       if (S.step < S.plan.steps.length - 1) { S.step++; S.prog = 0; renderStepCard(); }
       else { S.prog = 1; drawSim(); pause(); return; }
@@ -2747,7 +2926,9 @@ const Views = (() => {
     if (scr !== 'part' && !(S.D && !S.D.errors.length)) { toast(T('fixFirst')); return; }
     if (scr === 'sim' && !S.matched) scr = 'check';
     pause();
+    if (S.op && scr !== 'sim') { S.op = false; document.body.classList.remove('op'); }
     S.screen = scr;
+    updateWake();
     $$('.scr').forEach(s => s.classList.toggle('on', s.id === 'scr-' + scr));
     $$('#stepsNav button').forEach(b => b.classList.toggle('on', b.dataset.scr === scr));
     if (!noPush) history.pushState({ scr }, '', '#' + scr);
@@ -2771,6 +2952,8 @@ const Views = (() => {
       <button class="menu-item" data-m="saved">📂 ${T('saved')}</button>
       <button class="menu-item" data-m="share">🔗 ${T('share')}</button>
       <button class="menu-item" data-m="tools">🛠 ${T('tools')}</button>
+      <button class="menu-item" data-m="backup">⬇ ${T('backup')}</button>
+      <button class="menu-item" data-m="restore">⬆ ${T('restore')}</button>
       <button class="menu-item" data-m="print">🖨 Print</button>`, body => {
       body.addEventListener('click', e => {
         const m = e.target.closest('[data-m]'); if (!m) return;
@@ -2780,6 +2963,8 @@ const Views = (() => {
         if (k === 'saved') savedList();
         if (k === 'share') share();
         if (k === 'tools') toolsEditor();
+        if (k === 'backup') { closeSheet(); backup(); }
+        if (k === 'restore') { closeSheet(); $('#bkFile').click(); }
         if (k === 'print') { closeSheet(); setTimeout(() => window.print(), 200); }
       });
     });
@@ -2806,6 +2991,34 @@ const Views = (() => {
         if (d) { list.splice(+d.dataset.d, 1); localStorage.setItem('bend.saved', JSON.stringify(list)); savedList(); }
       });
     });
+  }
+  // ---- backup / restore: all saved parts + tool library + current part in one JSON file ----
+  async function backup() {
+    const data = { app: 'bend-simulator', kind: 'backup', v: 1, at: new Date().toISOString(), lib: Tools.lib, saved: getSaved(), part: S.part };
+    const name = 'bend-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
+    try {
+      const file = new File([blob], name, { type: 'application/json' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); toast(T('bkSaved', { v: name })); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast(T('bkSaved', { v: name }));
+  }
+  async function restore(file) {
+    let d;
+    try { d = JSON.parse(await file.text()); } catch (e) { d = null; }
+    if (!d || d.app !== 'bend-simulator' || d.kind !== 'backup' || !Array.isArray(d.saved)) { toast(T('bkBad')); return; }
+    const hasLib = d.lib && Array.isArray(d.lib.punches) && Array.isArray(d.lib.dies);
+    if (!confirm(T('bkQ', { n: d.saved.length, lib: hasLib ? T('bkLib') : '' }))) return;
+    const cur = getSaved(), key = x => x.name + '|' + x.at;
+    const have = new Set(cur.map(key));
+    let n = 0;
+    for (const x of d.saved) if (x && x.part && x.part.edges && !have.has(key(x))) { cur.push(x); have.add(key(x)); n++; }
+    localStorage.setItem('bend.saved', JSON.stringify(cur));
+    if (hasLib) { Tools.setLib(d.lib, true); }
+    S.plan = null; derive(); renderPartAll();
+    toast(T('bkDone', { n }));
   }
   async function share() {
     const url = location.origin + location.pathname + '#p=' + btoa(unescape(encodeURIComponent(JSON.stringify(S.part))));
@@ -2932,14 +3145,28 @@ const Views = (() => {
     S.part = loadPart();
     Model.EDGES.forEach(E => { if (!S.part.edges[E]) S.part.edges[E] = { fl: [], ext0: 0, ext1: 0 }; });
     renderStatic(); renderPartAll(); partEvents(); checkEvents(); simEvents();
+    $('#bkFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) restore(f); });
     $('#dxfFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importDXF(f); });
     window.addEventListener('dragover', e => e.preventDefault());
     window.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && /\.dxf$/i.test(f.name)) importDXF(f); });
     $('#stepsNav').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) go(b.dataset.scr); });
     $('#btnLang').addEventListener('click', () => { LANG = LANG === 'en' ? 'mn' : 'en'; localStorage.setItem('bend.lang', LANG); renderStatic(); renderPartAll(); if (S.screen === 'check') renderCheck(); if (S.screen === 'sim' && S.plan) { renderStepsList(); renderSetup(); renderToolPick(); renderStepCard(); drawSim(); } });
     $('#btnMenu').addEventListener('click', menu);
+    $('#busyCancel').addEventListener('click', () => { if (S._cancel) S._cancel(); });
     $('#sheetClose').addEventListener('click', closeSheet); $('#sheetBg').addEventListener('click', closeSheet);
-    window.addEventListener('popstate', e => { closeSheet(); go((e.state && e.state.scr) || 'part', true); });
+    window.addEventListener('popstate', e => {
+      closeSheet();
+      if (S.op) { exitOp(); return; }
+      go((e.state && e.state.scr) || 'part', true);
+    });
+    $('#btnOp').addEventListener('click', enterOp);
+    $('#opPanel').addEventListener('click', e => { const b = e.target.closest('[data-op]'); if (b) opAction(b.dataset.op); });
+    // swipe left/right on the operator panel
+    let sx = null;
+    $('#opPanel').addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
+    $('#opPanel').addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 70) opAction(dx < 0 ? 'next' : 'prev'); });
+    document.addEventListener('visibilitychange', updateWake);
+    document.addEventListener('fullscreenchange', () => { setTimeout(() => { if (S.screen === 'sim') drawSim(); }, 150); });
     history.replaceState({ scr: 'part' }, '', location.pathname);
     let rt = 0;
     window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (S.screen === 'part') updatePreview(); if (S.screen === 'check' && chkView) drawCheck(); if (S.screen === 'sim') drawSim(); }, 120); });
@@ -2947,6 +3174,939 @@ const Views = (() => {
   }
   init();
 })();
+
+</script>
+
+<script type="text/plain" id="workerSrc">
+/* Geometry helpers: vectors, rotations, 2D polygons, SAT collision */
+'use strict';
+const G = (() => {
+  const v = (x, y, z) => [x, y, z];
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const len = a => Math.hypot(a[0], a[1], a[2]);
+  const norm = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  const madd = (a, b, s) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
+  // Rodrigues rotation of vector p about unit axis k by angle th
+  function rot(p, k, th) {
+    const c = Math.cos(th), s = Math.sin(th), d = dot(k, p) * (1 - c);
+    const kx = cross(k, p);
+    return [p[0] * c + kx[0] * s + k[0] * d, p[1] * c + kx[1] * s + k[1] * d, p[2] * c + kx[2] * s + k[2] * d];
+  }
+  // rigid transform: {R: 3x3 rows, t}
+  const tIdent = () => ({ R: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], t: [0, 0, 0] });
+  const tApply = (T, p) => [dot(T.R[0], p) + T.t[0], dot(T.R[1], p) + T.t[1], dot(T.R[2], p) + T.t[2]];
+  const tDir = (T, p) => [dot(T.R[0], p), dot(T.R[1], p), dot(T.R[2], p)];
+  // rotation about axis through point
+  function tRotAbout(point, axis, th) {
+    const ex = rot([1, 0, 0], axis, th), ey = rot([0, 1, 0], axis, th), ez = rot([0, 0, 1], axis, th);
+    const R = [[ex[0], ey[0], ez[0]], [ex[1], ey[1], ez[1]], [ex[2], ey[2], ez[2]]];
+    const rp = [dot(R[0], point), dot(R[1], point), dot(R[2], point)];
+    return { R, t: sub(point, rp) };
+  }
+  function tMul(A, B) { // A∘B
+    const R = [];
+    for (let i = 0; i < 3; i++) {
+      R.push([0, 1, 2].map(j => A.R[i][0] * B.R[0][j] + A.R[i][1] * B.R[1][j] + A.R[i][2] * B.R[2][j]));
+    }
+    return { R, t: tApply(A, B.t) };
+  }
+
+  // ---------- 2D ----------
+  function hull(pts) { // monotone chain, returns CCW
+    if (pts.length < 3) return pts.slice();
+    const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lo = [], up = [];
+    for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 1e-9) lo.pop(); lo.push(q); }
+    for (let i = p.length - 1; i >= 0; i--) { const q = p[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 1e-9) up.pop(); up.push(q); }
+    up.pop(); lo.pop();
+    return lo.concat(up);
+  }
+  function area2(poly) { let a = 0; for (let i = 0; i < poly.length; i++) { const p = poly[i], q = poly[(i + 1) % poly.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; }
+  // ear clipping, returns array of triangles [[p,p,p],...]
+  function triangulate(poly) {
+    let pts = poly.slice();
+    if (area2(pts) < 0) pts.reverse();
+    const tris = [];
+    const inTri = (p, a, b, c) => {
+      const s = (u, v, w) => (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]);
+      return s(a, b, p) > 1e-9 && s(b, c, p) > 1e-9 && s(c, a, p) > 1e-9;
+    };
+    let guard = 0;
+    while (pts.length > 3 && guard++ < 5000) {
+      let clipped = false;
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[(i + pts.length - 1) % pts.length], b = pts[i], c = pts[(i + 1) % pts.length];
+        const cr = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+        if (cr <= 1e-9) continue;
+        let ok = true;
+        for (const p of pts) { if (p === a || p === b || p === c) continue; if (inTri(p, a, b, c)) { ok = false; break; } }
+        if (!ok) continue;
+        tris.push([a, b, c]); pts.splice(i, 1); clipped = true; break;
+      }
+      if (!clipped) break;
+    }
+    if (pts.length === 3) tris.push(pts);
+    return tris;
+  }
+  // SAT penetration depth between convex polygons (0 if separated)
+  function satDepth(A, B) {
+    let min = Infinity;
+    for (const P of [A, B]) {
+      for (let i = 0; i < P.length; i++) {
+        const p = P[i], q = P[(i + 1) % P.length];
+        let nx = -(q[1] - p[1]), ny = q[0] - p[0];
+        const l = Math.hypot(nx, ny); if (l < 1e-12) continue; nx /= l; ny /= l;
+        let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+        for (const r of A) { const d = r[0] * nx + r[1] * ny; if (d < a0) a0 = d; if (d > a1) a1 = d; }
+        for (const r of B) { const d = r[0] * nx + r[1] * ny; if (d < b0) b0 = d; if (d > b1) b1 = d; }
+        const o = Math.min(a1, b1) - Math.max(a0, b0);
+        if (o <= 0) return 0;
+        if (o < min) min = o;
+      }
+    }
+    return min;
+  }
+  function bbox2(P) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const p of P) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; } return [x0, y0, x1, y1]; }
+
+  // subset sum: choose segments (array of {len, name}) to get total in [lo, hi], closest to target. Returns {sum, parts}
+  function segFit(segs, lo, hi, target) {
+    const best = new Map(); best.set(0, []);
+    for (let i = 0; i < segs.length; i++) {
+      const entries = Array.from(best.entries());
+      for (const [s, parts] of entries) {
+        const ns = Math.round((s + segs[i].len) * 10) / 10;
+        if (ns > hi + 1e-6) continue;
+        if (!best.has(ns)) best.set(ns, parts.concat(i));
+      }
+    }
+    let pick = null;
+    for (const [s, parts] of best) {
+      if (s < lo - 1e-6 || s === 0) continue;
+      if (!pick || Math.abs(s - target) < Math.abs(pick.sum - target) || (Math.abs(s - target) === Math.abs(pick.sum - target) && parts.length < pick.parts.length)) pick = { sum: s, parts };
+    }
+    if (!pick) return null;
+    return { sum: pick.sum, parts: pick.parts.map(i => segs[i]) };
+  }
+
+  const deg = r => r * 180 / Math.PI, rad = d => d * Math.PI / 180;
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const r1 = x => Math.round(x * 10) / 10;
+  const r2 = x => Math.round(x * 100) / 100;
+  return { v, add, sub, mul, dot, cross, len, norm, madd, rot, tIdent, tApply, tDir, tRotAbout, tMul, hull, area2, triangulate, satDepth, bbox2, segFit, deg, rad, clamp, r1, r2 };
+})();
+
+;
+/* Machine, tooling and material library + tool cross-section profiles */
+'use strict';
+const Tools = (() => {
+  const SEG_DEFAULT = '835*4, 300, 200, 100H, 100H, 50, 40, 20, 15, 10';
+  const DEFAULT_LIB = {
+    version: 4,
+    machine: { name: 'LEK NCP175-40', tonnage: 175, length: 4000, bgMax: 600, bgMin: 5, clampW: 70, beamW: 60, holderW: 80 },
+    punches: [
+      { id: 'gn30', name: 'Gooseneck R3.0', kind: 'gooseneck', tipR: 3.0, tipAngle: 86, height: 65, segs: SEG_DEFAULT, on: true },
+      { id: 'gn05', name: 'Gooseneck R0.5', kind: 'gooseneck', tipR: 0.5, tipAngle: 86, height: 65, segs: SEG_DEFAULT, on: true },
+      { id: 'gn02', name: 'Gooseneck R0.2', kind: 'gooseneck', tipR: 0.2, tipAngle: 86, height: 65, segs: SEG_DEFAULT, on: true },
+      { id: 'acute', name: 'Acute punch 30°', kind: 'acute', tipR: 0.2, tipAngle: 30, height: 65, segs: SEG_DEFAULT, on: true },
+      { id: 'hem', name: 'Hemming punch (flat)', kind: 'hem', tipR: 0, tipAngle: 180, height: 65, segs: SEG_DEFAULT, on: true },
+      { id: 'r20', name: 'Radius punch R20', kind: 'radius', tipR: 20, tipAngle: 180, height: 65, segs: SEG_DEFAULT, on: true },
+      { id: 'r25', name: 'Radius punch R25', kind: 'radius', tipR: 25, tipAngle: 180, height: 65, segs: SEG_DEFAULT, on: true },
+    ],
+    dies: [
+      { id: 'v3', name: 'V3', kind: 'v', V: 3, angle: 86, height: 25, width: 15, segs: SEG_DEFAULT, on: true },
+      { id: 'v32', name: 'V32', kind: 'v', V: 32, angle: 86, height: 45, width: 52, segs: SEG_DEFAULT, on: true },
+      { id: 'v40', name: 'V40', kind: 'v', V: 40, angle: 86, height: 50, width: 64, segs: SEG_DEFAULT, on: true },
+      { id: 'v48', name: 'V48', kind: 'v', V: 48, angle: 86, height: 55, width: 76, segs: SEG_DEFAULT, on: true },
+      { id: 'v50', name: 'V50', kind: 'v', V: 50, angle: 86, height: 55, width: 80, segs: SEG_DEFAULT, on: true },
+      { id: 'v60', name: 'V60', kind: 'v', V: 60, angle: 86, height: 60, width: 96, segs: SEG_DEFAULT, on: true },
+      { id: 'r20d', name: 'Radius die R20', kind: 'radius', V: 58, angle: 88, height: 60, width: 90, forPunch: 'r20', segs: SEG_DEFAULT, on: true },
+      { id: 'r25d', name: 'Radius die R25', kind: 'radius', V: 70, angle: 88, height: 60, width: 100, forPunch: 'r25', segs: SEG_DEFAULT, on: true },
+    ],
+    materials: {
+      steel: { uts: 400, air: 0.16, rho: 7.85, sb: 1.5 },
+      galv: { uts: 400, air: 0.16, rho: 7.85, sb: 1.5 },
+      stainless: { uts: 650, air: 0.21, rho: 7.93, sb: 3 },
+      aluminum: { uts: 230, air: 0.14, rho: 2.7, sb: 2 },
+    },
+    prefs: { kOverride: null, punchPref: 'auto', diePref: 'auto' },
+  };
+
+  // bring an older saved library up to the current version (keeps the user's edits); null if unusable
+  function migrate(s) {
+    if (!s || !Array.isArray(s.punches) || !Array.isArray(s.dies)) return null;
+    if (s.version === DEFAULT_LIB.version) return s;
+    if (s.version === 3) { // v4 added the R0.5 punch
+      if (!s.punches.some(p => p.id === 'gn05')) {
+        const i = s.punches.findIndex(p => p.id === 'gn02');
+        s.punches.splice(i < 0 ? s.punches.length : i, 0, JSON.parse(JSON.stringify(DEFAULT_LIB.punches.find(p => p.id === 'gn05'))));
+      }
+      s.version = DEFAULT_LIB.version; return s;
+    }
+    return null;
+  }
+  let lib = load();
+  function load() {
+    try { const s = typeof localStorage === 'undefined' ? null : JSON.parse(localStorage.getItem('bend.lib') || 'null'); const m = migrate(s); if (m) return m; } catch (e) { }
+    return JSON.parse(JSON.stringify(DEFAULT_LIB));
+  }
+  function save() { if (typeof localStorage !== 'undefined') localStorage.setItem('bend.lib', JSON.stringify(lib)); }
+  function setLib(l, persist) { lib = migrate(JSON.parse(JSON.stringify(l))) || JSON.parse(JSON.stringify(DEFAULT_LIB)); if (persist) save(); }
+  function reset() { lib = JSON.parse(JSON.stringify(DEFAULT_LIB)); save(); }
+
+  function parseSegs(str) {
+    const out = [];
+    String(str || '').split(/[,;\s]+/).forEach(tok => {
+      if (!tok) return;
+      const horn = /h/i.test(tok);
+      const m = tok.replace(/h/ig, '').split('*');
+      const L = parseFloat(m[0]), n = m[1] ? parseInt(m[1]) : 1;
+      if (L > 0) for (let i = 0; i < n; i++) out.push({ len: L, horn });
+    });
+    return out;
+  }
+
+  // Punch cross-section in (Y,Z), tip touching origin, body up (+Z). Front (operator) = -Y.
+  function punchOutline(p) {
+    const H = p.height, R = Math.max(0.05, p.tipR || 0.05);
+    const pts = [];
+    if (p.kind === 'hem') {
+      return [[-25, 0], [25, 0], [25, H], [-25, H]];
+    }
+    if (p.kind === 'radius') {
+      const n = 14;
+      for (let i = 0; i <= n; i++) { const a = -Math.PI / 2 + (i / n) * Math.PI; pts.push([R * Math.sin(a), R - R * Math.cos(a)]); }
+      // a from -90..90 makes half circle bottom: (−R,R) -> (0,0) -> (R,R)
+      pts.push([R, H]); pts.push([-R, H]);
+      return pts;
+    }
+    const h = G.rad(p.tipAngle / 2);
+    const span = Math.PI / 2 - h; // arc covers ±span
+    const n = 6;
+    for (let i = 0; i <= n; i++) { const a = -span + (i / n) * 2 * span; pts.push([R * Math.sin(a), R - R * Math.cos(a)]); }
+    const end = pts[pts.length - 1];
+    if (p.kind === 'acute') {
+      const zw = end[1] + (7 - end[0]) / Math.tan(h);
+      pts.push([7, zw]); pts.push([13, Math.max(zw + 10, H * 0.7)]); pts.push([13, H]);
+      pts.push([-13, H]); pts.push([-13, Math.max(zw + 10, H * 0.7)]); pts.push([-7, zw]);
+      return pts;
+    }
+    // gooseneck: neck recess on the front (-Y) side
+    const z9 = end[1] + (9 - end[0]) / Math.tan(h);
+    pts.push([9, z9]); pts.push([13, z9 + 10]); pts.push([13, H]);
+    pts.push([-13, H]); pts.push([-13, H * 0.78]);
+    pts.push([4, H * 0.62]); pts.push([4, Math.max(z9 + 12, H * 0.38)]);
+    pts.push([-10, Math.max(z9 + 5, H * 0.24)]); pts.push([-9, z9]);
+    return pts;
+  }
+  // Die: two convex shoulders, top at z=0, groove centered at y=0
+  function dieParts(d) {
+    const V = d.V, W = Math.max(d.width, V + 8), Hd = d.height;
+    const dv = Math.min(Hd - 4, (V / 2) / Math.tan(G.rad(d.angle / 2)));
+    const right = [[0, -dv], [V / 2, 0], [W / 2, 0], [W / 2, -Hd], [0, -Hd]];
+    const left = right.map(p => [-p[0], p[1]]).reverse();
+    const outline = [[-W / 2, 0], [-V / 2, 0], [0, -dv], [V / 2, 0], [W / 2, 0], [W / 2, -Hd], [-W / 2, -Hd]];
+    return { convex: [right, left], outline, W, Hd };
+  }
+  const cache = new Map();
+  function punchShape(p) {
+    const key = 'p' + JSON.stringify(p);
+    if (!cache.has(key)) { const o = punchOutline(p); cache.set(key, { outline: o, convex: G.triangulate(o) }); }
+    return cache.get(key);
+  }
+  function dieShape(d) {
+    const key = 'd' + JSON.stringify(d);
+    if (!cache.has(key)) cache.set(key, dieParts(d));
+    return cache.get(key);
+  }
+  // Static machine obstacles in YZ relative to punch top (H) and die bottom (-Hd)
+  function machineBoxes(H, Hd) {
+    const m = lib.machine;
+    const box = (y0, y1, z0, z1) => [[y0, z0], [y1, z0], [y1, z1], [y0, z1]];
+    return {
+      upper: [box(-m.clampW / 2, m.clampW / 2, H, H + 110), box(-m.beamW / 2, m.beamW / 2, H + 110, H + 900)],
+      lower: [box(-m.holderW / 2, m.holderW / 2, -Hd - 70, -Hd), box(-m.beamW / 2 - 10, m.beamW / 2 + 10, -Hd - 900, -Hd - 70)],
+    };
+  }
+  const mat = name => lib.materials[name] || lib.materials.steel;
+  const punches = () => lib.punches.filter(p => p.on);
+  const dies = () => lib.dies.filter(d => d.on);
+  const byId = id => lib.punches.find(p => p.id === id) || lib.dies.find(d => d.id === id);
+  return { get lib() { return lib; }, save, reset, setLib, migrate, parseSegs, punchShape, dieShape, machineBoxes, mat, punches, dies, byId, DEFAULT_LIB };
+})();
+
+;
+/* Part model: hand-input definition -> bends, flat lengths, 3D geometry at any bend state */
+'use strict';
+const Model = (() => {
+  const EDGES = ['F', 'R', 'B', 'L'];
+  const FRAME = { // outward u, along a = u x n
+    F: { u: [0, -1, 0], a: [-1, 0, 0], s: 'R', e: 'L' },
+    R: { u: [1, 0, 0], a: [0, -1, 0], s: 'B', e: 'F' },
+    B: { u: [0, 1, 0], a: [1, 0, 0], s: 'L', e: 'R' },
+    L: { u: [-1, 0, 0], a: [0, 1, 0], s: 'F', e: 'B' },
+  };
+  const N = [0, 0, 1];
+  const ARC_SUB = 8;
+
+  function newFlange(len = 25) { return { len, angle: 90, dir: 'up', type: 'std', radius: 20, gap: 0 }; }
+  function newPart() {
+    return {
+      name: '', material: 'galv', t: 0.9, film: 'top', dimMode: 'out',
+      x: 300, y: 1000,
+      edges: { F: { fl: [], ext0: 0, ext1: 0 }, R: { fl: [newFlange(25)], ext0: 0, ext1: 0 }, B: { fl: [], ext0: 0, ext1: 0 }, L: { fl: [newFlange(25)], ext0: 0, ext1: 0 } },
+    };
+  }
+
+  // priority: this bend's own pick (step card) > library preference
+  function toolPref(part, bid) {
+    const L = Tools.lib.prefs, b = (part && part.stepTool && bid && part.stepTool[bid]) || {};
+    const pick = (k, lk) => b[k] && b[k] !== 'auto' ? b[k] : L[lk];
+    return { punchPref: pick('punch', 'punchPref'), diePref: pick('die', 'diePref') };
+  }
+  // tools the operator ticked as available (gooseneck/acute punches, V-dies). Hem and radius tools are always available.
+  const isChoice = x => x.kind === 'gooseneck' || x.kind === 'acute' || x.kind === 'v';
+  function availTools(part) {
+    const a = (part && part.avail) || {};
+    const okP = p => !isChoice(p) || !a.punches || a.punches.includes(p.id);
+    const okD = d => !isChoice(d) || !a.dies || a.dies.includes(d.id);
+    return { P: Tools.punches().filter(okP), Dz: Tools.dies().filter(okD) };
+  }
+
+  const kFactor = (r, t) => {
+    const o = Tools.lib.prefs.kOverride; if (o > 0 && o < 1) return o;
+    return 0.5 - 0.18 * Math.exp(-0.6 * r / t);
+  };
+
+  // ------- tool choice per bend -------
+  function chooseTooling(part, fl, flatHint, bid) {
+    const t = part.t, mat = Tools.mat(part.material), pref = toolPref(part, bid);
+    const { P, Dz } = availTools(part);
+    if (fl.type === 'radius') {
+      const rp = P.filter(p => p.kind === 'radius');
+      let best = null; for (const p of rp) if (!best || Math.abs(p.tipR - fl.radius) < Math.abs(best.tipR - fl.radius)) best = p;
+      if (best) {
+        const die = Dz.find(d => d.forPunch === best.id) || Dz.filter(d => d.kind === 'v').sort((a, b) => b.V - a.V)[0];
+        return { punch: best, die, r: best.tipR, warn: Math.abs(best.tipR - fl.radius) > 0.5 ? 'radiusSub' : null };
+      }
+    }
+    let vd = Dz.filter(d => d.kind === 'v');
+    let forcedDie = false;
+    if (pref.diePref !== 'auto') { const f = vd.find(d => d.id === pref.diePref); if (f) { vd = [f]; forcedDie = true; } }
+    let die = null, best = Infinity, warn = null;
+    for (const d of vd) {
+      let s = Math.abs(Math.log(d.V / (8 * t)));
+      if (d.V < 4 * t) s += 0.5; if (d.V < 2.5 * t) s += 6;
+      if (flatHint && flatHint < 0.72 * d.V) s += 4;
+      if (s < best) { best = s; die = d; }
+    }
+    if (!die) return { punch: P[0], die: Dz[0], r: t, warn: 'noTool' };
+    if (flatHint && flatHint < 0.72 * die.V) warn = 'shortFlange';
+    else if (forcedDie && die.V < 4 * t) warn = 'dieOdd';
+    let gp = P.filter(p => p.kind === 'gooseneck');
+    if (!gp.length) gp = P.filter(p => p.kind === 'acute');
+    if (pref.punchPref !== 'auto') { const f = P.find(p => p.id === pref.punchPref); if (f && (f.kind !== 'gooseneck' || f.tipR <= Math.max(0.25 * die.V, 0.25))) gp = [f]; }
+    let punch = null; best = Infinity;
+    for (const p of gp) {
+      let s = Math.abs(Math.log(Math.max(p.tipR, 0.3) / t));
+      if (p.tipR > Math.max(0.25 * die.V, 0.25)) s += 5;
+      if (s < best) { best = s; punch = p; }
+    }
+    punch = punch || P[0];
+    const r = Math.max(mat.air * die.V, punch.tipR || 0);
+    return { punch, die, r, warn };
+  }
+
+  // ------- derive bends & flat lengths -------
+  function derive(part) {
+    const t = +part.t, errors = [], warns = [];
+    const ded = (b) => {
+      const th = G.rad(b.theta), out = part.dimMode !== 'in';
+      if (b.theta <= 90.0001) return Math.tan(th / 2) * (b.r + (out ? t : 0));
+      return b.r + (out ? t : 0);
+    };
+    const chains = {}, bends = [];
+    for (const E of EDGES) {
+      const ed = part.edges[E], fls = ed.fl || [];
+      const ch = { E, ...FRAME[E], bends: [], straights: [], len: 0, O: null };
+      fls.forEach((fl, i) => {
+        const L = +fl.len;
+        const tool = chooseTooling(part, fl, L, E + i);
+        let theta, r = tool.r, type = fl.type;
+        if (type === 'hem') { theta = 180; r = Math.max(0.01, (+fl.gap || 0) / 2); }
+        else theta = G.clamp(180 - (+fl.angle || 90), 0.5, 179);
+        const K = kFactor(Math.max(r, 0.01), t);
+        const b = { id: E + i, edge: E, idx: i, type, fl, theta, sign: fl.dir === 'down' ? -1 : 1, r, K, Lb: G.rad(theta) * (r + K * t), tool };
+        b.ded = ded(b);
+        if (tool.warn) warns.push({ bend: b.id, code: tool.warn });
+        ch.bends.push(b); bends.push(b);
+      });
+      ch.bends.forEach((b, i) => {
+        const L = +b.fl.len, next = ch.bends[i + 1];
+        const s = L - b.ded - (next ? next.ded : 0);
+        if (!(L > 0)) errors.push({ edge: E, idx: i, code: 'lenMissing' });
+        else if (s < -0.01) errors.push({ edge: E, idx: i, code: 'tooShort', v: G.r1(s) });
+        ch.straights.push(Math.max(0.01, s));
+      });
+      chains[E] = ch;
+    }
+    const d = E => chains[E].bends.length ? chains[E].bends[0].ded : 0;
+    const X = +part.x, Y = +part.y;
+    const base = { xL: -X / 2 + d('L'), xR: X / 2 - d('R'), yF: -Y / 2 + d('F'), yB: Y / 2 - d('B') };
+    if (!(X > 0) || !(Y > 0)) errors.push({ edge: 'base', code: 'baseMissing' });
+    if (base.xR - base.xL < 0.5 || base.yB - base.yF < 0.5) errors.push({ edge: 'base', code: 'baseSmall' });
+    const corner = {
+      F: [base.xR, base.yF], R: [base.xR, base.yB], B: [base.xL, base.yB], L: [base.xL, base.yF],
+    };
+    for (const E of EDGES) {
+      const ch = chains[E], ed = part.edges[E];
+      const e0 = +ed.ext0 || 0, e1 = +ed.ext1 || 0;
+      const [cx, cy] = corner[E];
+      const side = (E === 'F' || E === 'B') ? (base.xR - base.xL) : (base.yB - base.yF);
+      ch.O = G.madd([cx, cy, 0], ch.a, -e0);
+      ch.len = side + e0 + e1;
+      if (ch.bends.length && ch.len < 1) errors.push({ edge: E, code: 'widthSmall' });
+      ch.dev = ch.bends.reduce((s, b, i) => s + b.Lb + ch.straights[i], 0);
+    }
+    // flat pattern rectangles in XY (flat state, base at center)
+    const rects = [[base.xL, base.yF, base.xR, base.yB]];
+    const bendLines = [];
+    for (const E of EDGES) {
+      const ch = chains[E]; if (!ch.bends.length) continue;
+      const p0 = ch.O, p1 = G.madd(ch.O, ch.a, ch.len), q0 = G.madd(p0, ch.u, ch.dev);
+      rects.push([Math.min(p0[0], p1[0], q0[0]), Math.min(p0[1], p1[1], q0[1]), Math.max(p0[0], p1[0], q0[0]), Math.max(p0[1], p1[1], q0[1])]);
+      let s = 0;
+      ch.bends.forEach((b, i) => {
+        const c = s + b.Lb / 2;
+        bendLines.push({ id: b.id, a: G.madd(p0, ch.u, c), b: G.madd(p1, ch.u, c), sign: b.sign, theta: b.theta, type: b.type });
+        s += b.Lb + ch.straights[i];
+      });
+    }
+    const flat = flatOutline(rects);
+    const mat = Tools.mat(part.material);
+    flat.weight = flat.area * t * mat.rho / 1e6;
+    flat.bendLines = bendLines;
+    return { part, t, chains, bends, base, errors, warns, flat };
+  }
+
+  // union outline of axis-aligned rectangles via grid
+  function flatOutline(rects) {
+    const xs = [...new Set(rects.flatMap(r => [r[0], r[2]]).map(v => Math.round(v * 1000) / 1000))].sort((a, b) => a - b);
+    const ys = [...new Set(rects.flatMap(r => [r[1], r[3]]).map(v => Math.round(v * 1000) / 1000))].sort((a, b) => a - b);
+    const nx = xs.length - 1, ny = ys.length - 1;
+    const cov = (i, j) => {
+      if (i < 0 || j < 0 || i >= nx || j >= ny) return false;
+      const cx = (xs[i] + xs[i + 1]) / 2, cy = (ys[j] + ys[j + 1]) / 2;
+      return rects.some(r => cx > r[0] && cx < r[2] && cy > r[1] && cy < r[3]);
+    };
+    const segs = []; let area = 0;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+      if (!cov(i, j)) continue;
+      area += (xs[i + 1] - xs[i]) * (ys[j + 1] - ys[j]);
+      if (!cov(i - 1, j)) segs.push([[xs[i], ys[j]], [xs[i], ys[j + 1]]]);
+      if (!cov(i + 1, j)) segs.push([[xs[i + 1], ys[j]], [xs[i + 1], ys[j + 1]]]);
+      if (!cov(i, j - 1)) segs.push([[xs[i], ys[j]], [xs[i + 1], ys[j]]]);
+      if (!cov(i, j + 1)) segs.push([[xs[i], ys[j + 1]], [xs[i + 1], ys[j + 1]]]);
+    }
+    // merge collinear
+    const merged = [];
+    const key = s => s[0][0] === s[1][0] ? 'v' + s[0][0] : 'h' + s[0][1];
+    const groups = {};
+    segs.forEach(s => { (groups[key(s)] = groups[key(s)] || []).push(s); });
+    for (const k in groups) {
+      const vert = k[0] === 'v', g = groups[k].map(s => vert ? [Math.min(s[0][1], s[1][1]), Math.max(s[0][1], s[1][1])] : [Math.min(s[0][0], s[1][0]), Math.max(s[0][0], s[1][0])]).sort((a, b) => a[0] - b[0]);
+      const c = +k.slice(1); let cur = null;
+      for (const iv of g) {
+        if (cur && Math.abs(iv[0] - cur[1]) < 1e-6) cur[1] = iv[1];
+        else { if (cur) merged.push(cur); cur = iv.slice(); }
+      }
+      if (cur) merged.push(cur);
+      merged.forEach(m => { if (!m.done) { m.done = 1; m.seg = vert ? [[c, m[0]], [c, m[1]]] : [[m[0], c], [m[1], c]]; } });
+    }
+    const box = [xs[0], ys[0], xs[nx], ys[ny]];
+    return { segs: merged.map(m => m.seg), area, w: box[2] - box[0], h: box[3] - box[1], box };
+  }
+
+  // ------- 2D profile of a chain at current angles -------
+  // ang: object bendId -> current unsigned bend angle (deg)
+  function chainProfile(D, ch, ang) {
+    const t = D.t, pts = [], info = [];
+    let p = [0, 0], phi = 0;
+    const nl = f => [-Math.sin(f), Math.cos(f)];
+    const push = (reg, kind) => pts.push({ p: p.slice(), nl: nl(phi), reg, kind });
+    push(0, 'start');
+    ch.bends.forEach((b, i) => {
+      const g = G.rad(Math.max(0, ang[b.id] || 0)), sg = b.sign;
+      const S = p.slice(), phi0 = phi;
+      let C = null, rho = Infinity;
+      if (g < 1e-3) {
+        const d = [Math.cos(phi), Math.sin(phi)];
+        for (let k = 1; k <= 2; k++) { p = [S[0] + d[0] * b.Lb * k / 2, S[1] + d[1] * b.Lb * k / 2]; push(i + 0.5, 'arc'); }
+      } else {
+        rho = b.Lb / g + (0.5 - b.K) * t;
+        const n0 = nl(phi0);
+        C = [S[0] + sg * n0[0] * rho, S[1] + sg * n0[1] * rho];
+        const nsub = Math.max(2, Math.ceil(ARC_SUB * g / Math.PI * 2));
+        for (let k = 1; k <= nsub; k++) {
+          phi = phi0 + sg * g * k / nsub;
+          const nn = nl(phi);
+          p = [C[0] - sg * nn[0] * rho, C[1] - sg * nn[1] * rho];
+          push(i + 0.5, 'arc');
+        }
+      }
+      info.push({ S, phi0, C, rho, g, sg, E: p.slice(), phi1: phi });
+      const d = [Math.cos(phi), Math.sin(phi)];
+      p = [p[0] + d[0] * ch.straights[i], p[1] + d[1] * ch.straights[i]];
+      push(i + 1, 'flat');
+    });
+    return { pts, info };
+  }
+
+  const to3 = (ch, s, h, w) => [ch.O[0] + ch.u[0] * s + ch.a[0] * w, ch.O[1] + ch.u[1] * s + ch.a[1] * w, h];
+
+  // ------- 3D pieces (boxes) for collision + mesh -------
+  function geometry(D, ang) {
+    const t = D.t, h = t / 2, pieces = [];
+    const B = D.base;
+    pieces.push({
+      chain: 'base', reg: 0, kind: 'base',
+      c: [[B.xL, B.yF, h], [B.xR, B.yF, h], [B.xR, B.yF, -h], [B.xL, B.yF, -h], [B.xL, B.yB, h], [B.xR, B.yB, h], [B.xR, B.yB, -h], [B.xL, B.yB, -h]],
+    });
+    const prof = {};
+    for (const E of EDGES) {
+      const ch = D.chains[E]; if (!ch.bends.length) continue;
+      const pr = chainProfile(D, ch, ang); prof[E] = pr;
+      for (let k = 1; k < pr.pts.length; k++) {
+        const A = pr.pts[k - 1], Bp = pr.pts[k];
+        const tA = [A.p[0] + A.nl[0] * h, A.p[1] + A.nl[1] * h], bA = [A.p[0] - A.nl[0] * h, A.p[1] - A.nl[1] * h];
+        const tB = [Bp.p[0] + Bp.nl[0] * h, Bp.p[1] + Bp.nl[1] * h], bB = [Bp.p[0] - Bp.nl[0] * h, Bp.p[1] - Bp.nl[1] * h];
+        const q = [tA, tB, bB, bA];
+        const c = [];
+        for (const w of [0, ch.len]) for (const v of q) c.push(to3(ch, v[0], v[1], w));
+        pieces.push({ chain: E, reg: Bp.reg, kind: Bp.kind, c, last: k === pr.pts.length - 1, first: k === 1, edgeEnd: Bp.kind === 'flat' || (pr.pts[k + 1] && pr.pts[k + 1].kind === 'flat' && Bp.kind === 'arc' && false) });
+      }
+    }
+    return { pieces, prof };
+  }
+
+  // frame of bend for machine placement
+  function bendFrame(D, b, prof, ang) {
+    const ch = D.chains[b.edge], inf = prof[b.edge].info[b.idx], t = D.t;
+    const g = G.rad(Math.max(0, ang[b.id] || 0)), sg = b.sign;
+    const nl = f => [-Math.sin(f), Math.cos(f)];
+    let inner2;
+    const phiMid = inf.phi0 + sg * g / 2;
+    if (g < 1e-3) {
+      const d = [Math.cos(inf.phi0), Math.sin(inf.phi0)], n0 = nl(inf.phi0);
+      inner2 = [inf.S[0] + d[0] * b.Lb / 2 + sg * n0[0] * t / 2, inf.S[1] + d[1] * b.Lb / 2 + sg * n0[1] * t / 2];
+    } else {
+      const nn = nl(phiMid);
+      const M = [inf.C[0] - sg * nn[0] * inf.rho, inf.C[1] - sg * nn[1] * inf.rho];
+      inner2 = [M[0] + sg * nn[0] * t / 2, M[1] + sg * nn[1] * t / 2];
+    }
+    const P = to3(ch, inner2[0], inner2[1], ch.len / 2);
+    const aB = G.mul(ch.a, sg);
+    const u2 = [Math.cos(inf.phi0), Math.sin(inf.phi0)], n2 = nl(inf.phi0);
+    const uj = [ch.u[0] * u2[0], ch.u[1] * u2[0], u2[1]];
+    const m0 = G.mul([ch.u[0] * n2[0], ch.u[1] * n2[0], n2[1]], sg);
+    const S3 = to3(ch, inf.S[0], inf.S[1], ch.len / 2);
+    return { P, aB, uj, m0, g, S3, len: ch.len };
+  }
+
+  return { EDGES, FRAME, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor, toolPref, availTools, isChoice };
+})();
+
+;
+/* Bend sequence planner: machine placement, tooling fit, collision checks, beam search */
+'use strict';
+const Planner = (() => {
+  const TOL = 0.35;          // mm penetration allowed (contact)
+  const CLEAR = 1.0;         // mm clearance between punch end and part walls
+
+  function makeOps(D) {
+    const ops = [];
+    for (const b of D.bends) {
+      if (b.type === 'hem') {
+        const die = b.tool.die;
+        const pre = G.clamp(180 - die.angle - 1, 30, 150);
+        ops.push({ id: b.id + 'p', bend: b, kind: 'pre', target: pre });
+        ops.push({ id: b.id + 'c', bend: b, kind: 'close', target: 180, dep: b.id + 'p', from: pre });
+      } else ops.push({ id: b.id, bend: b, kind: 'bend', target: b.theta });
+    }
+    return ops;
+  }
+
+  function punchCands(D, op) {
+    const b = op.bend, P = Model.availTools(D.part).P;
+    if (op.kind === 'close') { const h = P.find(p => p.kind === 'hem'); return [h || b.tool.punch]; }
+    if (b.type === 'radius') return [b.tool.punch];
+    const list = [b.tool.punch];
+    if (Model.toolPref(D.part, b.id).punchPref === 'auto') {
+      P.filter(p => p.kind === 'gooseneck' && p !== b.tool.punch && p.tipR <= Math.max(0.25 * b.tool.die.V, 0.25)).forEach(p => list.push(p));
+      P.filter(p => p.kind === 'acute').forEach(p => list.push(p));
+    }
+    return list;
+  }
+
+  const zTip = (b, die, gDeg, t) => {
+    const g = G.rad(Math.min(gDeg, 178)), h = g / 2;
+    if (g < 1e-3) return t;
+    const Ro = b.Lb / g + (0.5 - b.K) * t + t / 2; // current outer radius (matches Model.chainProfile)
+    return -(die.V / 2) * Math.tan(h) + Ro * (1 / Math.cos(h) - 1) + t;
+  };
+
+  // placement transform of whole part for op at bend angle g (deg)
+  function pose(D, op, angAll, place) {
+    const b = op.bend, die = b.tool.die, t = D.t;
+    const geo = Model.geometry(D, angAll);
+    const F = Model.bendFrame(D, b, geo.prof, angAll);
+    let R, tz, P;
+    if (op.kind === 'close') {
+      const X = F.aB, Y = F.uj, Z = F.m0;
+      R = [X, Y, Z];
+      P = G.madd(F.S3, F.m0, -t / 2);
+      const yoff = Math.max(die.V / 2 + 2, 5);
+      const tt = [-G.dot(X, P), -G.dot(Y, P) + yoff, -G.dot(Z, P)];
+      return { T: { R, t: tt }, geo, F };
+    }
+    const g = F.g;
+    let X = F.aB, Y = G.rot(F.uj, F.aB, g / 2), Z = G.rot(F.m0, F.aB, g / 2);
+    if (place === 'front') { X = G.mul(X, -1); Y = G.mul(Y, -1); }
+    R = [X, Y, Z]; P = F.P;
+    tz = zTip(b, die, G.deg(g), t);
+    return { T: { R, t: [-G.dot(X, P), -G.dot(Y, P), -G.dot(Z, P) + tz] }, geo, F, zTip: tz };
+  }
+
+  function xform(geo, T) {
+    return geo.pieces.map(pc => {
+      const c = pc.c.map(p => G.tApply(T, p));
+      let x0 = Infinity, x1 = -Infinity;
+      for (const p of c) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; }
+      const yz = G.hull(c.map(p => [p[1], p[2]]));
+      return { pc, c, x0, x1, yz, bb: G.bbox2(yz) };
+    });
+  }
+
+  function hitDepth(yz, bb, polys, dy, dz) {
+    let worst = 0;
+    for (const poly of polys) {
+      const P = (dy || dz) ? poly.map(p => [p[0] + dy, p[1] + dz]) : poly;
+      const pb = G.bbox2(P);
+      if (bb[2] < pb[0] || bb[0] > pb[2] || bb[3] < pb[1] || bb[1] > pb[3]) continue;
+      const d = G.satDepth(yz, P);
+      if (d > worst) worst = d;
+    }
+    return worst;
+  }
+
+  const isZone = (pc, b) => pc.chain === b.edge && pc.reg === b.idx + 0.5;
+  const isMoving = (pc, b) => pc.chain === b.edge && pc.reg > b.idx + 0.5;
+
+  // ------ evaluate one op from a given state ------
+  function evalOp(D, op, state, punch, place) {
+    const b = op.bend, die = b.tool.die, t = D.t, M = Tools.lib.machine;
+    const ps = Tools.punchShape(punch), ds = Tools.dieShape(die);
+    const H = punch.height, len = D.chains[b.edge].len;
+    const res = { op, punch, die, place, ok: true, issues: [], cost: 0 };
+    const angAt = g => Object.assign({}, state, { [b.id]: g });
+
+    // gauge at start
+    const g0 = op.kind === 'close' ? op.from : 0;
+    const p0 = pose(D, op, angAt(g0), place);
+    const X0 = xform(p0.geo, p0.T);
+    if (op.kind !== 'close') {
+      let gx = -Infinity, gxAll = -Infinity;
+      for (const e of X0) for (const p of e.c) {
+        if (p[1] > gxAll) gxAll = p[1];
+        if (p[2] > -2 && p[2] < 35 && p[1] > gx) gx = p[1];
+      }
+      res.gauge = gx > -Infinity ? gx : gxAll;
+      if (res.gauge > M.bgMax) { res.ok = false; res.issues.push({ code: 'gaugeFar', v: G.r1(res.gauge) }); }
+      if (res.gauge < die.V * 0.6) res.issues.push({ code: 'flangeShort', v: G.r1(res.gauge) });
+    }
+    res.T0 = p0.T;
+
+    // punch / die length
+    const L = len;
+    const segs = Tools.parseSegs(punch.segs);
+    const total = segs.reduce((s, x) => s + x.len, 0);
+    // obstacles for punch at final pose
+    const gF = op.target;
+    const pF = pose(D, op, angAt(gF), place);
+    const XF = xform(pF.geo, pF.T);
+    const pz = op.kind === 'close' ? topOfMoving(XF, b) : pF.zTip;
+    res.zTipF = pz;
+    const b0 = -L / 2, b1 = L / 2;
+    let f0 = -Infinity, f1 = Infinity, hard = false;
+    for (const e of XF) {
+      if (isZone(e.pc, b)) continue;
+      if (op.kind === 'close' && (isMoving(e.pc, b))) continue;
+      const d = hitDepth(e.yz, e.bb, ps.convex, 0, pz);
+      if (d <= TOL) continue;
+      if (e.x1 <= b0 + 0.5) f0 = Math.max(f0, e.x1);
+      else if (e.x0 >= b1 - 0.5) f1 = Math.min(f1, e.x0);
+      else hard = true;
+    }
+    const maxLen = Math.min(total, f1 - f0 - 2 * CLEAR);
+    let fit = G.segFit(segs, L, maxLen, L);
+    // walls at the bend ends: a punch slightly shorter than the bend (within the corner zone) is normal
+    if (!fit) fit = G.segFit(segs, L - 2 * (b.r + t) - 2 * CLEAR - 1, maxLen, L);
+    if (!fit) {
+      fit = G.segFit(segs, Math.min(L, maxLen) * 0.85, maxLen, L);
+      if (fit) res.issues.push({ code: 'punchShort', v: G.r1(fit.sum), L: G.r1(L) });
+    }
+    if (!fit) { res.ok = false; res.issues.push({ code: 'punchNoFit', v: G.r1(Math.max(0, maxLen)) }); fit = { sum: Math.min(L, total), parts: [] }; }
+    let c0 = -fit.sum / 2;
+    if (isFinite(f0)) c0 = Math.max(c0, f0 + CLEAR);
+    if (isFinite(f1)) c0 = Math.min(c0, f1 - CLEAR - fit.sum);
+    res.punchSegs = fit; res.punchX = [c0, c0 + fit.sum];
+    const dsegs = Tools.parseSegs(die.segs);
+    const dfit = G.segFit(dsegs, L, dsegs.reduce((s, x) => s + x.len, 0), L) || { sum: L, parts: [] };
+    res.dieSegs = dfit; res.dieX = [-dfit.sum / 2, dfit.sum / 2];
+    if (hard) { res.ok = false; res.issues.push({ code: 'hitPunch' }); }
+
+    // collision samples
+    const mb = Tools.machineBoxes(0, ds.Hd);
+    const samples = op.kind === 'close' ? [1] : [0.5, 1];
+    for (const s of samples) {
+      let X = XF;
+      if (s !== 1) { const pm = pose(D, op, angAt(g0 + (gF - g0) * s), place); X = xform(pm.geo, pm.T); }
+      const zt = s === 1 ? pz : zTip(b, die, g0 + (gF - g0) * s, t);
+      for (const e of X) {
+        if (isZone(e.pc, b)) continue;
+        const inP = e.x1 > res.punchX[0] && e.x0 < res.punchX[1];
+        const inD = e.x1 > res.dieX[0] && e.x0 < res.dieX[1];
+        const moving = isMoving(e.pc, b);
+        if (inP && !(op.kind === 'close' && moving)) {
+          if (hitDepth(e.yz, e.bb, ps.convex, 0, zt) > TOL) addHit(res, 'hitPunch', e);
+          if (hitDepth(e.yz, e.bb, mb.upper, 0, zt + H) > TOL) addHit(res, 'hitRam', e);
+        }
+        if (inD && hitDepth(e.yz, e.bb, ds.convex, 0, 0) > TOL + (op.kind === 'close' ? 0.2 : 0)) addHit(res, 'hitDie', e);
+        if (hitDepth(e.yz, e.bb, mb.lower, 0, 0) > TOL) addHit(res, 'hitTable', e);
+      }
+    }
+    // force
+    const mat = Tools.mat(D.part.material), Lm = L / 1000;
+    let tpm = 68 * t * t / die.V * (mat.uts / 450);
+    if (op.kind === 'close') tpm = 56.7 * t * mat.uts / 450;
+    if (b.type === 'radius') tpm *= 1.3;
+    res.force = tpm * Lm;
+    if (res.force > M.tonnage) { res.ok = false; res.issues.push({ code: 'overForce', v: G.r1(res.force) }); }
+    // cost
+    res.cost += place === 'front' ? 2 : 0;
+    res.cost += (res.gauge || 0) / 400;
+    res.cost += res.issues.filter(i => i.code === 'punchShort' || i.code === 'flangeShort').length * 6;
+    if (punch !== b.tool.punch) res.cost += 3;
+    return res;
+  }
+  function addHit(res, code, e) {
+    res.ok = false;
+    if (!res.issues.some(i => i.code === code)) res.issues.push({ code });
+    (res.hits = res.hits || []).push(e.pc);
+  }
+  function topOfMoving(X, b) {
+    let z = -Infinity;
+    for (const e of X) if (isMoving(e.pc, b) || isZone(e.pc, b)) for (const p of e.c) if (p[2] > z) z = p[2];
+    return z;
+  }
+
+  // base orientation for handling description
+  function handling(prev, T) {
+    const Zb = G.tDir(T, [0, 0, 1]), Xb = G.tDir(T, [1, 0, 0]);
+    const out = { Zb, Xb, flip: false, turn: 0 };
+    if (!prev) return out;
+    if (G.dot(prev.Zb, Zb) < -0.5) out.flip = true;
+    const dx = G.dot(prev.Xb, Xb);
+    if (dx < -0.5) out.turn = 180; else if (Math.abs(dx) < 0.5) out.turn = 90;
+    if (out.flip && out.turn === 180) { out.turn = 0; out.endFlip = true; }
+    return out;
+  }
+
+  // ------ beam search ------
+  async function plan(D, onProgress, order) {
+    const ops = makeOps(D);
+    const N = ops.length;
+    // fixed order (user changed a step's tool): only re-evaluate tools, keep the sequence
+    if (order && (order.length !== N || !order.every(id => ops.some(o => o.id === id)))) order = null;
+    if (!N) return { steps: [], ok: true, ops };
+    const cache = new Map();
+    const stateOf = done => { const s = {}; for (const op of ops) if (done.has(op.id)) s[op.bend.id] = Math.max(s[op.bend.id] || 0, op.target); return s; };
+    const keyOf = done => ops.filter(o => done.has(o.id)).map(o => o.id).join(',');
+    function options(done, op) {
+      const k = keyOf(done) + '|' + op.id;
+      if (cache.has(k)) return cache.get(k);
+      const st = stateOf(done), out = [];
+      for (const p of punchCands(D, op)) {
+        // operator stays at the front: part body on the operator side, flange to the backgauge
+        out.push(evalOp(D, op, st, p, 'back'));
+        if (out.some(o => o.ok && o.punch === p)) break; // preferred punch works -> stop
+      }
+      cache.set(k, out); return out;
+    }
+    const BEAM = N > 10 ? 5 : 8;
+    let beam = [{ done: new Set(), steps: [], cost: 0, prev: null }];
+    let evals = 0;
+    for (let stepI = 0; stepI < N; stepI++) {
+      const next = [];
+      for (const node of beam) {
+        const cands = order ? [ops.find(o => o.id === order[stepI])] : ops.filter(o => !node.done.has(o.id) && (!o.dep || node.done.has(o.dep)));
+        for (const op of cands) {
+          const opts = options(node.done, op); evals++;
+          // order penalty: an unbent outer bend in same chain
+          const outerLeft = ops.some(o => !node.done.has(o.id) && o.bend.edge === op.bend.edge && o.bend.idx > op.bend.idx);
+          for (const o of opts) {
+            let c = node.cost + o.cost + (o.ok ? 0 : 400 + o.issues.length * 50);
+            if (outerLeft) c += 6;
+            const pv = node.prev;
+            if (pv) {
+              if (pv.punch !== o.punch.id) c += 25;
+              if (pv.die !== o.die.id) c += 15;
+              const h = handling(pv.h, o.T0);
+              c += (h.flip ? 3 : 0) + (h.turn ? 1.5 : 0);
+            }
+            if (op.kind === 'close' && pv && pv.op !== op.dep) c += 1;
+            next.push({ node, op, o, c });
+          }
+        }
+        if (onProgress && evals % 6 === 0) { onProgress(stepI / N); await new Promise(r => setTimeout(r, 0)); }
+      }
+      next.sort((a, b) => a.c - b.c);
+      const seen = new Set(), nb = [];
+      for (const n of next) {
+        const d = new Set(n.node.done); d.add(n.op.id);
+        const k = keyOf(d) + '@' + n.o.punch.id;
+        if (seen.has(k)) continue; seen.add(k);
+        nb.push({ done: d, steps: n.node.steps.concat([n.o]), cost: n.c, prev: { punch: n.o.punch.id, die: n.o.die.id, h: { Zb: G.tDir(n.o.T0, [0, 0, 1]), Xb: G.tDir(n.o.T0, [1, 0, 0]) }, op: n.op.id } });
+        if (nb.length >= BEAM) break;
+      }
+      beam = nb;
+    }
+    return finish(ops, beam[0].steps);
+  }
+
+  // annotate raw step results with handling and before/after angles
+  function finish(ops, raw) {
+    let prevH = null, state = {};
+    const steps = raw.map((o, i) => {
+      const h = handling(prevH, o.T0); prevH = h;
+      const s = { ...o, idx: i, handling: h, before: Object.assign({}, state) };
+      state = Object.assign({}, state, { [o.op.bend.id]: Math.max(state[o.op.bend.id] || 0, o.op.target) });
+      s.after = Object.assign({}, state);
+      return s;
+    });
+    return { steps, ok: steps.every(s => s.ok), ops, final: state };
+  }
+
+  // compact form of a plan (to pass between worker and page) and its replay
+  const compact = P => P.steps.map(s => ({ op: s.op.id, punch: s.punch.id, place: s.place }));
+  function replay(D, list) {
+    const ops = makeOps(D), raw = [];
+    let state = {};
+    for (const c of list) {
+      const op = ops.find(o => o.id === c.op);
+      if (!op) throw new Error('replay: unknown op ' + c.op);
+      const punch = Tools.lib.punches.find(p => p.id === c.punch) || op.bend.tool.punch;
+      raw.push(evalOp(D, op, state, punch, c.place));
+      state = Object.assign({}, state, { [op.bend.id]: Math.max(state[op.bend.id] || 0, op.target) });
+    }
+    return finish(ops, raw);
+  }
+
+  // ------ which tools can do this step (for the step card picker) ------
+  const tipFits = (p, die) => p.kind !== 'gooseneck' || p.tipR <= Math.max(0.25 * die.V, 0.25);
+  function reasonOf(r, skipShort) {
+    const c = r.issues.map(i => i.code).filter(x => !(skipShort && x === 'flangeShort'));
+    if (c.some(x => /^hit/.test(x))) return 'hit';
+    for (const k of ['gaugeFar', 'punchNoFit', 'overForce', 'flangeShort']) if (c.includes(k)) return k;
+    return r.ok || skipShort ? null : 'bad';
+  }
+  function toolOptions(D, st) {
+    const op = st.op, b = op.bend, t = D.t;
+    const fixed = op.kind === 'close' || b.type === 'radius';
+    const cur = (D.part.stepTool || {})[b.id] || {};
+    // recommended = what auto would choose for this bend
+    let rec = { punch: st.punch.id, die: st.die.id };
+    if (cur.punch || cur.die) {
+      const p2 = JSON.parse(JSON.stringify(D.part)); delete p2.stepTool[b.id];
+      const D2 = Model.derive(p2), b2 = D2.bends.find(x => x.id === b.id);
+      if (b2) rec = { punch: b2.tool.punch.id, die: b2.tool.die.id };
+    }
+    const out = { fixed, rec, punches: [], dies: [] };
+    if (fixed) return out;
+    const AV = Model.availTools(D.part);
+    for (const p of Tools.punches().filter(p => p.kind === 'gooseneck' || p.kind === 'acute')) {
+      let why = null;
+      if (!AV.P.includes(p)) why = 'notAvail';
+      else if (!tipFits(p, st.die)) why = 'tip';
+      else if (p !== st.punch) why = reasonOf(evalOp(D, op, st.before, p, 'back'), true);
+      out.punches.push({ tool: p, ok: !why, why });
+    }
+    for (const d of Tools.dies().filter(d => d.kind === 'v')) {
+      let why = null;
+      if (!AV.Dz.includes(d)) why = 'notAvail';
+      else if (d.V < 2.5 * t) why = 'small';
+      else if (d !== st.die) {
+        const p2 = JSON.parse(JSON.stringify(D.part));
+        p2.stepTool = Object.assign({}, p2.stepTool, { [b.id]: Object.assign({}, cur, { die: d.id }) });
+        const D2 = Model.derive(p2);
+        const op2 = D2.errors.length ? null : makeOps(D2).find(o => o.id === op.id);
+        if (!op2) why = 'bad';
+        else {
+          const b2 = op2.bend;
+          const pu = tipFits(st.punch, d) ? st.punch : b2.tool.punch;
+          if (b2.tool.warn === 'shortFlange') why = 'flangeShort';
+          else why = reasonOf(evalOp(D2, op2, st.before, pu, 'back'));
+        }
+      }
+      out.dies.push({ tool: d, ok: !why, why });
+    }
+    return out;
+  }
+
+  // pose for animation: step s at progress p (0..1). returns {ang, T, punchZ, gauge}
+  function animPose(D, s, p) {
+    const op = s.op, b = op.bend;
+    const g0 = op.kind === 'close' ? op.from : 0, g1 = op.target;
+    let g, lift;
+    if (p < 0.18) { g = g0; lift = 40 * (1 - p / 0.18); }
+    else if (p < 0.82) { const q = (p - 0.18) / 0.64; g = g0 + (g1 - g0) * (0.5 - 0.5 * Math.cos(Math.PI * q)); lift = 0; }
+    else { g = g1; lift = 40 * ((p - 0.82) / 0.18); }
+    const ang = Object.assign({}, s.before, { [b.id]: g });
+    const ps = pose(D, op, ang, s.place);
+    let pz;
+    if (op.kind === 'close') {
+      const X = xform(ps.geo, ps.T); pz = topOfMoving(X, b);
+    } else pz = ps.zTip;
+    return { ang, T: ps.T, geo: ps.geo, punchZ: pz + lift, g, phase: p < 0.18 ? 0 : p < 0.82 ? 1 : 2 };
+  }
+
+  return { plan, animPose, xform, makeOps, zTip, toolOptions, compact, replay };
+})();
+
+;
+/* Planner worker: runs the sequence search off the main thread.
+   In the single-file build the planner sources are prepended, so importScripts is skipped. */
+'use strict';
+if (typeof Planner === 'undefined') {
+  const q = self.location.search || '';
+  importScripts('geom.js' + q, 'tools.js' + q, 'model.js' + q, 'planner.js' + q);
+}
+self.onmessage = async e => {
+  const { id, part, lib, order } = e.data;
+  try {
+    Tools.setLib(lib);
+    const D = Model.derive(part);
+    let last = 0;
+    const P = await Planner.plan(D, p => { const now = Date.now(); if (now - last > 80) { last = now; self.postMessage({ id, prog: p }); } }, order);
+    self.postMessage({ id, done: Planner.compact(P) });
+  } catch (err) {
+    self.postMessage({ id, err: String(err && err.message || err) });
+  }
+};
 
 </script>
 </body>

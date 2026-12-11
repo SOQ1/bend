@@ -1,0 +1,11 @@
+{
+  "name": "bend-simulator",
+  "private": true,
+  "description": "Phone-first press brake bend simulator (no dependencies)",
+  "scripts": {
+    "test": "node --test",
+    "build": "node build.mjs",
+    "icons": "node tools/make-icons.mjs"
+  },
+  "engines": { "node": ">=20" }
+}

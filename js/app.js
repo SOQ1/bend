@@ -360,15 +360,49 @@
 
   // ================= SIMULATE =================
   let simView = null, raf = 0, lastT = 0;
+  // ---- planner worker (keeps the phone responsive); falls back to the main thread ----
+  const VERQ = (() => { const s = document.currentScript && document.currentScript.src; return s && s.includes('?') ? '?' + s.split('?')[1] : ''; })();
+  let worker = null, workerBroken = false, wreq = 0;
+  function getWorker() {
+    if (worker || workerBroken || typeof Worker === 'undefined') return worker;
+    try {
+      const src = document.getElementById('workerSrc');
+      worker = src ? new Worker(URL.createObjectURL(new Blob([src.textContent], { type: 'text/javascript' }))) : new Worker('js/worker.js' + VERQ);
+    } catch (e) { workerBroken = true; worker = null; }
+    return worker;
+  }
+  function planAsync(D, onProg, order) {
+    const w = getWorker();
+    if (!w) return Planner.plan(D, onProg, order);
+    return new Promise((resolve, reject) => {
+      const id = ++wreq;
+      const fallback = () => { workerBroken = true; if (worker) worker.terminate(); worker = null; Planner.plan(D, onProg, order).then(resolve, reject); };
+      w.onmessage = e => {
+        const m = e.data; if (m.id !== id) return;
+        if (m.prog != null) onProg(m.prog);
+        else if (m.err) { console.warn('worker:', m.err); fallback(); }
+        else { try { resolve(Planner.replay(D, m.done)); } catch (err) { console.warn(err); fallback(); } }
+      };
+      w.onerror = ev => { ev.preventDefault && ev.preventDefault(); fallback(); };
+      S._cancel = () => { if (worker) worker.terminate(); worker = null; reject(new Error('cancel')); };
+      w.postMessage({ id, part: JSON.parse(JSON.stringify(D.part)), lib: Tools.lib, order: order || null });
+    });
+  }
   async function ensurePlan() {
     const key = partKey();
     if (S.plan && S.planKey === key) return;
+    S.cancelled = false;
     $('#busy').classList.add('on'); $('#busyBar').style.width = '0%';
     await new Promise(r => setTimeout(r, 30));
     try {
-      S.plan = await Planner.plan(S.D, p => { $('#busyBar').style.width = Math.round(p * 100) + '%'; }, S.part.seqOrder);
+      S.plan = await planAsync(S.D, p => { $('#busyBar').style.width = Math.round(p * 100) + '%'; }, S.part.seqOrder);
       S.planKey = key; S.step = 0; S.prog = 0;
-    } catch (e) { console.error(e); toast('Error: ' + e.message); }
+    } catch (e) {
+      S.plan = null;
+      if (e.message === 'cancel') { S.cancelled = true; toast(T('cancelled')); }
+      else { console.error(e); toast('Error: ' + e.message); }
+    }
+    S._cancel = null;
     $('#busy').classList.remove('on');
   }
   function simFit() {
@@ -397,7 +431,7 @@
       simView.onDouble = () => { setSimView(S.simView); };
     }
     await ensurePlan();
-    if (!S.plan) return;
+    if (!S.plan) { if (S.cancelled && S.screen === 'sim') go('check'); return; }
     setSimView(S.simView, true);
     renderStepsList(); renderSetup(); renderToolPick(); renderStepCard(); drawSim();
   }
@@ -479,17 +513,88 @@
     const c = {}; fit.parts.forEach(p => { const k = p.len + (p.horn ? 'H' : ''); c[k] = (c[k] || 0) + 1; });
     return `${f1(fit.sum)} mm = ` + Object.entries(c).sort((a, b) => parseFloat(b[0]) - parseFloat(a[0])).map(([k, n]) => (n > 1 ? n + '×' : '') + k.replace('H', ' ' + T('horn'))).join(' + ');
   }
+  function handText(st) {
+    const h = st.handling, hand = [];
+    if (st.idx === 0) hand.push(T('keep'));
+    else { if (h.flip) hand.push(T('flip')); if (h.endFlip) hand.push(T('flipTurn')); if (h.turn === 90) hand.push(T('turn90')); if (h.turn === 180) hand.push(T('turn180')); if (!hand.length) hand.push(T('keep')); }
+    return hand;
+  }
+  // ---- operator mode: one big step at a time ----
+  function renderOp() {
+    if (!S.op || !S.plan) return;
+    const N = S.plan.steps.length, done = S.step >= N - 1 && S.prog >= 1 && S.opDone;
+    const st = curStep(), el = $('#opPanel');
+    const nav = `<div class="op-nav"><button class="btn big" data-op="prev">◀ ${T('opBack')}</button>
+      <button class="btn big" data-op="replay">↻</button>
+      <button class="btn big primary" data-op="next">${done ? T('opAgain') : T('opNext') + ' ▶'}</button></div>`;
+    if (done || !st) {
+      el.innerHTML = `<div class="op-top"><b>✓</b><button class="btn small" data-op="exit">✕ ${T('opExit')}</button></div>
+        <div class="op-finish">✓ ${T('opDone')}</div>${nav}`;
+      return;
+    }
+    const b = st.op.bend, incl = st.op.kind === 'close' ? 0 : 180 - st.op.target;
+    const mat = Tools.mat(S.part.material);
+    const sb = b.type === 'std' && st.op.kind === 'bend' ? mat.sb * (1 + 0.04 * b.r / S.D.t) : 0;
+    const filmInside = (S.part.film === 'top' && b.sign > 0) || (S.part.film === 'bottom' && b.sign < 0);
+    const hand = handText(st), act = st.idx > 0 && (st.handling.flip || st.handling.turn || st.handling.endFlip);
+    el.innerHTML = `<div class="op-top"><b>${T('step')} ${st.idx + 1} / ${N}</b><span>${esc(opTitle(st))}</span><button class="btn small" data-op="exit">✕ ${T('opExit')}</button></div>
+      <div class="op-hand ${act ? 'act' : ''}">${act ? '⚠ ' + T('opDo') + ': ' : ''}${esc(hand.join(', '))}${S.part.film !== 'none' ? `<small>${filmInside ? T('filmUp') : T('filmDown')}</small>` : ''}</div>
+      <div class="op-main">
+        <div class="op-ang ${b.sign > 0 ? 'up' : 'down'}"><b>${st.op.kind === 'close' ? 'HEM' : f1(incl) + '°'}</b><span>${b.sign > 0 ? '↑ ' + T('up') : '↓ ' + T('down')}</span>${sb ? `<small>${T('springback', { a: f1(incl - sb), s: f1(sb) })}</small>` : ''}</div>
+        ${st.op.kind !== 'close' ? `<div class="op-x"><small>X</small><b>${f1(st.gauge)}</b><span>mm</span></div>` : ''}
+      </div>
+      <div class="op-tools"><span>${esc(st.punch.name)}</span><span>${esc(st.die.name)}</span><span>${f1(st.force)} t</span></div>
+      ${st.issues.map(i => `<div class="warn ${st.ok ? '' : 'bad'}">⚠ ${esc(issueText(i))}</div>`).join('')}
+      ${nav}`;
+  }
+  function opAction(k) {
+    const N = S.plan.steps.length;
+    if (k === 'exit') return history.back();
+    if (k === 'replay') { if (S.opDone) return; S.prog = 0; playOne(); return; }
+    if (k === 'prev') { pause(); S.opDone = false; if (S.prog > 0.05 && S.step >= 0) { S.prog = 0; } else S.step = Math.max(0, S.step - 1); S.prog = 0; renderStepCard(); drawSim(); return; }
+    if (k === 'next') {
+      if (S.opDone) { S.opDone = false; S.step = 0; S.prog = 0; renderStepCard(); drawSim(); return; }
+      if (S.step >= N - 1 && S.prog >= 1) { S.opDone = true; renderOp(); return; }
+      if (S.prog >= 1 || S.prog > 0.05) { if (S.step < N - 1) { S.step++; S.prog = 0; } else { S.opDone = true; renderOp(); return; } }
+      renderStepCard(); playOne();
+    }
+  }
+  function playOne() { S.playOnce = true; play(); }
+  function enterOp() {
+    if (!S.plan || !S.plan.steps.length) return;
+    S.op = true; S.opDone = false; S.prevView = S.simView;
+    document.body.classList.add('op');
+    history.pushState({ scr: 'sim', op: true }, '', '#sim-op');
+    if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => { });
+    setSimView('end');
+    renderOp(); window.scrollTo(0, 0);
+  }
+  function exitOp() {
+    if (!S.op) return;
+    S.op = false; pause();
+    document.body.classList.remove('op');
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => { });
+    setSimView(S.prevView || 'machine');
+    renderStepCard();
+  }
+  // ---- keep the screen on while simulating ----
+  let wakeLock = null;
+  async function updateWake() {
+    const want = S.screen === 'sim' && document.visibilityState === 'visible';
+    try {
+      if (want && !wakeLock && navigator.wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
+      else if (!want && wakeLock) { const w = wakeLock; wakeLock = null; await w.release(); }
+    } catch (e) { wakeLock = null; }
+  }
   function renderStepCard() {
+    if (S.op) renderOp();
     const st = curStep(), el = $('#stepCard');
     if (!st) { el.innerHTML = `<div class="warn ok">✓ ${T('allOk')}</div>`; return; }
     const b = st.op.bend, mat = Tools.mat(S.part.material);
     const incl = st.op.kind === 'close' ? 0 : 180 - st.op.target;
     const sb = b.type === 'std' && st.op.kind === 'bend' ? mat.sb * (1 + 0.04 * b.r / S.D.t) : 0;
     const filmInside = (S.part.film === 'top' && b.sign > 0) || (S.part.film === 'bottom' && b.sign < 0);
-    const h = st.handling;
-    const hand = [];
-    if (st.idx === 0) hand.push(T('keep'));
-    else { if (h.flip) hand.push(T('flip')); if (h.endFlip) hand.push(T('flipTurn')); if (h.turn === 90) hand.push(T('turn90')); if (h.turn === 180) hand.push(T('turn180')); if (!hand.length) hand.push(T('keep')); }
+    const hand = handText(st);
     el.innerHTML = `
       <h3>${T('step')} ${st.idx + 1} ${T('of')} ${S.plan.steps.length}</h3>
       <div class="sub">${esc(opTitle(st))}</div>
@@ -633,11 +738,12 @@
     S.playing = true; $('#pPlay').textContent = '⏸'; lastT = performance.now();
     cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
   }
-  function pause() { S.playing = false; $('#pPlay').textContent = '▶'; cancelAnimationFrame(raf); }
+  function pause() { S.playing = false; S.playOnce = false; $('#pPlay').textContent = '▶'; cancelAnimationFrame(raf); }
   function tick(now) {
     if (!S.playing) return;
     const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
     S.prog += dt * S.speed / 3.2;
+    if (S.playOnce && S.prog >= 1) { S.prog = 1; drawSim(); pause(); if (S.op) renderOp(); return; }
     if (S.prog >= 1) {
       if (S.step < S.plan.steps.length - 1) { S.step++; S.prog = 0; renderStepCard(); }
       else { S.prog = 1; drawSim(); pause(); return; }
@@ -656,7 +762,9 @@
     if (scr !== 'part' && !(S.D && !S.D.errors.length)) { toast(T('fixFirst')); return; }
     if (scr === 'sim' && !S.matched) scr = 'check';
     pause();
+    if (S.op && scr !== 'sim') { S.op = false; document.body.classList.remove('op'); }
     S.screen = scr;
+    updateWake();
     $$('.scr').forEach(s => s.classList.toggle('on', s.id === 'scr-' + scr));
     $$('#stepsNav button').forEach(b => b.classList.toggle('on', b.dataset.scr === scr));
     if (!noPush) history.pushState({ scr }, '', '#' + scr);
@@ -680,6 +788,8 @@
       <button class="menu-item" data-m="saved">📂 ${T('saved')}</button>
       <button class="menu-item" data-m="share">🔗 ${T('share')}</button>
       <button class="menu-item" data-m="tools">🛠 ${T('tools')}</button>
+      <button class="menu-item" data-m="backup">⬇ ${T('backup')}</button>
+      <button class="menu-item" data-m="restore">⬆ ${T('restore')}</button>
       <button class="menu-item" data-m="print">🖨 Print</button>`, body => {
       body.addEventListener('click', e => {
         const m = e.target.closest('[data-m]'); if (!m) return;
@@ -689,6 +799,8 @@
         if (k === 'saved') savedList();
         if (k === 'share') share();
         if (k === 'tools') toolsEditor();
+        if (k === 'backup') { closeSheet(); backup(); }
+        if (k === 'restore') { closeSheet(); $('#bkFile').click(); }
         if (k === 'print') { closeSheet(); setTimeout(() => window.print(), 200); }
       });
     });
@@ -715,6 +827,34 @@
         if (d) { list.splice(+d.dataset.d, 1); localStorage.setItem('bend.saved', JSON.stringify(list)); savedList(); }
       });
     });
+  }
+  // ---- backup / restore: all saved parts + tool library + current part in one JSON file ----
+  async function backup() {
+    const data = { app: 'bend-simulator', kind: 'backup', v: 1, at: new Date().toISOString(), lib: Tools.lib, saved: getSaved(), part: S.part };
+    const name = 'bend-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
+    try {
+      const file = new File([blob], name, { type: 'application/json' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); toast(T('bkSaved', { v: name })); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast(T('bkSaved', { v: name }));
+  }
+  async function restore(file) {
+    let d;
+    try { d = JSON.parse(await file.text()); } catch (e) { d = null; }
+    if (!d || d.app !== 'bend-simulator' || d.kind !== 'backup' || !Array.isArray(d.saved)) { toast(T('bkBad')); return; }
+    const hasLib = d.lib && Array.isArray(d.lib.punches) && Array.isArray(d.lib.dies);
+    if (!confirm(T('bkQ', { n: d.saved.length, lib: hasLib ? T('bkLib') : '' }))) return;
+    const cur = getSaved(), key = x => x.name + '|' + x.at;
+    const have = new Set(cur.map(key));
+    let n = 0;
+    for (const x of d.saved) if (x && x.part && x.part.edges && !have.has(key(x))) { cur.push(x); have.add(key(x)); n++; }
+    localStorage.setItem('bend.saved', JSON.stringify(cur));
+    if (hasLib) { Tools.setLib(d.lib, true); }
+    S.plan = null; derive(); renderPartAll();
+    toast(T('bkDone', { n }));
   }
   async function share() {
     const url = location.origin + location.pathname + '#p=' + btoa(unescape(encodeURIComponent(JSON.stringify(S.part))));
@@ -841,14 +981,28 @@
     S.part = loadPart();
     Model.EDGES.forEach(E => { if (!S.part.edges[E]) S.part.edges[E] = { fl: [], ext0: 0, ext1: 0 }; });
     renderStatic(); renderPartAll(); partEvents(); checkEvents(); simEvents();
+    $('#bkFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) restore(f); });
     $('#dxfFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importDXF(f); });
     window.addEventListener('dragover', e => e.preventDefault());
     window.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && /\.dxf$/i.test(f.name)) importDXF(f); });
     $('#stepsNav').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) go(b.dataset.scr); });
     $('#btnLang').addEventListener('click', () => { LANG = LANG === 'en' ? 'mn' : 'en'; localStorage.setItem('bend.lang', LANG); renderStatic(); renderPartAll(); if (S.screen === 'check') renderCheck(); if (S.screen === 'sim' && S.plan) { renderStepsList(); renderSetup(); renderToolPick(); renderStepCard(); drawSim(); } });
     $('#btnMenu').addEventListener('click', menu);
+    $('#busyCancel').addEventListener('click', () => { if (S._cancel) S._cancel(); });
     $('#sheetClose').addEventListener('click', closeSheet); $('#sheetBg').addEventListener('click', closeSheet);
-    window.addEventListener('popstate', e => { closeSheet(); go((e.state && e.state.scr) || 'part', true); });
+    window.addEventListener('popstate', e => {
+      closeSheet();
+      if (S.op) { exitOp(); return; }
+      go((e.state && e.state.scr) || 'part', true);
+    });
+    $('#btnOp').addEventListener('click', enterOp);
+    $('#opPanel').addEventListener('click', e => { const b = e.target.closest('[data-op]'); if (b) opAction(b.dataset.op); });
+    // swipe left/right on the operator panel
+    let sx = null;
+    $('#opPanel').addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
+    $('#opPanel').addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 70) opAction(dx < 0 ? 'next' : 'prev'); });
+    document.addEventListener('visibilitychange', updateWake);
+    document.addEventListener('fullscreenchange', () => { setTimeout(() => { if (S.screen === 'sim') drawSim(); }, 150); });
     history.replaceState({ scr: 'part' }, '', location.pathname);
     let rt = 0;
     window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (S.screen === 'part') updatePreview(); if (S.screen === 'check' && chkView) drawCheck(); if (S.screen === 'sim') drawSim(); }, 120); });

@@ -262,17 +262,35 @@ const Planner = (() => {
       }
       beam = nb;
     }
-    const best = beam[0];
-    // annotate
+    return finish(ops, beam[0].steps);
+  }
+
+  // annotate raw step results with handling and before/after angles
+  function finish(ops, raw) {
     let prevH = null, state = {};
-    const steps = best.steps.map((o, i) => {
+    const steps = raw.map((o, i) => {
       const h = handling(prevH, o.T0); prevH = h;
       const s = { ...o, idx: i, handling: h, before: Object.assign({}, state) };
-      state = Object.assign({}, state, { [o.op.bend.id]: o.op.target });
+      state = Object.assign({}, state, { [o.op.bend.id]: Math.max(state[o.op.bend.id] || 0, o.op.target) });
       s.after = Object.assign({}, state);
       return s;
     });
     return { steps, ok: steps.every(s => s.ok), ops, final: state };
+  }
+
+  // compact form of a plan (to pass between worker and page) and its replay
+  const compact = P => P.steps.map(s => ({ op: s.op.id, punch: s.punch.id, place: s.place }));
+  function replay(D, list) {
+    const ops = makeOps(D), raw = [];
+    let state = {};
+    for (const c of list) {
+      const op = ops.find(o => o.id === c.op);
+      if (!op) throw new Error('replay: unknown op ' + c.op);
+      const punch = Tools.lib.punches.find(p => p.id === c.punch) || op.bend.tool.punch;
+      raw.push(evalOp(D, op, state, punch, c.place));
+      state = Object.assign({}, state, { [op.bend.id]: Math.max(state[op.bend.id] || 0, op.target) });
+    }
+    return finish(ops, raw);
   }
 
   // ------ which tools can do this step (for the step card picker) ------
@@ -343,5 +361,5 @@ const Planner = (() => {
     return { ang, T: ps.T, geo: ps.geo, punchZ: pz + lift, g, phase: p < 0.18 ? 0 : p < 0.82 ? 1 : 2 };
   }
 
-  return { plan, animPose, xform, makeOps, zTip, toolOptions };
+  return { plan, animPose, xform, makeOps, zTip, toolOptions, compact, replay };
 })();
