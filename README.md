@@ -19,6 +19,13 @@ A press brake bending simulator for phones. It runs in the browser with no serve
 - **Production time** (Simulate): time per part and for the whole batch (quantity) including tool setups. Change the seconds for load, stroke, flip, setup… in Menu → Tools.
 - **Job card** (Menu → 🖨 Job card): one A4 sheet with 3D/front/top/side views with sizes, the flat blank, the step table (angle, program angle, X, R, tools/station, handling), tool setups, production time, notes, the part photo and a QR code that opens the part on another phone. *Print / PDF* uses the phone's print dialog (save as PDF there).
 - **Part library** (Menu → Save / Saved parts): customer, job number, quantity, notes and a photo of the real part. Search by any of them, *Copy* a part to make a variant, and tap *✓ Made* to record the last-made date.
+### Controller program
+- **Controller program** (Simulate → 🖥 *Controller program*, or Menu): one row per step with the **Y** ram depth, **X** backgauge, **R** finger height, **Z** finger positions, the target angle and the program angle (springback included), bend length, force, bend speed, slow-down point and opening, tools/station and handling.
+- **Y** is worked out from the die V, the inside radius and the program angle. It is also shown on the step card and in operator mode. When you correct an angle with *Learn*, the Y follows.
+- **Y as:** *Depth below die top* (default) or *Ram position*. For ram position, enter the controller's Y reading with the punch touching the die top and the punch + die height of that set. Other tool sets are corrected by their height. *X offset* shifts every X if the backgauge zero differs.
+- **Copy** (tab-separated, pastes into a spreadsheet), **CSV** download, or **Print** (A4 landscape) to type it into the controller.
+- The controller model on the LEK NCP175-40 is not known yet, so this is a generic table. Once the model is known (Delem, ESA, Cybelec…), a native program file can be added on top of the same data.
+
 ### More part shapes
 - **Tabs (partial flanges)** (edge card → *Tabs*): only parts of an edge get the flange. Give each tab a start and a width. All tabs on one edge share the same flange profile. The punch still covers the full width from the first to the last tab, the backgauge fingers are placed on the tabs, and the force uses only the tab length.
 - **Hem styles:** *Closed*, *Open* (closed onto a spacer of the gap thickness), *Teardrop* (round bulb, the edge touches the sheet) and *Rolled* (curl with a radius and an angle of 180–330°). The flat length follows the style, and each step tells you which spacer or tool to use.

@@ -378,6 +378,25 @@ textarea.txtin { height: auto; padding: 10px 12px; font-family: inherit; resize:
 .hole [data-herr]:not(:empty) { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #fffbeb; color: #92400e; font-size: 14px; line-height: 1.35; }
 .hole [data-herr]:not(:empty)::before { content: "⚠ "; }
 
+/* ---------- phase 5: controller program ---------- */
+.sim-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sim-btns .btn { min-width: 0; }
+.op-y b { color: #1d4ed8; }
+.cnc-tile b { color: #1d4ed8; }
+.jc-acts { display: flex; gap: 6px; }
+.jc-wide { max-width: 297mm; }
+.cnc-set { margin: 8px 0; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; }
+.cnc-set summary { font-weight: 700; cursor: pointer; }
+.cnc-set .row3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin-top: 8px; }
+.cnc-set label { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; font-size: 12px; font-weight: 700; color: #475569; }
+.cnc-set .num { height: 44px; font-size: 17px; }
+.cnc-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.cnc-tab { min-width: 640px; }
+.cnc-tab td.y b { font-size: 14px; color: #1d4ed8; }
+.cnc-note { font-size: 11px; color: #4b5563; margin: 6px 0; }
+@page wide { size: A4 landscape; margin: 8mm; }
+@media print { .jc-wide { page: wide; max-width: none; } .noprint { display: none !important; } .cnc-tab { min-width: 0; } }
+
 </style>
 </head>
 <body>
@@ -456,7 +475,7 @@ textarea.txtin { height: auto; padding: 10px 12px; font-family: inherit; resize:
       <input type="range" id="pSlider" min="0" max="1000" value="0">
       <button class="pbtn small" id="pSpeed">1×</button>
     </div>
-    <button class="btn big op-enter" id="btnOp">⛶ <span data-t="opMode"></span></button>
+    <div class="sim-btns"><button class="btn big op-enter" id="btnOp">⛶ <span data-t="opMode"></span></button><button class="btn big cnc-enter" id="btnCnc">🖥 <span data-t="cnc"></span></button></div>
     <div class="op-panel" id="opPanel"></div>
     <div class="card step-card" id="stepCard"></div>
     <div class="card"><div class="lbl" data-t="setup"></div><div id="setupList"></div></div>
@@ -627,6 +646,13 @@ const I18N = {
     i_hemSpacer: 'Close onto a {v} mm spacer', i_rollTool: 'Curl R{v}: use a curling tool or bump in small steps', i_tearTool: 'Close onto a {v} mm spacer (bulb)',
     w_noOffsetTool: 'joggle needs an offset tool (none in the tool list)', w_holeNear: 'only {v} mm from the {e} {i} bend — keep at least {min} mm (2t + r) or it will distort', w_holeOut: 'is outside the face or on a tab gap', w_cutSkip: 'Corner cut {v} could not be drawn',
     e_tabOut: 'A tab is outside the edge (edge is {v} mm)', e_cutBig: 'Corner cut {v} is too big for the base',
+    cnc: 'Controller program', cncY: 'Y', cncYDepth: 'Y depth', cncYAbs: 'Y (ram)', cncMode: 'Y as', cncModeDepth: 'Depth below die top', cncModeAbs: 'Ram position',
+    cncY0: 'Y with punch on die top', cncH0: 'Punch + die height then', cncXoff: 'X offset', cncSpeed: 'Bend speed mm/s', cncMute: 'Slow-down above sheet', cncOpen: 'Open above die',
+    cncSettings: 'Settings', cncCopy: 'Copy', cncCopied: 'Copied — paste it anywhere', cncDl: 'Saved {v}', cncSpeedH: 'mm/s', cncMuteH: 'Slow / Open',
+    cncProgAng: 'Program angle', cncRoll: 'by hand', cncJog: 'offset tool shut', cncStack: 'stack {v} mm',
+    cncDepthHint: 'Y depth = how far the punch tip goes below the top of the die. Negative = it stays above the die (hem flattening on the spacer). Slow-down and Open are heights above the die top (shown negative).',
+    cncAbsHint: 'Ram position = your reading with the punch touching the die top (no sheet) + depth. Measure it once with a tool set of the height given; other tool sets are corrected by their punch + die height.',
+    cncNote: 'Y is worked out from the V opening, the radius and the program angle (springback included). Check the first part and correct the angle with “Learn” — the Y follows. X = backgauge from the bend line, R = finger height, Z = finger positions from the bend centre, L = bend length, t = force.',
     tStd: 'Normal', tHem: 'Hem', tRadius: 'Radius', gap: 'Hem gap (0 = closed)', radius: 'Radius',
     hemLen: 'Hem length (mm)', ext: 'Flange width adjust (mm)', ext0: 'Start', ext1: 'End', extHint: '+ longer, − shorter (corner relief / overlap)',
     dirHint: 'Up = bends toward the top (film) side of the previous face',
@@ -737,6 +763,13 @@ const I18N = {
     i_hemSpacer: '{v} мм жийргэвч дээр дар', i_rollTool: 'R{v} ороолт: ороох хутга эсвэл жижиг алхмаар цохи', i_tearTool: '{v} мм жийргэвч дээр дар (бөмбөлөг)',
     w_noOffsetTool: 'шилжүүлэгт тусгай хутга хэрэгтэй (жагсаалтад алга)', w_holeNear: '{e} {i} нугалаанаас ердөө {v} мм — дор хаяж {min} мм (2t + r) байлга, эс бөгөөс гажина', w_holeOut: 'гадаргуугаас гадуур эсвэл хэлтэрхийн завсарт байна', w_cutSkip: '{v} буланг зурж чадсангүй',
     e_tabOut: 'Хэлтэрхий ирмэгээс гадуур (ирмэг {v} мм)', e_cutBig: '{v} булангийн тайралт сууринд хэт том',
+    cnc: 'Удирдлагын программ', cncY: 'Y', cncYDepth: 'Y гүн', cncYAbs: 'Y (ram)', cncMode: 'Y хэлбэр', cncModeDepth: 'Матрицын дээрээс гүн', cncModeAbs: 'Рамын байрлал',
+    cncY0: 'Пуансон матрицад хүрэх үеийн Y', cncH0: 'Тэр үеийн пуансон + матрицын өндөр', cncXoff: 'X засвар', cncSpeed: 'Нугалах хурд мм/с', cncMute: 'Хавтангаас дээш удаашрах', cncOpen: 'Матрицаас дээш нээлт',
+    cncSettings: 'Тохиргоо', cncCopy: 'Хуулах', cncCopied: 'Хуулсан — хүссэн газраа буулга', cncDl: '{v} хадгаллаа', cncSpeedH: 'мм/с', cncMuteH: 'Удаан / Нээлт',
+    cncProgAng: 'Программын өнцөг', cncRoll: 'гараар', cncJog: 'тусгай хутга хаагдана', cncStack: 'давхар {v} мм',
+    cncDepthHint: 'Y гүн = пуансоны үзүүр матрицын дээд талаас хэр доош орох. Хасах = матрицаас дээш үлдэнэ (жийргэвч дээр дугтуй дарах). Удаашрах ба Нээлт нь матрицаас дээших өндөр (хасахаар).',
+    cncAbsHint: 'Рамын байрлал = пуансон матрицад хүрэх үеийн (хавтангүй) заалт + гүн. Нэг удаа заасан өндөртэй хутгаар хэмж; бусад хутганы өндрийн зөрүүг автоматаар засна.',
+    cncNote: 'Y-г V нээлт, радиус, программын өнцгөөс (буцалт орсон) тооцов. Эхний эдийг шалгаж, өнцгийг «Сурга»-аар засна — Y дагаж өөрчлөгдөнө. X = нугалааны шугамаас арын зогсоол, R = хурууны өндөр, Z = нугалааны төвөөс хурууны байрлал, L = нугалах урт, t = хүч.',
     tStd: 'Энгийн', tHem: 'Дугтуй', tRadius: 'Радиус', gap: 'Дугтуйн зай (0 = битүү)', radius: 'Радиус',
     hemLen: 'Дугтуйн урт (мм)', ext: 'Нугалааны өргөн засвар (мм)', ext0: 'Эхлэл', ext1: 'Төгсгөл', extHint: '+ урт, − богино (булан)',
     dirHint: 'Дээш = өмнөх хавтгайн дээд (хальстай) тал руу',
@@ -866,7 +899,7 @@ const Tools = (() => {
       stainless: { uts: 650, air: 0.21, rho: 7.93, sb: 3 },
       aluminum: { uts: 230, air: 0.14, rho: 2.7, sb: 2 },
     },
-    prefs: { kOverride: null, punchPref: 'auto', diePref: 'auto', tLoad: 5, tPos: 2, tStroke: 3, tFlip: 4, tTurn: 3, tUnload: 3, tSetup: 240, tWalk: 3 },
+    prefs: { kOverride: null, punchPref: 'auto', diePref: 'auto', tLoad: 5, tPos: 2, tStroke: 3, tFlip: 4, tTurn: 3, tUnload: 3, tSetup: 240, tWalk: 3, cncYMode: 'depth', cncY0: 0, cncH0: 115, cncSpeed: 10, cncMute: 5, cncOpen: 50, cncXoff: 0 },
   };
 
   // bring an older saved library up to the current version (keeps the user's edits); null if unusable
@@ -3033,6 +3066,67 @@ if (typeof module !== 'undefined') module.exports = QR;
 
 </script>
 <script>
+// Controller program: one row per step with Y (ram depth), X, R, Z fingers, angle, tonnage, speeds.
+// Generic table for typing into the press brake controller or importing as CSV.
+const CNC = (() => {
+  const r2 = v => Math.round(v * 100) / 100, r1 = v => Math.round(v * 10) / 10;
+
+  const prefs = () => Object.assign({ cncYMode: 'depth', cncY0: 0, cncH0: 115, cncSpeed: 10, cncMute: 5, cncOpen: 50, cncXoff: 0 }, Tools.lib.prefs);
+
+  // Y depth = how far the punch tip goes below the die top (mm, + = into the V, − = stays above the die)
+  function depthOf(D, st, part) {
+    const b = st.op.bend, t = D.t, k = st.op.kind;
+    if (k === 'jog') return { depth: -t, kind: 'jog' };
+    if (k === 'close') {
+      const hs = Model.hemStyle(b.fl || {});
+      if (hs === 'roll') return { depth: null, kind: 'roll' };
+      const stack = hs === 'tear' ? 2 * t + (+b.fl.bulb || 2 * t) : hs === 'open' ? 2 * t + (+b.fl.gap || 0) : 2 * t;
+      return { depth: -stack, kind: 'close', stack };
+    }
+    const sbi = b.type === 'std' ? Model.springback(part, b, st.die.id, st.punch.id) : { sb: 0 };
+    const g = Math.min(st.op.target + (sbi.sb || 0), 178); // bend angle the punch must reach
+    return { depth: -Planner.zTip(b, st.die, g, t), kind: 'bend', sb: sbi.sb || 0, progG: g };
+  }
+
+  function program(D, plan, part) {
+    const p = prefs(), t = D.t;
+    const rows = plan.steps.map(st => {
+      const b = st.op.bend, k = st.op.kind, d = depthOf(D, st, part);
+      const incl = k === 'close' ? 0 : 180 - st.op.target;
+      const prog = d.kind === 'bend' ? 180 - d.progG : null;
+      const H = (+st.punch.height || 0) + (+st.die.height || 0);
+      const yAbs = d.depth == null ? null : +p.cncY0 + d.depth + (+p.cncH0 - H);
+      const ch = D.chains[b.edge];
+      return {
+        n: st.idx + 1, id: st.op.id, kind: k, edge: b.edge, fi: b.fi, sign: b.sign,
+        angle: k === 'close' ? null : r1(incl), prog: prog == null ? null : r1(prog), sb: r1(d.sb || 0),
+        depth: d.depth == null ? null : r2(d.depth), y: yAbs == null ? null : r2(p.cncYMode === 'abs' ? yAbs : d.depth),
+        mute: r2(-(t + +p.cncMute)), open: r2(-(+p.cncOpen)),
+        x: k === 'close' || st.gauge == null ? null : r2(st.gauge + +p.cncXoff), r: k === 'close' ? null : r1(st.R || 0),
+        z: k === 'close' ? [] : (st.fingers || []).map(r1),
+        len: r1(ch ? ch.blen : 0), force: r1(st.force || 0), speed: +p.cncSpeed,
+        punch: st.punch.name, die: st.die.name, V: st.die.V, station: st.station != null && st.station >= 0 ? st.station + 1 : null,
+        handling: st.handling || {}, ok: st.ok, hem: k === 'close' ? Model.hemStyle(b.fl || {}) : null, stack: d.stack ? r2(d.stack) : null,
+      };
+    });
+    return { rows, t, material: part.material, mode: p.cncYMode, prefs: p };
+  }
+
+  const COLS = ['n', 'bend', 'dir', 'angle', 'prog', 'y', 'x', 'r', 'z1', 'z2', 'len', 'force', 'speed', 'mute', 'open', 'punch', 'die', 'station', 'action'];
+  // CSV with '.' decimals; label(row) and action(row) are supplied by the app (translated text)
+  function csv(prog, label, action) {
+    const q = v => { const s = v == null ? '' : String(v); return /[",;\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const head = COLS.map(c => c === 'y' ? (prog.mode === 'abs' ? 'y_abs' : 'y_depth') : c);
+    const lines = prog.rows.map(r => [r.n, label(r), r.sign > 0 ? 'up' : 'down', r.angle, r.prog, r.y, r.x, r.r, r.z[0], r.z[1], r.len, r.force, r.speed, r.mute, r.open, r.punch, r.die, r.station, action(r)].map(q).join(','));
+    return [head.join(','), ...lines].join('\r\n') + '\r\n';
+  }
+
+  return { program, depthOf, csv, COLS };
+})();
+if (typeof module !== 'undefined') module.exports = CNC;
+
+</script>
+<script>
 /* UI controller: hand input -> check (3 views + dims) -> simulate (sequence animation) */
 'use strict';
 (() => {
@@ -3685,6 +3779,7 @@ if (typeof module !== 'undefined') module.exports = QR;
       <div class="op-main">
         <div class="op-ang ${b.sign > 0 ? 'up' : 'down'}"><b>${angLabel(st)}</b><span>${b.sign > 0 ? '↑ ' + T('up') : '↓ ' + T('down')}</span>${sb ? `<small>${sbText(incl, sbi)}</small>` : ''}</div>
         ${st.op.kind !== 'close' ? `<div class="op-x"><small>X</small><b>${f1(st.gauge)}</b><span>mm</span>${st.R > 0.5 ? `<em>R ${f1(st.R)}</em>` : ''}</div>` : ''}
+        ${(() => { const r = cncRow(st); return `<div class="op-x op-y"><small>${T('cncY')}</small><b>${yText(r)}</b><span>${r.y == null ? '' : 'mm'}</span></div>`; })()}
       </div>
       ${st.op.kind !== 'close' && st.fingers ? `<div class="op-fing">${gaugeText(st)}</div>` : ''}
       ${sbi ? measHtml(incl, sb) : ''}
@@ -3770,6 +3865,7 @@ if (typeof module !== 'undefined') module.exports = QR;
         <span class="hint">L ${f1(S.D.chains[b.edge].len)} mm</span></div>
       <div class="tile-grid">
         ${st.op.kind !== 'close' ? `<div class="tile gauge wide"><small>${T('gauge')}</small><b>${f1(st.gauge)} mm</b><i>${st.place === 'front' ? T('flangeFront') : T('flangeBack')}</i><i>${gaugeText(st)}</i></div>` : ''}
+        ${cncTile(st)}
         ${st.station != null && st.station >= 0 ? `<div class="tile wide st-tile"><small>${T('station')}</small><b>${st.station + 1}</b><i>${stationPos(st.station)}</i></div>` : ''}
         <div class="tile"><small>${T('punch')}</small><b>${esc(st.punch.name)}</b><i>${esc(segText(st.punchSegs))}</i></div>
         <div class="tile"><small>${T('die')}</small><b>${esc(st.die.name)}</b><i>${esc(segText(st.dieSegs))}</i></div>
@@ -4103,7 +4199,8 @@ if (typeof module !== 'undefined') module.exports = QR;
       <button class="menu-item" data-m="tools">🛠 ${T('tools')}</button>
       <button class="menu-item" data-m="backup">⬇ ${T('backup')}</button>
       <button class="menu-item" data-m="restore">⬆ ${T('restore')}</button>
-      <button class="menu-item" data-m="print">🖨 ${T('jobCard')}</button>`, body => {
+      <button class="menu-item" data-m="print">🖨 ${T('jobCard')}</button>
+      <button class="menu-item" data-m="cnc">🖥 ${T('cnc')}</button>`, body => {
       body.addEventListener('click', e => {
         const m = e.target.closest('[data-m]'); if (!m) return;
         const k = m.dataset.m;
@@ -4116,6 +4213,7 @@ if (typeof module !== 'undefined') module.exports = QR;
         if (k === 'backup') { closeSheet(); backup(); }
         if (k === 'restore') { closeSheet(); $('#bkFile').click(); }
         if (k === 'print') { closeSheet(); jobCard(); }
+        if (k === 'cnc') { closeSheet(); cncSheet(); }
       });
     });
   }
@@ -4198,6 +4296,66 @@ if (typeof module !== 'undefined') module.exports = QR;
     history.pushState({ jc: 1 }, '', '#card');
     $('#jcClose').onclick = () => history.back();
     $('#jcPrint').onclick = () => window.print();
+  }
+  // ---- controller program: Y, X, R, Z, angle, force and speeds per step ----
+  const f2 = v => (Math.round(v * 100) / 100).toFixed(2);
+  const cncRow = st => CNC.program(S.D, { steps: [st] }, S.part).rows[0];
+  const yText = r => r.y == null ? T('cncRoll') : f2(r.y);
+  function cncTile(st) {
+    const r = cncRow(st);
+    const sub = r.kind === 'close' ? T('cncStack', { v: f2(r.stack || 0) }) : r.kind === 'jog' ? T('cncJog') : r.prog != null ? T('cncProgAng') + ' ' + f1(r.prog) + '°' : '';
+    return `<div class="tile wide cnc-tile"><small>${T(r.y != null && Tools.lib.prefs.cncYMode === 'abs' ? 'cncYAbs' : 'cncYDepth')}</small><b>${yText(r)}${r.y == null ? '' : ' mm'}</b><i>${esc(sub)}</i></div>`;
+  }
+  const cncAction = r => handText({ handling: r.handling, idx: r.n - 1 }).join(', ');
+  async function cncSheet() {
+    if (!(S.D && !S.D.errors.length)) { toast(T('fixFirst')); return; }
+    await ensurePlan(); if (!S.plan) return;
+    const el = $('#jobCard');
+    const draw = () => {
+      const P = S.plan, part = S.part, D = S.D, pr = Tools.lib.prefs;
+      const prog = CNC.program(D, P, part);
+      const label = r => opTitle(P.steps[r.n - 1]);
+      const cell = v => v == null || v === '' ? '—' : v;
+      const rows = prog.rows.map(r => `<tr class="${r.ok ? '' : 'bad'}"><td><b>${r.n}</b></td><td>${esc(label(r))}<br><small>${r.sign > 0 ? '↑ ' + T('up') : '↓ ' + T('down')}</small></td>
+        <td><b>${r.kind === 'close' ? 'HEM' : r.kind === 'jog' ? 'JOG' : f1(r.angle) + '°'}</b>${r.prog != null && r.sb ? `<br><small>${T('prog')} ${f1(r.prog)}°</small>` : ''}</td>
+        <td class="y"><b>${yText(r)}</b>${r.kind === 'close' ? `<br><small>${T('cncStack', { v: f2(r.stack || 0) })}</small>` : r.kind === 'jog' ? `<br><small>${T('cncJog')}</small>` : ''}</td>
+        <td><b>${cell(r.x == null ? null : f1(r.x))}</b></td><td>${cell(r.r == null ? null : f1(r.r))}</td>
+        <td>${r.z.length ? r.z.map(z => (z >= 0 ? '+' : '−') + f1(Math.abs(z))).join('<br>') : '—'}</td>
+        <td>${f1(r.len)}</td><td>${f1(r.force)}</td><td>${r.speed}</td><td>${f2(r.mute)}<br>${f2(r.open)}</td>
+        <td>${r.station ? `<b>${T('station')} ${r.station}</b><br>` : ''}${esc(shortName(r.punch))} / ${esc(r.die)}</td><td>${esc(cncAction(r))}</td></tr>`).join('');
+      const inp = (k, v) => `<input class="num" type="text" inputmode="decimal" data-cnc="${k}" value="${esc(String(v))}">`;
+      el.innerHTML = `<div class="jc-bar"><button class="btn" id="jcClose">✕ ${T('close')}</button><span class="jc-acts"><button class="btn" id="cncCopy">⧉ ${T('cncCopy')}</button><button class="btn" id="cncCsv">⬇ CSV</button><button class="btn primary" id="jcPrint">🖨</button></span></div>
+        <div class="jc-page jc-wide">
+          <header class="jc-head"><div class="jc-title"><h1>🖥 ${T('cnc')} — ${esc(part.name || T('app'))}</h1>
+            <div class="jc-kv"><div><small>${T('material')}</small><b>${esc(T(part.material) + ' ' + part.t + ' mm')}</b></div><div><small>${T('blank')}</small><b>${f1(D.flat.w)} × ${f1(D.flat.h)} mm</b></div>
+              <div><small>${T('steps')}</small><b>${P.steps.length}</b></div><div><small>${T('cncMode')}</small><b>${T(prog.mode === 'abs' ? 'cncModeAbs' : 'cncModeDepth')}</b></div><div><small>${T('date')}</small><b>${new Date().toLocaleDateString()}</b></div></div></div></header>
+          <details class="cnc-set noprint"><summary>⚙ ${T('cncSettings')}</summary>
+            <div class="seg" style="margin-top:8px"><button class="${prog.mode !== 'abs' ? 'on' : ''}" data-cmode="depth">${T('cncModeDepth')}</button><button class="${prog.mode === 'abs' ? 'on' : ''}" data-cmode="abs">${T('cncModeAbs')}</button></div>
+            <div class="row3">${prog.mode === 'abs' ? `<label>${T('cncY0')}${inp('cncY0', pr.cncY0)}</label><label>${T('cncH0')}${inp('cncH0', pr.cncH0)}</label>` : ''}<label>${T('cncXoff')}${inp('cncXoff', pr.cncXoff)}</label></div>
+            <div class="row3"><label>${T('cncSpeed')}${inp('cncSpeed', pr.cncSpeed)}</label><label>${T('cncMute')}${inp('cncMute', pr.cncMute)}</label><label>${T('cncOpen')}${inp('cncOpen', pr.cncOpen)}</label></div>
+            <p class="hint">${T(prog.mode === 'abs' ? 'cncAbsHint' : 'cncDepthHint')}</p></details>
+          <div class="cnc-scroll"><table class="jc-steps cnc-tab"><thead><tr><th>#</th><th>${T('jcBend')}</th><th>${T('jcAngle')}</th><th>${T(prog.mode === 'abs' ? 'cncYAbs' : 'cncYDepth')}</th><th>X</th><th>R</th><th>Z</th><th>L</th><th>${T('t')}</th><th>${T('cncSpeedH')}</th><th>${T('cncMuteH')}</th><th>${T('jcTool')}</th><th>${T('jcHand')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+          <p class="cnc-note">${T('cncNote')}</p>
+          <footer>${T('app')} · LEK NCP175-40 · ${new Date().toLocaleString()}</footer>
+        </div>`;
+      $('#jcClose').onclick = () => history.back();
+      $('#jcPrint').onclick = () => window.print();
+      const text = () => {
+        const head = ['#', T('jcBend'), T('jcAngle'), T('prog'), 'Y', 'X', 'R', 'Z1', 'Z2', 'L', T('t'), T('jcTool'), T('jcHand')];
+        return [head.join('\t'), ...prog.rows.map(r => [r.n, label(r), r.angle ?? (r.kind === 'close' ? 'HEM' : 'JOG'), r.prog ?? '', r.y == null ? T('cncRoll') : f2(r.y), r.x == null ? '' : f1(r.x), r.r ?? '', r.z[0] ?? '', r.z[1] ?? '', r.len, r.force, r.punch + ' / ' + r.die, cncAction(r)].join('\t'))].join('\n');
+      };
+      $('#cncCopy').onclick = async () => { try { await navigator.clipboard.writeText(text()); toast(T('cncCopied')); } catch (e) { toast('✕'); } };
+      $('#cncCsv').onclick = () => {
+        const name = (part.name || 'part').replace(/[^\w\-]+/g, '_') + '-program.csv';
+        const blob = new Blob(['\ufeff' + CNC.csv(prog, label, cncAction)], { type: 'text/csv' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast(T('cncDl', { v: name }));
+      };
+      el.querySelectorAll('[data-cmode]').forEach(b => b.onclick = () => { Tools.lib.prefs.cncYMode = b.dataset.cmode; Tools.save(); draw(); el.querySelector('.cnc-set').open = true; });
+      el.querySelectorAll('[data-cnc]').forEach(i => i.onchange = () => { const v = parseFloat(String(i.value).replace(',', '.')); if (isFinite(v)) { Tools.lib.prefs[i.dataset.cnc] = v; Tools.save(); } draw(); el.querySelector('.cnc-set').open = true; });
+    };
+    draw();
+    if (el.hidden) { el.hidden = false; document.body.classList.add('jc'); history.pushState({ jc: 1 }, '', '#program'); }
   }
   function closeJobCard() { const el = $('#jobCard'); if (el && !el.hidden) { el.hidden = true; el.innerHTML = ''; document.body.classList.remove('jc'); } }
   // ---- part library: name, customer, job no, quantity, notes, photo, last made ----
@@ -4555,6 +4713,7 @@ if (typeof module !== 'undefined') module.exports = QR;
       go((e.state && e.state.scr) || 'part', true);
     });
     $('#btnOp').addEventListener('click', enterOp);
+    $('#btnCnc').addEventListener('click', cncSheet);
     $('#opPanel').addEventListener('click', e => { const b = e.target.closest('[data-op]'); if (b) opAction(b.dataset.op); });
     // swipe left/right on the operator panel
     let sx = null;
@@ -4729,7 +4888,7 @@ const Tools = (() => {
       stainless: { uts: 650, air: 0.21, rho: 7.93, sb: 3 },
       aluminum: { uts: 230, air: 0.14, rho: 2.7, sb: 2 },
     },
-    prefs: { kOverride: null, punchPref: 'auto', diePref: 'auto', tLoad: 5, tPos: 2, tStroke: 3, tFlip: 4, tTurn: 3, tUnload: 3, tSetup: 240, tWalk: 3 },
+    prefs: { kOverride: null, punchPref: 'auto', diePref: 'auto', tLoad: 5, tPos: 2, tStroke: 3, tFlip: 4, tTurn: 3, tUnload: 3, tSetup: 240, tWalk: 3, cncYMode: 'depth', cncY0: 0, cncH0: 115, cncSpeed: 10, cncMute: 5, cncOpen: 50, cncXoff: 0 },
   };
 
   // bring an older saved library up to the current version (keeps the user's edits); null if unusable

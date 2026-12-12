@@ -650,6 +650,7 @@
       <div class="op-main">
         <div class="op-ang ${b.sign > 0 ? 'up' : 'down'}"><b>${angLabel(st)}</b><span>${b.sign > 0 ? '↑ ' + T('up') : '↓ ' + T('down')}</span>${sb ? `<small>${sbText(incl, sbi)}</small>` : ''}</div>
         ${st.op.kind !== 'close' ? `<div class="op-x"><small>X</small><b>${f1(st.gauge)}</b><span>mm</span>${st.R > 0.5 ? `<em>R ${f1(st.R)}</em>` : ''}</div>` : ''}
+        ${(() => { const r = cncRow(st); return `<div class="op-x op-y"><small>${T('cncY')}</small><b>${yText(r)}</b><span>${r.y == null ? '' : 'mm'}</span></div>`; })()}
       </div>
       ${st.op.kind !== 'close' && st.fingers ? `<div class="op-fing">${gaugeText(st)}</div>` : ''}
       ${sbi ? measHtml(incl, sb) : ''}
@@ -735,6 +736,7 @@
         <span class="hint">L ${f1(S.D.chains[b.edge].len)} mm</span></div>
       <div class="tile-grid">
         ${st.op.kind !== 'close' ? `<div class="tile gauge wide"><small>${T('gauge')}</small><b>${f1(st.gauge)} mm</b><i>${st.place === 'front' ? T('flangeFront') : T('flangeBack')}</i><i>${gaugeText(st)}</i></div>` : ''}
+        ${cncTile(st)}
         ${st.station != null && st.station >= 0 ? `<div class="tile wide st-tile"><small>${T('station')}</small><b>${st.station + 1}</b><i>${stationPos(st.station)}</i></div>` : ''}
         <div class="tile"><small>${T('punch')}</small><b>${esc(st.punch.name)}</b><i>${esc(segText(st.punchSegs))}</i></div>
         <div class="tile"><small>${T('die')}</small><b>${esc(st.die.name)}</b><i>${esc(segText(st.dieSegs))}</i></div>
@@ -1068,7 +1070,8 @@
       <button class="menu-item" data-m="tools">🛠 ${T('tools')}</button>
       <button class="menu-item" data-m="backup">⬇ ${T('backup')}</button>
       <button class="menu-item" data-m="restore">⬆ ${T('restore')}</button>
-      <button class="menu-item" data-m="print">🖨 ${T('jobCard')}</button>`, body => {
+      <button class="menu-item" data-m="print">🖨 ${T('jobCard')}</button>
+      <button class="menu-item" data-m="cnc">🖥 ${T('cnc')}</button>`, body => {
       body.addEventListener('click', e => {
         const m = e.target.closest('[data-m]'); if (!m) return;
         const k = m.dataset.m;
@@ -1081,6 +1084,7 @@
         if (k === 'backup') { closeSheet(); backup(); }
         if (k === 'restore') { closeSheet(); $('#bkFile').click(); }
         if (k === 'print') { closeSheet(); jobCard(); }
+        if (k === 'cnc') { closeSheet(); cncSheet(); }
       });
     });
   }
@@ -1163,6 +1167,66 @@
     history.pushState({ jc: 1 }, '', '#card');
     $('#jcClose').onclick = () => history.back();
     $('#jcPrint').onclick = () => window.print();
+  }
+  // ---- controller program: Y, X, R, Z, angle, force and speeds per step ----
+  const f2 = v => (Math.round(v * 100) / 100).toFixed(2);
+  const cncRow = st => CNC.program(S.D, { steps: [st] }, S.part).rows[0];
+  const yText = r => r.y == null ? T('cncRoll') : f2(r.y);
+  function cncTile(st) {
+    const r = cncRow(st);
+    const sub = r.kind === 'close' ? T('cncStack', { v: f2(r.stack || 0) }) : r.kind === 'jog' ? T('cncJog') : r.prog != null ? T('cncProgAng') + ' ' + f1(r.prog) + '°' : '';
+    return `<div class="tile wide cnc-tile"><small>${T(r.y != null && Tools.lib.prefs.cncYMode === 'abs' ? 'cncYAbs' : 'cncYDepth')}</small><b>${yText(r)}${r.y == null ? '' : ' mm'}</b><i>${esc(sub)}</i></div>`;
+  }
+  const cncAction = r => handText({ handling: r.handling, idx: r.n - 1 }).join(', ');
+  async function cncSheet() {
+    if (!(S.D && !S.D.errors.length)) { toast(T('fixFirst')); return; }
+    await ensurePlan(); if (!S.plan) return;
+    const el = $('#jobCard');
+    const draw = () => {
+      const P = S.plan, part = S.part, D = S.D, pr = Tools.lib.prefs;
+      const prog = CNC.program(D, P, part);
+      const label = r => opTitle(P.steps[r.n - 1]);
+      const cell = v => v == null || v === '' ? '—' : v;
+      const rows = prog.rows.map(r => `<tr class="${r.ok ? '' : 'bad'}"><td><b>${r.n}</b></td><td>${esc(label(r))}<br><small>${r.sign > 0 ? '↑ ' + T('up') : '↓ ' + T('down')}</small></td>
+        <td><b>${r.kind === 'close' ? 'HEM' : r.kind === 'jog' ? 'JOG' : f1(r.angle) + '°'}</b>${r.prog != null && r.sb ? `<br><small>${T('prog')} ${f1(r.prog)}°</small>` : ''}</td>
+        <td class="y"><b>${yText(r)}</b>${r.kind === 'close' ? `<br><small>${T('cncStack', { v: f2(r.stack || 0) })}</small>` : r.kind === 'jog' ? `<br><small>${T('cncJog')}</small>` : ''}</td>
+        <td><b>${cell(r.x == null ? null : f1(r.x))}</b></td><td>${cell(r.r == null ? null : f1(r.r))}</td>
+        <td>${r.z.length ? r.z.map(z => (z >= 0 ? '+' : '−') + f1(Math.abs(z))).join('<br>') : '—'}</td>
+        <td>${f1(r.len)}</td><td>${f1(r.force)}</td><td>${r.speed}</td><td>${f2(r.mute)}<br>${f2(r.open)}</td>
+        <td>${r.station ? `<b>${T('station')} ${r.station}</b><br>` : ''}${esc(shortName(r.punch))} / ${esc(r.die)}</td><td>${esc(cncAction(r))}</td></tr>`).join('');
+      const inp = (k, v) => `<input class="num" type="text" inputmode="decimal" data-cnc="${k}" value="${esc(String(v))}">`;
+      el.innerHTML = `<div class="jc-bar"><button class="btn" id="jcClose">✕ ${T('close')}</button><span class="jc-acts"><button class="btn" id="cncCopy">⧉ ${T('cncCopy')}</button><button class="btn" id="cncCsv">⬇ CSV</button><button class="btn primary" id="jcPrint">🖨</button></span></div>
+        <div class="jc-page jc-wide">
+          <header class="jc-head"><div class="jc-title"><h1>🖥 ${T('cnc')} — ${esc(part.name || T('app'))}</h1>
+            <div class="jc-kv"><div><small>${T('material')}</small><b>${esc(T(part.material) + ' ' + part.t + ' mm')}</b></div><div><small>${T('blank')}</small><b>${f1(D.flat.w)} × ${f1(D.flat.h)} mm</b></div>
+              <div><small>${T('steps')}</small><b>${P.steps.length}</b></div><div><small>${T('cncMode')}</small><b>${T(prog.mode === 'abs' ? 'cncModeAbs' : 'cncModeDepth')}</b></div><div><small>${T('date')}</small><b>${new Date().toLocaleDateString()}</b></div></div></div></header>
+          <details class="cnc-set noprint"><summary>⚙ ${T('cncSettings')}</summary>
+            <div class="seg" style="margin-top:8px"><button class="${prog.mode !== 'abs' ? 'on' : ''}" data-cmode="depth">${T('cncModeDepth')}</button><button class="${prog.mode === 'abs' ? 'on' : ''}" data-cmode="abs">${T('cncModeAbs')}</button></div>
+            <div class="row3">${prog.mode === 'abs' ? `<label>${T('cncY0')}${inp('cncY0', pr.cncY0)}</label><label>${T('cncH0')}${inp('cncH0', pr.cncH0)}</label>` : ''}<label>${T('cncXoff')}${inp('cncXoff', pr.cncXoff)}</label></div>
+            <div class="row3"><label>${T('cncSpeed')}${inp('cncSpeed', pr.cncSpeed)}</label><label>${T('cncMute')}${inp('cncMute', pr.cncMute)}</label><label>${T('cncOpen')}${inp('cncOpen', pr.cncOpen)}</label></div>
+            <p class="hint">${T(prog.mode === 'abs' ? 'cncAbsHint' : 'cncDepthHint')}</p></details>
+          <div class="cnc-scroll"><table class="jc-steps cnc-tab"><thead><tr><th>#</th><th>${T('jcBend')}</th><th>${T('jcAngle')}</th><th>${T(prog.mode === 'abs' ? 'cncYAbs' : 'cncYDepth')}</th><th>X</th><th>R</th><th>Z</th><th>L</th><th>${T('t')}</th><th>${T('cncSpeedH')}</th><th>${T('cncMuteH')}</th><th>${T('jcTool')}</th><th>${T('jcHand')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+          <p class="cnc-note">${T('cncNote')}</p>
+          <footer>${T('app')} · LEK NCP175-40 · ${new Date().toLocaleString()}</footer>
+        </div>`;
+      $('#jcClose').onclick = () => history.back();
+      $('#jcPrint').onclick = () => window.print();
+      const text = () => {
+        const head = ['#', T('jcBend'), T('jcAngle'), T('prog'), 'Y', 'X', 'R', 'Z1', 'Z2', 'L', T('t'), T('jcTool'), T('jcHand')];
+        return [head.join('\t'), ...prog.rows.map(r => [r.n, label(r), r.angle ?? (r.kind === 'close' ? 'HEM' : 'JOG'), r.prog ?? '', r.y == null ? T('cncRoll') : f2(r.y), r.x == null ? '' : f1(r.x), r.r ?? '', r.z[0] ?? '', r.z[1] ?? '', r.len, r.force, r.punch + ' / ' + r.die, cncAction(r)].join('\t'))].join('\n');
+      };
+      $('#cncCopy').onclick = async () => { try { await navigator.clipboard.writeText(text()); toast(T('cncCopied')); } catch (e) { toast('✕'); } };
+      $('#cncCsv').onclick = () => {
+        const name = (part.name || 'part').replace(/[^\w\-]+/g, '_') + '-program.csv';
+        const blob = new Blob(['\ufeff' + CNC.csv(prog, label, cncAction)], { type: 'text/csv' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast(T('cncDl', { v: name }));
+      };
+      el.querySelectorAll('[data-cmode]').forEach(b => b.onclick = () => { Tools.lib.prefs.cncYMode = b.dataset.cmode; Tools.save(); draw(); el.querySelector('.cnc-set').open = true; });
+      el.querySelectorAll('[data-cnc]').forEach(i => i.onchange = () => { const v = parseFloat(String(i.value).replace(',', '.')); if (isFinite(v)) { Tools.lib.prefs[i.dataset.cnc] = v; Tools.save(); } draw(); el.querySelector('.cnc-set').open = true; });
+    };
+    draw();
+    if (el.hidden) { el.hidden = false; document.body.classList.add('jc'); history.pushState({ jc: 1 }, '', '#program'); }
   }
   function closeJobCard() { const el = $('#jobCard'); if (el && !el.hidden) { el.hidden = true; el.innerHTML = ''; document.body.classList.remove('jc'); } }
   // ---- part library: name, customer, job no, quantity, notes, photo, last made ----
@@ -1520,6 +1584,7 @@
       go((e.state && e.state.scr) || 'part', true);
     });
     $('#btnOp').addEventListener('click', enterOp);
+    $('#btnCnc').addEventListener('click', cncSheet);
     $('#opPanel').addEventListener('click', e => { const b = e.target.closest('[data-op]'); if (b) opAction(b.dataset.op); });
     // swipe left/right on the operator panel
     let sx = null;

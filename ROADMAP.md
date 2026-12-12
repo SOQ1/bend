@@ -75,7 +75,9 @@ Done: tabs on an edge (same profile), holes on the base and flanges with the 2t 
 22. **DXF: non-rectangular blanks** — L ★★
     Base shapes with angled edges, and flanges on angled edges.
 
-## Phase 5 — Machine and CAD integration
+## Phase 5 — Machine and CAD integration (23 done, generic)
+
+Done: a generic controller program (Y depth or ram position, X, R, Z, program angle, speeds) to print, copy or download as CSV, plus Y on the step card and in operator mode. **Still needed:** the controller model, to write its native file format. 24 and 25 are skipped for now (low priority).
 
 23. **Controller export** — M ★★★
     A step table (X, R, angle or Y, tool, speed) in the format your LEK controller can import, or a printable list for typing it in. First we need to know the controller model (for example Delem DA-53T or DA-66T, ESA, or Cybelec).

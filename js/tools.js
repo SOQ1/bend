@@ -32,7 +32,7 @@ const Tools = (() => {
       stainless: { uts: 650, air: 0.21, rho: 7.93, sb: 3 },
       aluminum: { uts: 230, air: 0.14, rho: 2.7, sb: 2 },
     },
-    prefs: { kOverride: null, punchPref: 'auto', diePref: 'auto', tLoad: 5, tPos: 2, tStroke: 3, tFlip: 4, tTurn: 3, tUnload: 3, tSetup: 240, tWalk: 3 },
+    prefs: { kOverride: null, punchPref: 'auto', diePref: 'auto', tLoad: 5, tPos: 2, tStroke: 3, tFlip: 4, tTurn: 3, tUnload: 3, tSetup: 240, tWalk: 3, cncYMode: 'depth', cncY0: 0, cncH0: 115, cncSpeed: 10, cncMute: 5, cncOpen: 50, cncXoff: 0 },
   };
 
   // bring an older saved library up to the current version (keeps the user's edits); null if unusable

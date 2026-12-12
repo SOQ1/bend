@@ -367,3 +367,22 @@ textarea.txtin { height: auto; padding: 10px 12px; font-family: inherit; resize:
 .corner-row .seg button { min-height: 40px; font-size: 18px; }
 .hole [data-herr]:not(:empty) { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #fffbeb; color: #92400e; font-size: 14px; line-height: 1.35; }
 .hole [data-herr]:not(:empty)::before { content: "⚠ "; }
+
+/* ---------- phase 5: controller program ---------- */
+.sim-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sim-btns .btn { min-width: 0; }
+.op-y b { color: #1d4ed8; }
+.cnc-tile b { color: #1d4ed8; }
+.jc-acts { display: flex; gap: 6px; }
+.jc-wide { max-width: 297mm; }
+.cnc-set { margin: 8px 0; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; }
+.cnc-set summary { font-weight: 700; cursor: pointer; }
+.cnc-set .row3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin-top: 8px; }
+.cnc-set label { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; font-size: 12px; font-weight: 700; color: #475569; }
+.cnc-set .num { height: 44px; font-size: 17px; }
+.cnc-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.cnc-tab { min-width: 640px; }
+.cnc-tab td.y b { font-size: 14px; color: #1d4ed8; }
+.cnc-note { font-size: 11px; color: #4b5563; margin: 6px 0; }
+@page wide { size: A4 landscape; margin: 8mm; }
+@media print { .jc-wide { page: wide; max-width: none; } .noprint { display: none !important; } .cnc-tab { min-width: 0; } }

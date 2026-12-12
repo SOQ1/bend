@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 const js = join(dirname(fileURLToPath(import.meta.url)), '..', 'js');
-const NAMES = { geom: 'G', tools: 'Tools', model: 'Model', planner: 'Planner', views: 'Views', dxf: 'DXF', qr: 'QR', worker: null };
+const NAMES = { geom: 'G', tools: 'Tools', model: 'Model', planner: 'Planner', views: 'Views', dxf: 'DXF', qr: 'QR', cnc: 'CNC', worker: null };
 
 export function load(files = ['geom', 'tools', 'model', 'planner', 'views', 'dxf'], { storage = {} } = {}) {
   const ctx = {

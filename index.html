@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/app.css?v=d64a60b4da">
+<link rel="stylesheet" href="css/app.css?v=11f474aaa4">
 </head>
 <body>
 <header class="top">
@@ -88,7 +88,7 @@
       <input type="range" id="pSlider" min="0" max="1000" value="0">
       <button class="pbtn small" id="pSpeed">1×</button>
     </div>
-    <button class="btn big op-enter" id="btnOp">⛶ <span data-t="opMode"></span></button>
+    <div class="sim-btns"><button class="btn big op-enter" id="btnOp">⛶ <span data-t="opMode"></span></button><button class="btn big cnc-enter" id="btnCnc">🖥 <span data-t="cnc"></span></button></div>
     <div class="op-panel" id="opPanel"></div>
     <div class="card step-card" id="stepCard"></div>
     <div class="card"><div class="lbl" data-t="setup"></div><div id="setupList"></div></div>
@@ -106,16 +106,17 @@
 <div class="busy" id="busy"><div class="busy-box"><div class="spin"></div><div data-t="planning"></div><div class="prog"><i id="busyBar"></i></div><button class="btn small" id="busyCancel" data-t="cancel"></button></div></div>
 <div class="toast" id="toast"></div>
 
-<script src="js/geom.js?v=d64a60b4da"></script>
-<script src="js/i18n.js?v=d64a60b4da"></script>
-<script src="js/tools.js?v=d64a60b4da"></script>
-<script src="js/model.js?v=d64a60b4da"></script>
-<script src="js/planner.js?v=d64a60b4da"></script>
-<script src="js/render3d.js?v=d64a60b4da"></script>
-<script src="js/dxf.js?v=d64a60b4da"></script>
-<script src="js/views.js?v=d64a60b4da"></script>
-<script src="js/qr.js?v=d64a60b4da"></script>
-<script src="js/app.js?v=d64a60b4da"></script>
+<script src="js/geom.js?v=11f474aaa4"></script>
+<script src="js/i18n.js?v=11f474aaa4"></script>
+<script src="js/tools.js?v=11f474aaa4"></script>
+<script src="js/model.js?v=11f474aaa4"></script>
+<script src="js/planner.js?v=11f474aaa4"></script>
+<script src="js/render3d.js?v=11f474aaa4"></script>
+<script src="js/dxf.js?v=11f474aaa4"></script>
+<script src="js/views.js?v=11f474aaa4"></script>
+<script src="js/qr.js?v=11f474aaa4"></script>
+<script src="js/cnc.js?v=11f474aaa4"></script>
+<script src="js/app.js?v=11f474aaa4"></script>
 <script>
 if ('serviceWorker' in navigator && /^https:|^http:\/\/(localhost|127\.0\.0\.1)/.test(location.href) && !document.getElementById('workerSrc')) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e));

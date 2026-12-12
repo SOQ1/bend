@@ -378,3 +378,50 @@ test('DXF round trip keeps tabs, holes and corner cuts', () => {
     for (const E of Model.EDGES) assert.equal((r.part.edges[E].tabs || []).length, (p.edges[E].tabs || []).length);
   }
 });
+
+// ---------------- Phase 5: controller program ----------------
+test('controller program: one row per step, Y depth, X, hem stack, CSV', async () => {
+  const C = load(['geom', 'tools', 'model', 'planner', 'cnc']);
+  const M = C.Model, PL = C.Planner, CNC = C.CNC;
+  const D = M.derive(part(M, { x: 250, y: 1000, t: 1.5, edges: { R: [[40]], L: [[40, 135]] } }));
+  const P = await PL.plan(D);
+  assert.ok(P.ok);
+  const prog = CNC.program(D, P, D.part);
+  assert.equal(prog.rows.length, P.steps.length);
+  for (const [i, r] of prog.rows.entries()) {
+    const st = P.steps[i];
+    near(r.x, st.gauge, 0.01, 'X = backgauge');
+    assert.ok(r.depth > 0 && r.depth < st.die.V / 2, 'punch goes into the V: ' + r.depth);
+    assert.ok(r.prog >= 0 && r.prog <= r.angle, 'program angle overbends');
+    assert.equal(r.y, r.depth, 'depth mode');
+  }
+  const d90 = prog.rows.find(r => r.angle === 90), d45 = prog.rows.find(r => r.angle === 135);
+  if (d90 && d45 && d90.V === d45.V) assert.ok(d90.depth > d45.depth, 'sharper bend goes deeper');
+  // V/2·tan(β) bound: depth is less than the sharp-tip value and more than 0.6 of it
+  const st = P.steps[0], r0 = prog.rows[0], g = (180 - r0.prog) / 2 * Math.PI / 180;
+  const sharp = st.die.V / 2 * Math.tan(g) - D.t;
+  assert.ok(r0.depth <= sharp + 1e-6 && r0.depth > 0.6 * sharp, `${r0.depth} vs ${sharp}`);
+  // absolute mode: Y = Y0 + depth + (H0 − punch − die)
+  Object.assign(C.Tools.lib.prefs, { cncYMode: 'abs', cncY0: 200, cncH0: 115, cncXoff: 2 });
+  const a = CNC.program(D, P, D.part).rows[0];
+  near(a.y, 200 + r0.depth + 115 - st.punch.height - st.die.height, 0.011);
+  near(a.x, st.gauge + 2, 0.011);
+  // CSV: header + one line per step
+  const csv = CNC.csv(prog, r => 'bend ' + r.n, () => 'keep').trim().split('\r\n');
+  assert.equal(csv.length, P.steps.length + 1);
+  assert.equal(csv[0].split(',').length, CNC.COLS.length);
+  assert.match(csv[0], /y_depth/);
+});
+
+test('controller program: hem close and joggle rows', async () => {
+  const C = load(['geom', 'tools', 'model', 'planner', 'cnc']);
+  const M = C.Model, PL = C.Planner, CNC = C.CNC;
+  const p = part(M, { x: 200, y: 1000, t: 1.5, edges: { R: [[15, 0, 'up', 'hem']], L: [[30, 0, 'up', 'joggle']] } });
+  Object.assign(p.edges.R.fl[0], { hem: 'open', gap: 1.5 }); Object.assign(p.edges.L.fl[0], { jh: 3, jang: 45 });
+  const D = M.derive(p), P = await PL.plan(D);
+  assert.ok(P.ok);
+  const rows = CNC.program(D, P, p).rows;
+  const close = rows.find(r => r.kind === 'close'), jog = rows.find(r => r.kind === 'jog');
+  near(close.stack, 4.5, 1e-9); near(close.y, -4.5, 1e-9); assert.equal(close.x, null);
+  assert.ok(jog, 'one-hit joggle'); near(jog.y, -1.5, 1e-9);
+});
