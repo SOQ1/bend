@@ -13,7 +13,7 @@ const DXF = (() => {
     const P = pairs(text);
     const layers = {}, blocks = {};
     let units = 4, i = 0;
-    const res = { segs: [], texts: [], circles: 0, units, warns: [] };
+    const res = { segs: [], texts: [], circles: 0, circleList: [], units, warns: [] };
     // read one entity starting at P[i] (code 0). returns {type, g: [[code,val]...]}
     function readEnt() {
       const type = P[i][1]; const g = []; i++;
@@ -93,7 +93,7 @@ const DXF = (() => {
             }
             break;
           }
-          case 'CIRCLE': res.circles++; break;
+          case 'CIRCLE': { res.circles++; const c = X([num(g, 10), num(g, 20)]), q = X([num(g, 10) + num(g, 40), num(g, 20)]); res.circleList.push({ c, r: Math.hypot(q[0] - c[0], q[1] - c[1]) }); break; }
           case 'TEXT': case 'MTEXT': case 'ATTRIB': {
             let s = '';
             for (const [c, v] of g) if (c === 1 || c === 3) s += v;
@@ -154,6 +154,27 @@ const DXF = (() => {
     }
     return { bends, outline };
   }
+  // join segments into closed loops by matching end points
+  function chainLoops(segs) {
+    const key = p => Math.round(p[0] * 20) + ',' + Math.round(p[1] * 20);
+    const at = new Map();
+    segs.forEach((s, i) => { for (const p of [s.a, s.b]) { const k = key(p); if (!at.has(k)) at.set(k, []); at.get(k).push(i); } });
+    const used = new Set(), loops = [];
+    segs.forEach((s0, i0) => {
+      if (used.has(i0)) return;
+      const loop = [s0]; used.add(i0);
+      let end = s0.b, guard = 0;
+      while (key(end) !== key(s0.a) && guard++ < 100000) {
+        const nx = (at.get(key(end)) || []).find(j => !used.has(j));
+        if (nx == null) break;
+        used.add(nx); const s = segs[nx];
+        const flip = key(s.a) !== key(end);
+        loop.push(flip ? { ...s, a: s.b, b: s.a } : s); end = flip ? s.a : s.b;
+      }
+      if (key(end) === key(s0.a) && loop.length >= 3) loops.push(loop);
+    });
+    return loops;
+  }
   function bbox(segs) {
     const b = [Infinity, Infinity, -Infinity, -Infinity];
     for (const s of segs) for (const p of [s.a, s.b]) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); }
@@ -197,8 +218,8 @@ const DXF = (() => {
       const pos = axis === 'v' ? (q.a[0] + q.b[0]) / 2 : (q.a[1] + q.b[1]) / 2;
       const lo = axis === 'v' ? Math.min(q.a[1], q.b[1]) : Math.min(q.a[0], q.b[0]), hi = axis === 'v' ? Math.max(q.a[1], q.b[1]) : Math.max(q.a[0], q.b[0]);
       const L = lines.find(l => l.axis === axis && Math.abs(l.pos - pos) < 0.05);
-      if (L) { L.lo = Math.min(L.lo, lo); L.hi = Math.max(L.hi, hi); L.layers.add(q.layer); }
-      else lines.push({ axis, pos, lo, hi, layers: new Set([q.layer]) });
+      if (L) { L.lo = Math.min(L.lo, lo); L.hi = Math.max(L.hi, hi); L.layers.add(q.layer); L.iv.push([lo, hi]); }
+      else lines.push({ axis, pos, lo, hi, layers: new Set([q.layer]), iv: [[lo, hi]] });
     }
     // notes & layer-name directions
     const used = new Set();
@@ -221,7 +242,22 @@ const DXF = (() => {
       }
     }
     lines.sort((p, q) => p.axis.localeCompare(q.axis) || p.pos - q.pos);
-    return { W, H, lines, outline, texts, warns: [...new Set(warns)], holes: R.circles, layerNames: R.layerNames };
+    // holes: circles, and closed loops inside the blank (rectangles or round)
+    const shp = p => sh(rotP(p));
+    const holes = (R.circleList || []).map(c => ({ shape: 'round', c: shp(c.c), d: 2 * c.r }));
+    const loops = chainLoops(outline);
+    let outer = null, ob = -1;
+    for (const L of loops) { const b = bbox(L); const a = (b[2] - b[0]) * (b[3] - b[1]); if (a > ob) { ob = a; outer = L; } }
+    for (const L of loops) {
+      if (L === outer) continue;
+      const b = bbox(L), w = b[2] - b[0], h = b[3] - b[1], c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+      const axisRect = L.length === 4 && L.every(q => Math.abs(q.a[0] - q.b[0]) < 0.01 || Math.abs(q.a[1] - q.b[1]) < 0.01);
+      const roundish = L.length >= 8 && Math.abs(w - h) < 0.02 * Math.max(w, h) && L.every(q => Math.abs(Math.hypot(q.a[0] - c[0], q.a[1] - c[1]) - w / 2) < 0.02 * w + 0.05);
+      if (axisRect) holes.push({ shape: 'rect', c, w, h });
+      else if (roundish) holes.push({ shape: 'round', c, d: (w + h) / 2 });
+      else warns.push('cutoutSkip');
+    }
+    return { W, H, lines, outline: outer || outline, texts, warns: [...new Set(warns)], holes, layerNames: R.layerNames };
   }
 
   // ---------------- blank -> part model ----------------
@@ -302,7 +338,50 @@ const DXF = (() => {
     if (has('L')) setExt('L', yF - l1('L').lo, l1('L').hi - yB);
     if (has('F')) setExt('F', l1('F').hi - xR, xL - l1('F').lo);
     if (has('B')) setExt('B', xL - l1('B').lo, l1('B').hi - xR);
-    if (A.holes) warns.push('holes');
+    // tabs: gaps along the first bend line of an edge
+    for (const E of Model.EDGES) {
+      const l = l1(E); if (!l || !l.iv) continue;
+      const iv = l.iv.slice().sort((p, q) => p[0] - q[0]), m = [];
+      for (const v of iv) { if (m.length && v[0] <= m[m.length - 1][1] + 1) m[m.length - 1][1] = Math.max(m[m.length - 1][1], v[1]); else m.push(v.slice()); }
+      if (m.length < 2) continue;
+      const fromHi = E === 'R' || E === 'F';
+      p.edges[E].tabs = m.map(v => ({ s: G.r2(fromHi ? l.hi - v[1] : v[0] - l.lo), w: G.r2(v[1] - v[0]) })).sort((a, b) => a.s - b.s);
+    }
+    // corner cuts: the outline misses the base corner and meets both base edges at the same distance
+    const outl = A.outline || [];
+    const corners = {};
+    const bc = { FL: [xL, yF], FR: [xR, yF], BR: [xR, yB], BL: [xL, yB] };
+    for (const k of Model.CORNERS) {
+      const V = bc[k];
+      const pts = outl.flatMap(q => [q.a, q.b]);
+      const onSeg = q => { const ab = [q.b[0] - q.a[0], q.b[1] - q.a[1]], L2 = ab[0] * ab[0] + ab[1] * ab[1] || 1; const tt = G.clamp(((V[0] - q.a[0]) * ab[0] + (V[1] - q.a[1]) * ab[1]) / L2, 0, 1); return Math.hypot(q.a[0] + ab[0] * tt - V[0], q.a[1] + ab[1] * tt - V[1]) < 0.05; };
+      if (outl.some(onSeg)) continue; // the outline passes through the corner: not cut
+      const dx = Math.sign((xL + xR) / 2 - V[0]), dy = Math.sign((yF + yB) / 2 - V[1]);
+      const onX = pts.filter(q => Math.abs(q[1] - V[1]) < 0.05 && (q[0] - V[0]) * dx > 0.05).map(q => Math.abs(q[0] - V[0]));
+      const onY = pts.filter(q => Math.abs(q[0] - V[0]) < 0.05 && (q[1] - V[1]) * dy > 0.05).map(q => Math.abs(q[1] - V[1]));
+      if (!onX.length || !onY.length) continue;
+      const c1 = Math.min(...onX), c2 = Math.min(...onY);
+      if (Math.abs(c1 - c2) > 0.5 || c1 > Math.min(xR - xL, yB - yF) / 2) { warns.push('cornerOdd'); continue; }
+      const c = (c1 + c2) / 2;
+      const inside = outl.filter(q => [q.a, q.b].every(r => (r[0] - V[0]) * dx >= -0.05 && (r[0] - V[0]) * dx <= c + 0.05 && (r[1] - V[1]) * dy >= -0.05 && (r[1] - V[1]) * dy <= c + 0.05));
+      corners[k] = { type: inside.length > 2 ? 'round' : 'chamfer', size: G.r2(c) };
+    }
+    if (Object.keys(corners).length) p.corners = corners;
+    // holes: blank coordinates -> flat coordinates of the derived part -> base / flange face
+    if (A.holes && A.holes.length) {
+      const D = Model.derive(stripPart(p));
+      const ox = D.base.xL - xL, oy = D.base.yF - yF;
+      p.holes = [];
+      for (const h of A.holes) {
+        const loc = Model.locateFlat(D, [h.c[0] + ox, h.c[1] + oy]);
+        if (!loc) { warns.push('holeOnBend'); continue; }
+        const o = { face: loc.face, shape: h.shape, x: G.r2(loc.x), y: G.r2(loc.y) };
+        if (h.shape === 'round') o.d = G.r2(h.d);
+        else if (loc.face === 'base') { o.w = G.r2(h.w); o.h = G.r2(h.h); }
+        else { const ch = D.chains[loc.face[0]], alongX = Math.abs(ch.a[0]) > 0.5; o.w = G.r2(alongX ? h.w : h.h); o.h = G.r2(alongX ? h.h : h.w); }
+        p.holes.push(o);
+      }
+    }
     return { part: stripPart(p), warns, base: { gx, gy } };
   }
   function stripPart(p) {

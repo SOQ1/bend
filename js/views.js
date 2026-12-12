@@ -11,6 +11,7 @@ const Views = (() => {
     const film = D.part.film;
     const tf = p => T ? G.tApply(T, p) : p;
     for (const pc of geo.pieces) {
+      if (pc.poly) { basePoly(B, pc, tf, film, o.hits && o.hits.has(pc)); continue; }
       const c = pc.c.map(tf);
       const hit = o.hits && o.hits.has(pc);
       const zone = o.zoneBend && pc.chain === o.zoneBend.edge && pc.reg === o.zoneBend.idx + 0.5;
@@ -31,6 +32,29 @@ const Views = (() => {
         if (pc.last) { B.line(c[1], c[2], L); B.line(c[5], c[6], L); }
       }
     }
+    // holes: dark patch on both faces + outline
+    const HC = [0.13, 0.14, 0.16];
+    for (const hl of geo.holes || []) {
+      for (const P of [hl.top, hl.bot]) {
+        const Q = P.map(tf), c0 = Q.reduce((s, p) => [s[0] + p[0] / Q.length, s[1] + p[1] / Q.length, s[2] + p[2] / Q.length], [0, 0, 0]);
+        for (let i = 0; i < Q.length; i++) { const a = Q[i], b = Q[(i + 1) % Q.length]; B.tri(c0, a, b, HC); B.line(a, b, COL.line); }
+      }
+    }
+  }
+  // base with cut corners: polygon prism
+  function basePoly(B, pc, tf, film, hit) {
+    const P = pc.poly, n = P.length, t2 = pc.c[0][2];
+    const top = P.map(p => tf([p[0], p[1], t2])), bot = P.map(p => tf([p[0], p[1], -t2]));
+    const base = hit ? COL.hit : COL.metal, ct = hit ? COL.hit : film === 'top' ? COL.film : base, cb = hit ? COL.hit : film === 'bottom' ? COL.film : base;
+    for (const tr of G.triangulate(P)) {
+      const idx = tr.map(q => P.findIndex(p => p[0] === q[0] && p[1] === q[1]));
+      B.tri(top[idx[0]], top[idx[1]], top[idx[2]], ct); B.tri(bot[idx[0]], bot[idx[2]], bot[idx[1]], cb);
+    }
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      B.quad(top[i], top[j], bot[j], bot[i], base);
+      B.line(top[i], top[j], COL.line); B.line(bot[i], bot[j], COL.line);
+    }
   }
   function bboxOf(geo, T) {
     const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
@@ -43,7 +67,9 @@ const Views = (() => {
 
   // ---------- machine & tools for a step ----------
   function buildMachine(B, D, step, punchZ, gauge) {
-    const ps = Tools.punchShape(step.punch), ds = Tools.dieShape(step.die);
+    // offset (joggle) tools are drawn with the real offset height
+    const jh = step.op && step.op.kind === 'jog' ? step.op.bend.jog.H : null;
+    const ps = Tools.punchShape(jh ? Object.assign({}, step.punch, { jogH: jh }) : step.punch), ds = Tools.dieShape(jh ? Object.assign({}, step.die, { jogH: jh }) : step.die);
     const H = step.punch.height;
     // punch segments
     let x = step.punchX[0];
@@ -210,6 +236,11 @@ const Views = (() => {
       ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(m[0] - tw / 2, m[1] - 9, tw, 18);
       ctx.fillStyle = bl.sign > 0 ? '#2563eb' : '#dc2626'; ctx.fillText(txt, m[0], m[1]);
     }
+    // holes and cutouts
+    ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 1.5; ctx.fillStyle = '#ffffff';
+    for (const h of F.holes || []) {
+      ctx.beginPath(); h.poly.forEach((p, i) => { const q = P(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
     // overall dims
     const dimH = (x0, x1, y, txt) => { const a = P([x0, y]), b = P([x1, y]); const yy = a[1]; line(ctx, a[0], yy, b[0], yy, '#0b5cad'); arrow(ctx, [b[0], yy], [a[0], yy]); arrow(ctx, [a[0], yy], [b[0], yy]); label(ctx, (a[0] + b[0]) / 2, yy, txt, '#0b5cad'); };
     const dimV = (y0, y1, x, txt) => { const a = P([x, y0]), b = P([x, y1]); const xx = a[0]; line(ctx, xx, a[1], xx, b[1], '#0b5cad'); arrow(ctx, [xx, b[1]], [xx, a[1]]); arrow(ctx, [xx, a[1]], [xx, b[1]]); label(ctx, xx, (a[1] + b[1]) / 2, txt, '#0b5cad'); };
@@ -244,6 +275,10 @@ const Views = (() => {
       L.push('0', 'TEXT', '8', 'BEND_NOTES', '10', (m[0] + (vert ? 1 : 0)).toFixed(3), '20', (m[1] + (vert ? 0 : 1)).toFixed(3), '30', '0', '40', '3',
         '1', `${b.sign > 0 ? 'UP' : 'DOWN'} ${b.theta.toFixed(2)}%%d R ${bend ? bend.r.toFixed(2) : '0'}`, '50', vert ? '90' : '0');
     });
+    for (const h of D.flat.holes || []) {
+      if (h.round) { const c = sh(h.c); L.push('0', 'CIRCLE', '8', 'OUTLINE', '10', c[0].toFixed(3), '20', c[1].toFixed(3), '30', '0', '40', h.hw.toFixed(3)); }
+      else h.poly.forEach((p, i) => ent('OUTLINE', sh(p), sh(h.poly[(i + 1) % h.poly.length])));
+    }
     const hdr = ['0', 'SECTION', '2', 'HEADER', '9', '$INSUNITS', '70', '4', '0', 'ENDSEC'];
     return [...hdr, '0', 'SECTION', '2', 'ENTITIES', ...L, '0', 'ENDSEC', '0', 'EOF'].join('\n');
   }

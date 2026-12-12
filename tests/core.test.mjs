@@ -137,7 +137,7 @@ test('old (v3) tool library is migrated and keeps user edits', () => {
   const old = { version: 3, punches: [{ id: 'gn30' }, { id: 'gn02', segs: 'MY EDIT' }], dies: [], machine: {}, materials: {}, prefs: {} };
   const L = load(['geom', 'tools'], { storage: { 'bend.lib': JSON.stringify(old) } }).Tools.lib;
   assert.equal(L.version, Tools.DEFAULT_LIB.version);
-  assert.equal(L.punches.map(p => p.id).join(','), 'gn30,gn05,gn02');
+  assert.equal(L.punches.map(p => p.id).join(','), 'gn30,gn05,gn02,off', 'R0.5 and the offset punch added');
   assert.equal(L.punches[2].segs, 'MY EDIT');
 });
 
@@ -192,7 +192,7 @@ test('handling: heavy blank warns', () => {
 test('v4 library gets finger data added', () => {
   const v4 = JSON.parse(JSON.stringify(Tools.DEFAULT_LIB)); v4.version = 4; delete v4.machine.rMax; delete v4.machine.fingerH; v4.machine.tonnage = 160;
   const L = load(['geom', 'tools'], { storage: { 'bend.lib': JSON.stringify(v4) } }).Tools.lib;
-  assert.equal(L.version, 5);
+  assert.equal(L.version, 6);
   assert.equal(L.machine.rMax, 150);
   assert.equal(L.machine.tonnage, 160, 'user value kept');
 });
@@ -273,4 +273,108 @@ test('library v5 fills new time settings, keeps user values', () => {
   const v5 = JSON.parse(JSON.stringify(Tools.DEFAULT_LIB)); for (const k of ['tLoad', 'tSetup', 'tWalk']) Reflect.deleteProperty(v5.prefs, k); v5.prefs.tStroke = 9;
   const L = load(['geom', 'tools'], { storage: { 'bend.lib': JSON.stringify(v5) } }).Tools.lib;
   assert.equal(L.prefs.tSetup, 240); assert.equal(L.prefs.tStroke, 9);
+});
+
+// ---------------- Phase 4: more part shapes ----------------
+const mk = (d, mod) => { const p = part(Model, d); mod && mod(p); return p; };
+
+test('tabs: flange only on the tabs, fingers on tabs, force from tab length', async () => {
+  const full = Model.derive(mk({ x: 200, y: 600, t: 1.5, edges: { R: [[40]] } }));
+  const D = Model.derive(mk({ x: 200, y: 600, t: 1.5, edges: { R: [[40]] } }, p => { p.edges.R.tabs = [{ s: 50, w: 100 }, { s: 450, w: 100 }]; }));
+  assert.equal(D.errors.length, 0, JSON.stringify(D.errors));
+  assert.equal(D.chains.R.spans.map(s => s.join('-')).join(), '50-150,450-550');
+  near(D.chains.R.mlen, 200, 1e-6); near(D.chains.R.blen, 500, 1e-6);
+  near(full.flat.area - D.flat.area, 400 * full.chains.R.dev, 0.5, 'flange area removed');
+  const P = await Planner.plan(D), s = P.steps[0];
+  assert.ok(P.ok);
+  for (const f of s.fingers) assert.ok(Math.abs(Math.abs(f) - 200) < 51, 'finger on a tab: ' + f);
+  const Pf = await Planner.plan(full);
+  near(s.force / Pf.steps[0].force, 200 / 600, 0.01);
+  const bad = Model.derive(mk({ x: 200, y: 600, t: 1.5, edges: { R: [[40]] } }, p => { p.edges.R.tabs = [{ s: 550, w: 100 }]; }));
+  assert.ok(bad.errors.some(e => e.code === 'tabOut'));
+});
+
+test('hem styles: blank grows closed < open < teardrop, all plannable', async () => {
+  const flat = {};
+  for (const hs of ['closed', 'open', 'tear', 'roll']) {
+    const D = Model.derive(mk({ x: 60, y: 1000, t: 0.9, edges: { R: [[12, 0, 'up', 'hem']] } }, p => Object.assign(p.edges.R.fl[0], { hem: hs, gap: 1, bulb: 2, roll: 4, rollAng: 270 })));
+    flat[hs] = D.flat.w;
+    const P = await Planner.plan(D);
+    assert.ok(P.ok, hs + ': ' + sig(P));
+    const close = P.steps.find(s => s.op.kind === 'close');
+    near(close.op.target, D.bends[0].theta, 1e-9);
+    if (hs !== 'closed') assert.ok(close.issues.length, hs + ' has a tooling note');
+  }
+  assert.ok(flat.closed < flat.open && flat.open < flat.tear, JSON.stringify(flat));
+  // teardrop leg comes back to touch the sheet
+  const D = Model.derive(mk({ x: 60, y: 1000, t: 0.9, edges: { R: [[12, 0, 'up', 'hem']] } }, p => Object.assign(p.edges.R.fl[0], { hem: 'tear', bulb: 2 })));
+  const pr = Model.chainProfile(D, D.chains.R, { R0: D.bends[0].theta }), end = pr.pts[pr.pts.length - 1].p;
+  near(end[1], 0.9, 0.05, 'leg mid-line one thickness above the sheet');
+  // old parts: gap > 0 meant open
+  assert.equal(Model.hemStyle({ gap: 2 }), 'open'); assert.equal(Model.hemStyle({ gap: 0 }), 'closed');
+});
+
+test('joggle: flange shifted by H and parallel; short = one hit with offset tool', async () => {
+  for (const [H, al, t, one] of [[3, 45, 1.5, true], [1, 30, 0.9, true], [10, 60, 2, true], [40, 90, 1.5, false]]) {
+    const D = Model.derive(mk({ x: 200, y: 800, t, edges: { R: [[30, 0, 'up', 'joggle']] } }, p => Object.assign(p.edges.R.fl[0], { jh: H, jang: al })));
+    assert.equal(D.errors.length, 0, JSON.stringify(D.errors));
+    const ang = Object.fromEntries(D.bends.map(b => [b.id, b.theta]));
+    const pts = Model.chainProfile(D, D.chains.R, ang).pts, a = pts[0], z = pts[pts.length - 1];
+    near(z.p[1] - a.p[1], H, 0.02, `shift H${H} a${al}`);
+    near(z.nl[0], 0, 1e-9, 'flange parallel to the base');
+    assert.equal(D.bends[0].jog.one, one);
+    const P = await Planner.plan(D);
+    assert.ok(P.ok, sig(P));
+    assert.equal(P.steps.length, one ? 1 : 2);
+    if (one) assert.equal(P.steps[0].punch.kind, 'offset');
+  }
+});
+
+test('holes: flat area, near-bend warning, outside warning, locate round trip', () => {
+  const base = mk({ x: 200, y: 600, t: 1.5, edges: { R: [[40]], L: [[40]] } });
+  const A0 = Model.derive(base).flat.area;
+  const D = Model.derive(mk({ x: 200, y: 600, t: 1.5, edges: { R: [[40]], L: [[40]] } }, p => {
+    p.holes = [{ face: 'base', shape: 'round', x: 100, y: 300, d: 10 }, { face: 'base', shape: 'round', x: 6, y: 300, d: 6 },
+      { face: 'R:0', shape: 'rect', x: 300, y: 25, w: 20, h: 8 }, { face: 'R:0', shape: 'round', x: 100, y: 3, d: 4 }, { face: 'base', shape: 'round', x: 300, y: 50, d: 5 }];
+  }));
+  near(A0 - D.flat.area, Math.PI * 25 + Math.PI * 9 + 160 + Math.PI * 4 + Math.PI * 6.25, 0.01);
+  const near2 = D.warns.filter(w => w.code === 'holeNear').map(w => w.hole).join();
+  assert.equal(near2, '2,4');
+  assert.ok(D.warns.some(w => w.code === 'holeOut' && w.hole === 5));
+  for (const h of [D.holes[0], D.holes[2]]) { // 2 and 4 sit in a bend zone of the flat
+    const loc = Model.locateFlat(D, h.c);
+    assert.ok(loc, 'located'); assert.equal(loc.face, h.face); near(loc.x, +h.src.x, 1e-6); near(loc.y, +h.src.y, 1e-6);
+  }
+  const geo = Model.geometry(D, Object.fromEntries(D.bends.map(b => [b.id, b.theta])));
+  assert.equal(geo.holes.length, 5);
+});
+
+test('corner cuts: base polygon, flanges trimmed, area', () => {
+  const plain = Model.derive(mk({ x: 200, y: 300, t: 1.5, edges: { F: [[30]] } }));
+  const D = Model.derive(mk({ x: 200, y: 300, t: 1.5, edges: { F: [[30]] } }, p => { p.corners = { BR: { type: 'chamfer', size: 20 }, BL: { type: 'round', size: 15 }, FR: { type: 'chamfer', size: 10 } }; }));
+  assert.equal(D.errors.length, 0, JSON.stringify(D.errors));
+  assert.ok(D.basePoly && D.basePoly.length > 4);
+  near(D.chains.F.spans[0][0], 10, 1e-6, 'F flange starts after the FR cut');
+  const cut = 200 + 225 * (1 - Math.PI / 4), trim = 10 * D.chains.F.dev;
+  near(plain.flat.area - D.flat.area, cut + 50 + trim, 0.05);
+  const big = Model.derive(mk({ x: 200, y: 300, t: 1.5, edges: {} }, p => { p.corners = { FL: { type: 'chamfer', size: 150 } }; }));
+  assert.ok(big.errors.some(e => e.code === 'cutBig'));
+});
+
+test('DXF round trip keeps tabs, holes and corner cuts', () => {
+  const cases = [
+    mk({ x: 200, y: 600, t: 1.5, edges: { R: [[40]], L: [[40]] } }, p => { p.edges.R.tabs = [{ s: 50, w: 100 }, { s: 450, w: 100 }]; p.holes = [{ face: 'base', shape: 'round', x: 100, y: 300, d: 10 }, { face: 'R:0', shape: 'rect', x: 500, y: 25, w: 20, h: 8 }, { face: 'L:0', shape: 'round', x: 100, y: 20, d: 6 }]; }),
+    mk({ x: 200, y: 300, t: 1.5, edges: { F: [[30]] } }, p => { p.corners = { BR: { type: 'chamfer', size: 20 }, BL: { type: 'round', size: 15 }, FR: { type: 'chamfer', size: 10 } }; p.holes = [{ face: 'F:0', shape: 'round', x: 90, y: 20, d: 5 }]; }),
+  ];
+  for (const p of cases) {
+    const D = Model.derive(p);
+    const A = DXF.analyze(DXF.parse(Views.flatDXF(D)));
+    const r = DXF.toPart(A, { t: p.t, material: p.material, film: p.film });
+    const D2 = Model.derive(r.part);
+    assert.equal(r.warns.length, 0, JSON.stringify(r.warns));
+    near(D2.flat.area, D.flat.area, 0.5, 'same blank');
+    assert.equal((r.part.holes || []).length, p.holes.length);
+    assert.equal(Object.keys(r.part.corners || {}).sort().join(), Object.keys(p.corners || {}).sort().join());
+    for (const E of Model.EDGES) assert.equal((r.part.edges[E].tabs || []).length, (p.edges[E].tabs || []).length);
+  }
 });

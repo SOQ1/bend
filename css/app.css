@@ -90,7 +90,7 @@ main { max-width: 720px; margin: 0 auto; }
 .fl { border: 2px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 10px; position: relative; }
 .fl-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .fl-h b { font-size: 15px; }
-.fl-h .del { border: 0; background: #fef2f2; color: var(--red2); width: 44px; height: 40px; border-radius: 10px; font-size: 18px; }
+.fl-h .del, .tab-row .del { border: 0; background: #fef2f2; color: var(--red2); width: 44px; height: 40px; border-radius: 10px; font-size: 18px; }
 .fl .chips { margin-top: 6px; }
 .fl .chip { min-height: 40px; padding: 0 12px; }
 .fl > * + * { margin-top: 8px; }
@@ -347,3 +347,23 @@ textarea.txtin { height: auto; padding: 10px 12px; font-family: inherit; resize:
   .jc-steps tr { break-inside: avoid; }
 }
 .bed-warn[hidden] { display: none; }
+
+/* ---------- phase 4 ---------- */
+.seg.type4 button { font-size: 14px; padding-left: 4px; padding-right: 4px; }
+.seg.hs { margin-top: 8px; }
+.seg.hs button { font-size: 14px; }
+.tab-row { display: grid; grid-template-columns: 26px 1fr 1fr 44px; gap: 8px; align-items: end; margin-top: 8px; }
+.tab-row > * { min-width: 0; }
+.tab-row .del { margin-bottom: 4px; }
+.tab-row .no, .hole .no { width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 13px; margin-bottom: 12px; }
+.hole { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 8px 0; }
+.hole .fl-h { display: flex; gap: 8px; align-items: center; }
+.hole .fl-h b { flex: none; }
+.hole .fl-h select { flex: 1; min-width: 0; height: 42px; border-radius: 10px; font-size: 15px; }
+.hole .row3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: 8px; margin-top: 8px; }
+.hole .row3 > * { min-width: 0; }
+.corner-row { display: grid; grid-template-columns: 96px 1fr 76px; gap: 8px; align-items: center; margin-top: 8px; }
+.corner-row > * { min-width: 0; }
+.corner-row .seg button { min-height: 40px; font-size: 18px; }
+.hole [data-herr]:not(:empty) { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #fffbeb; color: #92400e; font-size: 14px; line-height: 1.35; }
+.hole [data-herr]:not(:empty)::before { content: "⚠ "; }

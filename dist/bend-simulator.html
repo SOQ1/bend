@@ -100,7 +100,7 @@ main { max-width: 720px; margin: 0 auto; }
 .fl { border: 2px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 10px; position: relative; }
 .fl-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .fl-h b { font-size: 15px; }
-.fl-h .del { border: 0; background: #fef2f2; color: var(--red2); width: 44px; height: 40px; border-radius: 10px; font-size: 18px; }
+.fl-h .del, .tab-row .del { border: 0; background: #fef2f2; color: var(--red2); width: 44px; height: 40px; border-radius: 10px; font-size: 18px; }
 .fl .chips { margin-top: 6px; }
 .fl .chip { min-height: 40px; padding: 0 12px; }
 .fl > * + * { margin-top: 8px; }
@@ -358,6 +358,26 @@ textarea.txtin { height: auto; padding: 10px 12px; font-family: inherit; resize:
 }
 .bed-warn[hidden] { display: none; }
 
+/* ---------- phase 4 ---------- */
+.seg.type4 button { font-size: 14px; padding-left: 4px; padding-right: 4px; }
+.seg.hs { margin-top: 8px; }
+.seg.hs button { font-size: 14px; }
+.tab-row { display: grid; grid-template-columns: 26px 1fr 1fr 44px; gap: 8px; align-items: end; margin-top: 8px; }
+.tab-row > * { min-width: 0; }
+.tab-row .del { margin-bottom: 4px; }
+.tab-row .no, .hole .no { width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 13px; margin-bottom: 12px; }
+.hole { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 8px 0; }
+.hole .fl-h { display: flex; gap: 8px; align-items: center; }
+.hole .fl-h b { flex: none; }
+.hole .fl-h select { flex: 1; min-width: 0; height: 42px; border-radius: 10px; font-size: 15px; }
+.hole .row3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: 8px; margin-top: 8px; }
+.hole .row3 > * { min-width: 0; }
+.corner-row { display: grid; grid-template-columns: 96px 1fr 76px; gap: 8px; align-items: center; margin-top: 8px; }
+.corner-row > * { min-width: 0; }
+.corner-row .seg button { min-height: 40px; font-size: 18px; }
+.hole [data-herr]:not(:empty) { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #fffbeb; color: #92400e; font-size: 14px; line-height: 1.35; }
+.hole [data-herr]:not(:empty)::before { content: "⚠ "; }
+
 </style>
 </head>
 <body>
@@ -389,6 +409,7 @@ textarea.txtin { height: auto; padding: 10px 12px; font-family: inherit; resize:
     <div class="card" id="matCard"></div>
     <div class="card" id="baseCard"></div>
     <div id="edgeCards"></div>
+    <div class="card" id="cutCard"></div>
     <div class="card">
       <div class="lbl" data-t="importT"></div>
       <label class="btn ghost import-btn">📐 <span data-t="importDxf"></span><input type="file" id="dxfFile" accept=".dxf,.DXF,application/dxf,image/vnd.dxf" hidden><input type="file" id="bkFile" accept=".json,application/json" hidden></label>
@@ -591,6 +612,21 @@ const I18N = {
     eF: 'Front', eR: 'Right', eB: 'Back', eL: 'Left',
     flange: 'Flange', flanges: 'flanges', noFlange: 'No bends — tap to add', addFlange: '+ Add flange', addNext: '+ Add next flange on this one',
     length: 'Length (mm)', angle: 'Angle (°)', up: 'Up', down: 'Down', type: 'Type',
+    hs_closed: 'Closed', hs_open: 'Open', hs_tear: 'Teardrop', hs_roll: 'Rolled', bulb: 'Bulb Ø (inside)', rollR: 'Roll radius (inside)', rollAng: 'Roll angle (°)',
+    hsHint_closed: 'Pressed flat, no gap.', hsHint_open: 'Flattened onto a spacer of the gap thickness.', hsHint_tear: 'Round bulb at the fold, the edge touches the sheet. Flatten with a spacer the size of the bulb.', hsHint_roll: 'Curl with a radius, made with a curling tool or several bumps.',
+    tJog: 'Joggle', jogH: 'Offset height', jogAng: 'Wall angle (°)', jogLen: 'Length after the offset', jogHint: 'Z-step: the flange is shifted by the offset height. Small offsets are made in one hit with an offset tool, big ones as two bends.',
+    tabs: 'Tabs (partial flange)', tabS: 'Start', tabW: 'Width', tabAdd: 'Add tab', tabHint: 'Only these parts of the edge get the flange. Start is measured {from} of the edge ({L} mm). No tabs = full length.',
+    from_F: 'from the right end', from_R: 'from the back end', from_B: 'from the left end', from_L: 'from the front end',
+    cutTitle: 'Holes and cutouts', hole: 'Hole', holeAdd: 'Add hole', faceBase: 'Base', round: 'Round', rect: 'Rectangle', wid: 'Width', hgt: 'Height',
+    holeBaseHint: 'X from the left edge, Y from the front edge (outside of the part).', holeFlHint: 'X along the edge {from}, Y from the outside of the bend. Width is along the edge.',
+    corners: 'Corner cuts (base corners)', c_FL: 'Front-left', c_FR: 'Front-right', c_BR: 'Back-right', c_BL: 'Back-left', cornerHint: 'Chamfer or round a corner of the base. Flanges next to it are shortened to start after the cut.',
+    jogOp: 'Joggle (one hit)', jogBend: 'Joggle bend', offMaxH: 'Max offset height',
+    cutoutSkipW: 'Some inner cutouts are not round or rectangular and were skipped', holeOnBendW: 'Some holes sit on a bend line and were skipped', cornerOddW: 'A cut corner could not be read (uneven sizes)',
+    cornersW: '{n} cut corner(s) found', tabsW: 'Tabs (partial flanges) found',
+    i_jogOne: 'One hit with the offset tool, set to {v} mm', i_jogHigh: 'Offset {v} mm is more than the offset tool can do ({m} mm)', i_noOffsetTool: 'Needs an offset (joggle) tool — add one in Menu → Tools',
+    i_hemSpacer: 'Close onto a {v} mm spacer', i_rollTool: 'Curl R{v}: use a curling tool or bump in small steps', i_tearTool: 'Close onto a {v} mm spacer (bulb)',
+    w_noOffsetTool: 'joggle needs an offset tool (none in the tool list)', w_holeNear: 'only {v} mm from the {e} {i} bend — keep at least {min} mm (2t + r) or it will distort', w_holeOut: 'is outside the face or on a tab gap', w_cutSkip: 'Corner cut {v} could not be drawn',
+    e_tabOut: 'A tab is outside the edge (edge is {v} mm)', e_cutBig: 'Corner cut {v} is too big for the base',
     tStd: 'Normal', tHem: 'Hem', tRadius: 'Radius', gap: 'Hem gap (0 = closed)', radius: 'Radius',
     hemLen: 'Hem length (mm)', ext: 'Flange width adjust (mm)', ext0: 'Start', ext1: 'End', extHint: '+ longer, − shorter (corner relief / overlap)',
     dirHint: 'Up = bends toward the top (film) side of the previous face',
@@ -664,7 +700,7 @@ const I18N = {
     importT: 'Import drawing', importDxf: 'Import DXF flat pattern', importHint: 'SolidWorks: Sheet metal → Export DXF/DWG → Flat pattern, tick “Bend lines” and “Sketches/Bend notes”.',
     future: 'PDF / image / STEP import', dxfReview: 'Check imported flat pattern', blankSize: 'Blank', bendsFound: 'Bend lines found', bendLayer: 'Bend line layer',
     noNotes: 'No bend notes found: direction and angle set to UP 90°. Check every bend.', someNotes: 'Bend direction/angle read from notes',
-    holesW: '{n} holes/circles ignored (not needed for bending)', diagW: 'Diagonal bend lines are not supported and were skipped', secW: 'Some bend lines are on a flange of a flange (not supported) and were skipped',
+    holesW: '{n} hole(s)/cutout(s) found and added', diagW: 'Diagonal bend lines are not supported and were skipped', secW: 'Some bend lines are on a flange of a flange (not supported) and were skipped',
     noOutline: 'No outline found in this DXF', noBends: 'No bend lines found. Pick the layer that holds the bend lines.', doImport: 'Use this part', dxfThick: 'Thickness (DXF has none)',
     importedOk: 'Imported — check dimensions', dxfErr: 'Could not read DXF', srcNote: 'note', srcLayer: 'layer', srcDefault: 'default — check!',
     newPart: 'New part', sure: 'Discard current part?', mm: 'mm', t: 't',
@@ -686,6 +722,21 @@ const I18N = {
     eF: 'Урд', eR: 'Баруун', eB: 'Ар', eL: 'Зүүн',
     flange: 'Нугалаа', flanges: 'нугалаа', noFlange: 'Нугалаагүй — дарж нэмнэ', addFlange: '+ Нугалаа нэмэх', addNext: '+ Үүн дээр дараагийн нугалаа',
     length: 'Урт (мм)', angle: 'Өнцөг (°)', up: 'Дээш', down: 'Доош', type: 'Төрөл',
+    hs_closed: 'Битүү', hs_open: 'Задгай', hs_tear: 'Дусал', hs_roll: 'Ороосон', bulb: 'Бөмбөлгийн Ø (дотор)', rollR: 'Ороох радиус (дотор)', rollAng: 'Ороох өнцөг (°)',
+    hsHint_closed: 'Бүрэн дарна, зайгүй.', hsHint_open: 'Зайны зузаантай жийргэвч дээр дарна.', hsHint_tear: 'Нугалаа дээр бөмбөлөг, ирмэг нь хавтанд хүрнэ. Бөмбөлгийн хэмжээтэй жийргэвч ашигла.', hsHint_roll: 'Радиустай ороолт, ороох хутгаар эсвэл хэд хэдэн цохилтоор.',
+    tJog: 'Шилжүүлэг', jogH: 'Шилжих өндөр', jogAng: 'Хананы өнцөг (°)', jogLen: 'Шилжсэний дараах урт', jogHint: 'Z шат: нугалаа өндрөөр шилжинэ. Бага шилжилтийг тусгай хутгаар нэг цохилтоор, их шилжилтийг хоёр нугалаагаар.',
+    tabs: 'Хэлтэрхий (хэсэгчилсэн нугалаа)', tabS: 'Эхлэл', tabW: 'Өргөн', tabAdd: 'Хэлтэрхий нэмэх', tabHint: 'Ирмэгийн зөвхөн эдгээр хэсэг нугална. Эхлэлийг ирмэгийн {from} хэмжинэ ({L} мм). Хоосон = бүтэн урт.',
+    from_F: 'баруун үзүүрээс', from_R: 'арын үзүүрээс', from_B: 'зүүн үзүүрээс', from_L: 'урд үзүүрээс',
+    cutTitle: 'Нүх ба зүсэлт', hole: 'Нүх', holeAdd: 'Нүх нэмэх', faceBase: 'Суурь', round: 'Дугуй', rect: 'Тэгш өнцөгт', wid: 'Өргөн', hgt: 'Өндөр',
+    holeBaseHint: 'X зүүн ирмэгээс, Y урд ирмэгээс (эдийн гадна).', holeFlHint: 'X ирмэгийн дагуу {from}, Y нугалааны гаднаас. Өргөн нь ирмэгийн дагуу.',
+    corners: 'Булан тайрах (суурийн булан)', c_FL: 'Урд-зүүн', c_FR: 'Урд-баруун', c_BR: 'Ар-баруун', c_BL: 'Ар-зүүн', cornerHint: 'Суурийн буланг ташуу эсвэл дугуй тайрна. Хажуугийн нугалаа тайрсны дараа эхэлнэ.',
+    jogOp: 'Шилжүүлэг (нэг цохилт)', jogBend: 'Шилжүүлгийн нугалаа', offMaxH: 'Хамгийн их шилжилт',
+    cutoutSkipW: 'Зарим дотор зүсэлт дугуй/тэгш өнцөгт биш тул алгассан', holeOnBendW: 'Зарим нүх нугалах шугам дээр байгаа тул алгассан', cornerOddW: 'Тайрсан буланг уншиж чадсангүй',
+    cornersW: '{n} тайрсан булан олдлоо', tabsW: 'Хэлтэрхий (хэсэгчилсэн нугалаа) олдлоо',
+    i_jogOne: 'Шилжүүлгийн хутгаар нэг цохилт, {v} мм-т тохируул', i_jogHigh: 'Шилжилт {v} мм хутганы хэмжээнээс их ({m} мм)', i_noOffsetTool: 'Шилжүүлгийн хутга хэрэгтэй — Цэс → Хутга-д нэм',
+    i_hemSpacer: '{v} мм жийргэвч дээр дар', i_rollTool: 'R{v} ороолт: ороох хутга эсвэл жижиг алхмаар цохи', i_tearTool: '{v} мм жийргэвч дээр дар (бөмбөлөг)',
+    w_noOffsetTool: 'шилжүүлэгт тусгай хутга хэрэгтэй (жагсаалтад алга)', w_holeNear: '{e} {i} нугалаанаас ердөө {v} мм — дор хаяж {min} мм (2t + r) байлга, эс бөгөөс гажина', w_holeOut: 'гадаргуугаас гадуур эсвэл хэлтэрхийн завсарт байна', w_cutSkip: '{v} буланг зурж чадсангүй',
+    e_tabOut: 'Хэлтэрхий ирмэгээс гадуур (ирмэг {v} мм)', e_cutBig: '{v} булангийн тайралт сууринд хэт том',
     tStd: 'Энгийн', tHem: 'Дугтуй', tRadius: 'Радиус', gap: 'Дугтуйн зай (0 = битүү)', radius: 'Радиус',
     hemLen: 'Дугтуйн урт (мм)', ext: 'Нугалааны өргөн засвар (мм)', ext0: 'Эхлэл', ext1: 'Төгсгөл', extHint: '+ урт, − богино (булан)',
     dirHint: 'Дээш = өмнөх хавтгайн дээд (хальстай) тал руу',
@@ -759,7 +810,7 @@ const I18N = {
     importT: 'Зураг оруулах', importDxf: 'DXF задлал оруулах', importHint: 'SolidWorks: Sheet metal → Export DXF/DWG → Flat pattern, “Bend lines” ба “Bend notes”-ийг сонго.',
     future: 'PDF / зураг / STEP оруулах', dxfReview: 'Оруулсан задлалыг шалгах', blankSize: 'Хавтгай', bendsFound: 'Нугалах шугам', bendLayer: 'Нугалах шугамын давхарга',
     noNotes: 'Нугалааны тэмдэглэл алга: ДЭЭШ 90° гэж тавьсан. Нугалаа бүрийг шалга.', someNotes: 'Чиглэл/өнцгийг тэмдэглэлээс уншсан',
-    holesW: '{n} нүх үл тооцов (нугалахад хэрэггүй)', diagW: 'Ташуу нугалах шугам дэмжихгүй, алгассан', secW: 'Зарим шугам нугалаан дээрх нугалаа тул алгассан',
+    holesW: '{n} нүх/зүсэлт олдож нэмэгдлээ', diagW: 'Ташуу нугалах шугам дэмжихгүй, алгассан', secW: 'Зарим шугам нугалаан дээрх нугалаа тул алгассан',
     noOutline: 'DXF-д контур олдсонгүй', noBends: 'Нугалах шугам олдсонгүй. Давхаргаа сонго.', doImport: 'Энэ эдийг ашиглах', dxfThick: 'Зузаан (DXF-д байхгүй)',
     importedOk: 'Оруулсан — хэмжээг шалга', dxfErr: 'DXF уншиж чадсангүй', srcNote: 'тэмдэглэл', srcLayer: 'давхарга', srcDefault: 'анхдагч — шалга!',
     newPart: 'Шинэ эд', sure: 'Одоогийн эдийг устгах уу?', mm: 'мм', t: 'т',
@@ -786,7 +837,7 @@ function T(k, vars) {
 const Tools = (() => {
   const SEG_DEFAULT = '835*4, 300, 200, 100H, 100H, 50, 40, 20, 15, 10';
   const DEFAULT_LIB = {
-    version: 5,
+    version: 6,
     machine: { name: 'LEK NCP175-40', tonnage: 175, length: 4000, bgMax: 600, bgMin: 5, clampW: 70, beamW: 60, holderW: 80, rMax: 150, fingerH: 30 },
     punches: [
       { id: 'gn30', name: 'Gooseneck R3.0', kind: 'gooseneck', tipR: 3.0, tipAngle: 86, height: 65, segs: SEG_DEFAULT, on: true },
@@ -796,6 +847,7 @@ const Tools = (() => {
       { id: 'hem', name: 'Hemming punch (flat)', kind: 'hem', tipR: 0, tipAngle: 180, height: 65, segs: SEG_DEFAULT, on: true },
       { id: 'r20', name: 'Radius punch R20', kind: 'radius', tipR: 20, tipAngle: 180, height: 65, segs: SEG_DEFAULT, on: true },
       { id: 'r25', name: 'Radius punch R25', kind: 'radius', tipR: 25, tipAngle: 180, height: 65, segs: SEG_DEFAULT, on: true },
+      { id: 'off', name: 'Offset punch (joggle)', kind: 'offset', tipR: 0, tipAngle: 180, height: 65, maxH: 10, segs: SEG_DEFAULT, on: true },
     ],
     dies: [
       { id: 'v3', name: 'V3', kind: 'v', V: 3, angle: 86, height: 25, width: 15, segs: SEG_DEFAULT, on: true },
@@ -806,6 +858,7 @@ const Tools = (() => {
       { id: 'v60', name: 'V60', kind: 'v', V: 60, angle: 86, height: 60, width: 96, segs: SEG_DEFAULT, on: true },
       { id: 'r20d', name: 'Radius die R20', kind: 'radius', V: 58, angle: 88, height: 60, width: 90, forPunch: 'r20', segs: SEG_DEFAULT, on: true },
       { id: 'r25d', name: 'Radius die R25', kind: 'radius', V: 70, angle: 88, height: 60, width: 100, forPunch: 'r25', segs: SEG_DEFAULT, on: true },
+      { id: 'offd', name: 'Offset die (joggle)', kind: 'offset', V: 10, angle: 90, height: 50, width: 60, forPunch: 'off', segs: SEG_DEFAULT, on: true },
     ],
     materials: {
       steel: { uts: 400, air: 0.16, rho: 7.85, sb: 1.5 },
@@ -829,6 +882,10 @@ const Tools = (() => {
     if (s.version === 4) { // v5 added backgauge finger data (R axis, finger height)
       s.machine = Object.assign({}, DEFAULT_LIB.machine, s.machine);
       s.version = 5;
+    }
+    if (s.version === 5) { // v6 added the offset (joggle) tool
+      for (const [k, id] of [['punches', 'off'], ['dies', 'offd']]) if (!s[k].some(x => x.id === id)) s[k].push(JSON.parse(JSON.stringify(DEFAULT_LIB[k].find(x => x.id === id))));
+      s.version = 6;
     }
     if (s.version !== DEFAULT_LIB.version) return null;
     // always fill settings added later (keeps the user's values)
@@ -863,6 +920,10 @@ const Tools = (() => {
     const pts = [];
     if (p.kind === 'hem') {
       return [[-25, 0], [25, 0], [25, H], [-25, H]];
+    }
+    if (p.kind === 'offset') { // stepped face (Z): the back side is higher by the offset
+      const s = Math.min(+p.jogH || 4, H - 10);
+      return [[-15, 0], [0, 0], [s, s], [15 + s, s], [15 + s, H], [-15, H]];
     }
     if (p.kind === 'radius') {
       const n = 14;
@@ -902,6 +963,11 @@ const Tools = (() => {
   }
   // Die: two convex shoulders, top at z=0, groove centered at y=0
   function dieParts(d) {
+    if (d.kind === 'offset') { // stepped top matching the offset punch
+      const W = Math.max(d.width, 40), Hd = d.height, s = Math.min(+d.jogH || 4, Hd - 5);
+      const left = [[-W / 2, 0], [0, 0], [0, -Hd], [-W / 2, -Hd]], right = [[0, 0], [s, s], [W / 2, s], [W / 2, -Hd], [0, -Hd]];
+      return { convex: [left, right], outline: [[-W / 2, 0], [0, 0], [s, s], [W / 2, s], [W / 2, -Hd], [-W / 2, -Hd]], W, Hd };
+    }
     const V = d.V, W = Math.max(d.width, V + 8), Hd = d.height;
     const dv = Math.min(Hd - 4, (V / 2) / Math.tan(G.rad(d.angle / 2)));
     const right = [[0, -dv], [V / 2, 0], [W / 2, 0], [W / 2, -Hd], [0, -Hd]];
@@ -1085,37 +1151,95 @@ const Model = (() => {
   }
 
   // ------- derive bends & flat lengths -------
+  // corner of the flat base between two edges, e.g. 'FR'
+  const cornerKey = (E, nb) => ('FB'.includes(E) ? E + nb : nb + E);
+  const CORNERS = ['FL', 'FR', 'BR', 'BL'];
+  // hem style of an old part: gap > 0 meant an open hem
+  const hemStyle = fl => fl.hem || ((+fl.gap || 0) > 0 ? 'open' : 'closed');
+  // teardrop: extra angle past 180 so the leg (straight s) touches the sheet. rho = mid radius
+  function tearBeta(rho, s, t) {
+    const f = bb => rho * (1 + Math.cos(bb)) - s * Math.sin(bb) - t;
+    if (f(G.rad(80)) > 0) return 80;
+    let lo = 0, hi = G.rad(80);
+    for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (f(m) > 0) lo = m; else hi = m; }
+    return G.deg((lo + hi) / 2);
+  }
+
   function derive(part) {
-    const t = +part.t, errors = [], warns = [];
-    const ded = (b) => {
-      const th = G.rad(b.theta), out = part.dimMode !== 'in';
-      if (b.theta <= 90.0001) return Math.tan(th / 2) * (b.r + (out ? t : 0));
-      return b.r + (out ? t : 0);
+    const t = +part.t, errors = [], warns = [], out = part.dimMode !== 'in';
+    const dedOf = (theta, r) => {
+      const th = G.rad(theta);
+      if (theta <= 90.0001) return Math.tan(th / 2) * (r + (out ? t : 0));
+      return r + (out ? t : 0);
+    };
+    const setGeom = (b, r, K) => { b.r = r; b.K = K; b.Lb = G.rad(b.theta) * (r + K * t); b.ded = dedOf(b.theta, r); };
+    const offTool = () => {
+      const p = Tools.punches().find(x => x.kind === 'offset'), d = p && Tools.dies().find(x => x.kind === 'offset');
+      return p && d ? { punch: p, die: d } : null;
     };
     const chains = {}, bends = [];
     for (const E of EDGES) {
       const ed = part.edges[E], fls = ed.fl || [];
       const ch = { E, ...FRAME[E], bends: [], straights: [], len: 0, O: null };
       fls.forEach((fl, i) => {
-        const L = +fl.len;
+        const L = +fl.len, sign = fl.dir === 'down' ? -1 : 1;
+        if (fl.type === 'joggle') {
+          // joggle = two opposite bends. H = how far the flange is shifted (sheet to sheet)
+          const H = Math.max(0.1, +fl.jh || 0), al = G.clamp(+fl.jang || 45, 10, 90), A = G.rad(al);
+          const tool = chooseTooling(part, { type: 'std', len: H / Math.sin(A) + 2 * t }, H / Math.sin(A) + 2 * t, E + i);
+          const mk = (sub, sg, len) => {
+            const b = { id: E + i + sub, edge: E, idx: ch.bends.length, fi: i, sub, type: 'joggle', fl, theta: al, sign: sg, len, tool, cal: false, jog: { H, al } };
+            setGeom(b, tool.r, kFactor(Math.max(tool.r, 0.01), t));
+            ch.bends.push(b); bends.push(b); return b;
+          };
+          const b1 = mk('', sign, 0), b2 = mk('j', -sign, L);
+          // mid-line shift = 2 rho (1 - cos a) + wall * sin a; rho = r + t/2
+          let wall = (H - 2 * (b1.r + t / 2) * (1 - Math.cos(A))) / Math.sin(A);
+          if (wall < 0) { // radii would overlap: tighter radius, no straight wall
+            const r = Math.max(0.05, H / (2 * (1 - Math.cos(A))) - t / 2);
+            for (const x of [b1, b2]) setGeom(x, r, kFactor(r, t));
+            wall = 0; b1.jog.tight = true;
+          }
+          b1.len = wall + b1.ded + b2.ded;
+          // a short wall can't be bent in two hits (the die would hold both bends) -> one hit with an offset tool
+          const one = wall + b1.Lb / 2 + b2.Lb / 2 < 0.72 * tool.die.V;
+          b1.jog.one = b2.jog.one = one; b1.jog.pair = b2.id; b2.jog.pair = b1.id; b1.jog.wall = wall;
+          if (one) {
+            const ot = offTool();
+            if (ot) { const tl = { punch: ot.punch, die: ot.die, r: b1.r, warn: null }; b1.tool = b2.tool = tl; }
+            else warns.push({ bend: b1.id, code: 'noOffsetTool' });
+          }
+          if (tool.warn && !one) warns.push({ bend: b1.id, code: tool.warn });
+          return;
+        }
         const tool = chooseTooling(part, fl, L, E + i);
         let theta, r = tool.r, type = fl.type;
-        if (type === 'hem') { theta = 180; r = Math.max(0.01, (+fl.gap || 0) / 2); }
-        else theta = G.clamp(180 - (+fl.angle || 90), 0.5, 179);
+        const b = { id: E + i, edge: E, idx: ch.bends.length, fi: i, sub: '', type, fl, sign, len: L, tool, cal: false };
+        if (type === 'hem') {
+          const hs = hemStyle(fl); b.hem = hs;
+          if (hs === 'tear') { r = Math.max(0.05, (+fl.bulb || 2 * t) / 2); theta = 180; }
+          else if (hs === 'roll') { r = Math.max(t, +fl.roll || 5); theta = G.clamp(+fl.rollAng || 270, 180, 330); }
+          else { r = Math.max(0.01, (hs === 'open' ? +fl.gap || 0 : 0) / 2); theta = 180; }
+        } else theta = G.clamp(180 - (+fl.angle || 90), 0.5, 179);
+        b.theta = theta;
         let K = kFactor(Math.max(r, 0.01), t);
         // measured test bends for this material / thickness / die / punch replace the formula
         const calc = type === 'std' ? Tools.calFor(part.material, t, tool.die.id, tool.punch.id) : null;
-        if (calc && calc.K != null) { r = calc.r; K = calc.K; }
-        const b = { id: E + i, edge: E, idx: i, type, fl, theta, sign: fl.dir === 'down' ? -1 : 1, r, K, Lb: G.rad(theta) * (r + K * t), tool, cal: !!(calc && calc.K != null) };
-        b.ded = ded(b);
+        if (calc && calc.K != null) { r = calc.r; K = calc.K; b.cal = true; }
+        setGeom(b, r, K);
+        if (b.hem === 'tear') { // leg comes back to touch the sheet
+          b.theta = 180 + tearBeta(r + t / 2, Math.max(0.1, L - b.ded), t);
+          setGeom(b, r, K);
+        }
         if (tool.warn) warns.push({ bend: b.id, code: tool.warn });
         ch.bends.push(b); bends.push(b);
       });
       ch.bends.forEach((b, i) => {
-        const L = +b.fl.len, next = ch.bends[i + 1];
-        const s = L - b.ded - (next ? next.ded : 0);
-        if (!(L > 0)) errors.push({ edge: E, idx: i, code: 'lenMissing' });
-        else if (s < -0.01) errors.push({ edge: E, idx: i, code: 'tooShort', v: G.r1(s) });
+        const next = ch.bends[i + 1];
+        const s = b.len - b.ded - (next ? next.ded : 0);
+        const tight = b.jog && b.jog.tight && b.sub === '';
+        if (!(b.len > 0)) errors.push({ edge: E, idx: b.fi, code: 'lenMissing' });
+        else if (s < -0.01 && !tight) errors.push({ edge: E, idx: b.fi, code: 'tooShort', v: G.r1(s) });
         ch.straights.push(Math.max(0.01, s));
       });
       chains[E] = ch;
@@ -1128,38 +1252,184 @@ const Model = (() => {
     const corner = {
       F: [base.xR, base.yF], R: [base.xR, base.yB], B: [base.xL, base.yB], L: [base.xL, base.yF],
     };
+    // corner cuts (chamfer / round) on the flat base
+    const cuts = {};
+    for (const k of CORNERS) {
+      const c = (part.corners || {})[k];
+      const size = c && c.type && c.type !== 'none' ? +c.size || 0 : 0;
+      if (size > 0) cuts[k] = { type: c.type === 'round' ? 'round' : 'chamfer', size };
+    }
+    const bw = base.xR - base.xL, bh = base.yB - base.yF;
+    for (const k in cuts) if (cuts[k].size > Math.min(bw, bh) / 2 - 0.1) errors.push({ edge: 'base', code: 'cutBig', v: k });
     for (const E of EDGES) {
       const ch = chains[E], ed = part.edges[E];
       const e0 = +ed.ext0 || 0, e1 = +ed.ext1 || 0;
       const [cx, cy] = corner[E];
-      const side = (E === 'F' || E === 'B') ? (base.xR - base.xL) : (base.yB - base.yF);
+      const side = (E === 'F' || E === 'B') ? bw : bh;
       ch.O = G.madd([cx, cy, 0], ch.a, -e0);
       ch.len = side + e0 + e1;
       if (ch.bends.length && ch.len < 1) errors.push({ edge: E, code: 'widthSmall' });
       ch.dev = ch.bends.reduce((s, b, i) => s + b.Lb + ch.straights[i], 0);
+      // tabs (partial flanges): material only on these spans along the edge
+      let spans = [];
+      const tabs = (ed.tabs || []).filter(x => x && +x.w > 0);
+      if (tabs.length && ch.bends.length) {
+        for (const tb of tabs) {
+          const s0 = +tb.s || 0, s1 = s0 + (+tb.w);
+          if (s0 < -0.01 || s1 > ch.len + 0.01) errors.push({ edge: E, code: 'tabOut', v: G.r1(ch.len) });
+          spans.push([G.clamp(s0, 0, ch.len), G.clamp(s1, 0, ch.len)]);
+        }
+        spans.sort((p, q) => p[0] - q[0]);
+        const m = [];
+        for (const sp of spans) { if (m.length && sp[0] <= m[m.length - 1][1] + 1e-6) m[m.length - 1][1] = Math.max(m[m.length - 1][1], sp[1]); else m.push(sp.slice()); }
+        spans = m.filter(sp => sp[1] - sp[0] > 0.05);
+      } else spans = [[0, ch.len]];
+      // a cut base corner trims the flanges next to it
+      const cs = cuts[cornerKey(E, ch.s)], ce = cuts[cornerKey(E, ch.e)];
+      const lo = cs ? e0 + cs.size : -Infinity, hi = ce ? e0 + side - ce.size : Infinity;
+      spans = spans.map(sp => [Math.max(sp[0], lo), Math.min(sp[1], hi)]).filter(sp => sp[1] - sp[0] > 0.05);
+      if (!spans.length && ch.bends.length) { errors.push({ edge: E, code: 'widthSmall' }); spans = [[0, Math.max(ch.len, 1)]]; }
+      ch.spans = spans; ch.w0 = spans[0][0]; ch.w1 = spans[spans.length - 1][1];
+      ch.mlen = spans.reduce((s, sp) => s + sp[1] - sp[0], 0);
+      ch.blen = ch.w1 - ch.w0; // length the punch has to cover
     }
     // flat pattern rectangles in XY (flat state, base at center)
     const rects = [[base.xL, base.yF, base.xR, base.yB]];
     const bendLines = [];
     for (const E of EDGES) {
       const ch = chains[E]; if (!ch.bends.length) continue;
-      const p0 = ch.O, p1 = G.madd(ch.O, ch.a, ch.len), q0 = G.madd(p0, ch.u, ch.dev);
-      rects.push([Math.min(p0[0], p1[0], q0[0]), Math.min(p0[1], p1[1], q0[1]), Math.max(p0[0], p1[0], q0[0]), Math.max(p0[1], p1[1], q0[1])]);
-      let s = 0;
-      ch.bends.forEach((b, i) => {
-        const c = s + b.Lb / 2;
-        bendLines.push({ id: b.id, a: G.madd(p0, ch.u, c), b: G.madd(p1, ch.u, c), sign: b.sign, theta: b.theta, type: b.type });
-        s += b.Lb + ch.straights[i];
-      });
+      for (const [w0, w1] of ch.spans) {
+        const p0 = G.madd(ch.O, ch.a, w0), p1 = G.madd(ch.O, ch.a, w1), q0 = G.madd(p0, ch.u, ch.dev);
+        rects.push([Math.min(p0[0], p1[0], q0[0]), Math.min(p0[1], p1[1], q0[1]), Math.max(p0[0], p1[0], q0[0]), Math.max(p0[1], p1[1], q0[1])]);
+        let s = 0;
+        ch.bends.forEach((b, i) => {
+          const c = s + b.Lb / 2;
+          bendLines.push({ id: b.id, a: G.madd(p0, ch.u, c), b: G.madd(p1, ch.u, c), sign: b.sign, theta: b.theta, type: b.type });
+          s += b.Lb + ch.straights[i];
+        });
+      }
     }
     const flat = flatOutline(rects);
+    // corner cuts: shorten the two outline edges at the base corner and join them
+    const basePts = { FL: [base.xL, base.yF], FR: [base.xR, base.yF], BR: [base.xR, base.yB], BL: [base.xL, base.yB] };
+    for (const k in cuts) {
+      const V = basePts[k], c = cuts[k].size, ends = [];
+      for (const sg of flat.segs) for (let e = 0; e < 2; e++) {
+        if (Math.hypot(sg[e][0] - V[0], sg[e][1] - V[1]) > 1e-4) continue;
+        const Q = sg[1 - e], L = Math.hypot(Q[0] - V[0], Q[1] - V[1]);
+        if (L < c - 1e-6) continue;
+        const u = [(Q[0] - V[0]) / L, (Q[1] - V[1]) / L];
+        sg[e] = [V[0] + u[0] * c, V[1] + u[1] * c]; ends.push({ p: sg[e], u });
+      }
+      if (ends.length !== 2) { warns.push({ code: 'cutSkip', v: k }); continue; }
+      if (cuts[k].type === 'round') {
+        const C = [V[0] + (ends[0].u[0] + ends[1].u[0]) * c, V[1] + (ends[0].u[1] + ends[1].u[1]) * c];
+        const a0 = Math.atan2(ends[0].p[1] - C[1], ends[0].p[0] - C[0]);
+        let a1 = Math.atan2(ends[1].p[1] - C[1], ends[1].p[0] - C[0]), da = a1 - a0;
+        while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+        let prev = ends[0].p;
+        for (let n = 1; n <= 8; n++) { const an = a0 + da * n / 8, q = [C[0] + c * Math.cos(an), C[1] + c * Math.sin(an)]; flat.segs.push([prev, q]); prev = q; }
+        flat.area -= c * c * (1 - Math.PI / 4);
+      } else { flat.segs.push([ends[0].p, ends[1].p]); flat.area -= c * c / 2; }
+    }
+    // base outline (CCW) with the cuts, for the 3D base
+    let basePoly = null;
+    if (Object.keys(cuts).length) {
+      basePoly = [];
+      const order = ['FL', 'FR', 'BR', 'BL'];
+      order.forEach((k, n) => {
+        const V = basePts[k], cu = cuts[k];
+        if (!cu) { basePoly.push(V); return; }
+        const P = basePts[order[(n + 3) % 4]], Nx = basePts[order[(n + 1) % 4]], c = cu.size;
+        const uIn = [Math.sign(P[0] - V[0]), Math.sign(P[1] - V[1])], uOut = [Math.sign(Nx[0] - V[0]), Math.sign(Nx[1] - V[1])];
+        const A = [V[0] + uIn[0] * c, V[1] + uIn[1] * c], Bq = [V[0] + uOut[0] * c, V[1] + uOut[1] * c];
+        if (cu.type === 'round') {
+          const C = [V[0] + (uIn[0] + uOut[0]) * c, V[1] + (uIn[1] + uOut[1]) * c];
+          const a0 = Math.atan2(A[1] - C[1], A[0] - C[0]); let da = Math.atan2(Bq[1] - C[1], Bq[0] - C[0]) - a0;
+          while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+          for (let q = 0; q <= 8; q++) basePoly.push([C[0] + c * Math.cos(a0 + da * q / 8), C[1] + c * Math.sin(a0 + da * q / 8)]);
+        } else { basePoly.push(A); basePoly.push(Bq); }
+      });
+    }
+    // holes and cutouts
+    const holes = deriveHoles(part, chains, base, t, X, Y, warns);
+    for (const h of holes) flat.area -= h.area;
     const mat = Tools.mat(part.material);
     flat.weight = flat.area * t * mat.rho / 1e6;
     // handling: heavy or big sheets need a second person or sheet followers
     if (flat.weight > 15) warns.push({ code: 'heavy', v: G.r1(flat.weight) });
     if (Math.max(flat.w, flat.h) > 2000 && Math.min(flat.w, flat.h) > 600) warns.push({ code: 'bigSheet' });
     flat.bendLines = bendLines;
-    return { part, t, chains, bends, base, errors, warns, flat };
+    flat.holes = holes;
+    return { part, t, chains, bends, base, errors, warns, flat, holes, cuts, basePoly };
+  }
+
+  // a point of the flat blank -> { face, x, y } in hole coordinates (null if on a bend zone or off the part)
+  function locateFlat(D, P) {
+    const B = D.base, X = +D.part.x, Y = +D.part.y;
+    if (P[0] >= B.xL - 1e-6 && P[0] <= B.xR + 1e-6 && P[1] >= B.yF - 1e-6 && P[1] <= B.yB + 1e-6) return { face: 'base', x: P[0] + X / 2, y: P[1] + Y / 2 };
+    for (const E of EDGES) {
+      const ch = D.chains[E]; if (!ch.bends.length) continue;
+      const r = [P[0] - ch.O[0], P[1] - ch.O[1]], s = r[0] * ch.u[0] + r[1] * ch.u[1], w = r[0] * ch.a[0] + r[1] * ch.a[1];
+      if (s < 0 || !ch.spans.some(sp => w >= sp[0] - 1e-6 && w <= sp[1] + 1e-6)) continue;
+      let pos = 0;
+      for (let k = 0; k < ch.bends.length; k++) {
+        const b = ch.bends[k], st0 = pos + b.Lb, st1 = st0 + ch.straights[k];
+        if (s >= pos && s < st0) return null; // on the bend
+        if (s >= st0 && s <= st1 + 1e-6) {
+          const next = ch.bends[k + 1];
+          if (next && next.fi === b.fi) return null; // joggle wall
+          return { face: E + ':' + b.fi, x: w, y: s - st0 + b.ded };
+        }
+        pos = st1;
+      }
+    }
+    return null;
+  }
+
+  // ------- holes: base (x from left, y from front, outside) or flange face 'E:i' (x along edge, y from bend) -------
+  function deriveHoles(part, chains, base, t, X, Y, warns) {
+    const out = [];
+    (part.holes || []).forEach((h, n) => {
+      const round = h.shape !== 'rect';
+      const hw = round ? (+h.d || 0) / 2 : (+h.w || 0) / 2, hh = round ? hw : (+h.h || 0) / 2;
+      if (!(hw > 0 && hh > 0)) return;
+      const x = +h.x || 0, y = +h.y || 0;
+      const o = { n, src: h, round, hw, hh, area: round ? Math.PI * hw * hw : 4 * hw * hh };
+      const near = (dist, b, side) => {
+        const min = 2 * t + b.r;
+        if (dist < min - 0.01 && !warns.some(w => w.code === 'holeOut' && w.hole === n + 1)) warns.push({ code: 'holeNear', hole: n + 1, v: G.r1(Math.max(0, dist)), min: G.r1(min), e: b.edge, i: b.fi + 1, side });
+      };
+      if (!h.face || h.face === 'base') {
+        o.face = 'base'; o.c = [-X / 2 + x, -Y / 2 + y]; o.ax = [1, 0]; o.ay = [0, 1];
+        if (x - hw < -0.01 || x + hw > X + 0.01 || y - hh < -0.01 || y + hh > Y + 0.01) warns.push({ code: 'holeOut', hole: n + 1 });
+        // distance from the hole edge to the outside of each bent flange
+        const dists = { L: x - hw, R: X - x - hw, F: y - hh, B: Y - y - hh };
+        for (const E of EDGES) { const b = chains[E].bends[0]; if (b) near(dists[E], b, 'base'); }
+      } else {
+        const [E, si] = String(h.face).split(':'), ch = chains[E], fi = +si;
+        if (!ch) return;
+        const ks = ch.bends.map((b, k) => b.fi === fi ? k : -1).filter(k => k >= 0);
+        if (!ks.length) return;
+        const k = ks[ks.length - 1], b = ch.bends[k], next = ch.bends[k + 1];
+        let s = 0; for (let j = 0; j < k; j++) s += ch.bends[j].Lb + ch.straights[j];
+        s += b.Lb + (y - b.ded);
+        o.face = E + ':' + fi; o.E = E; o.k = k; o.s = y - b.ded; o.w = x;
+        o.c = [ch.O[0] + ch.u[0] * s + ch.a[0] * x, ch.O[1] + ch.u[1] * s + ch.a[1] * x];
+        o.ax = [ch.a[0], ch.a[1]]; o.ay = [ch.u[0], ch.u[1]];
+        if (y - hh < -0.01 || y + hh > b.len + 0.01 || !ch.spans.some(sp => x - hw >= sp[0] - 0.01 && x + hw <= sp[1] + 0.01)) warns.push({ code: 'holeOut', hole: n + 1 });
+        near(y - hh, b, 'prev');
+        if (next) near(b.len - y - hh, next, 'next');
+      }
+      // outline in the flat (closed polygon)
+      const pts = [];
+      if (round) { const m = 24; for (let q = 0; q < m; q++) { const an = 2 * Math.PI * q / m; pts.push([Math.cos(an) * hw, Math.sin(an) * hw]); } }
+      else pts.push([-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]);
+      o.local = pts;
+      o.poly = pts.map(([u, v]) => [o.c[0] + o.ax[0] * u + o.ay[0] * v, o.c[1] + o.ax[1] * u + o.ay[1] * v]);
+      out.push(o);
+    });
+    return out;
   }
 
   // union outline of axis-aligned rectangles via grid
@@ -1241,7 +1511,8 @@ const Model = (() => {
   function geometry(D, ang) {
     const t = D.t, h = t / 2, pieces = [];
     const B = D.base;
-    pieces.push({
+    if (D.basePoly) pieces.push({ chain: 'base', reg: 0, kind: 'base', poly: D.basePoly, c: D.basePoly.flatMap(p => [[p[0], p[1], h], [p[0], p[1], -h]]) });
+    else pieces.push({
       chain: 'base', reg: 0, kind: 'base',
       c: [[B.xL, B.yF, h], [B.xR, B.yF, h], [B.xR, B.yF, -h], [B.xL, B.yF, -h], [B.xL, B.yB, h], [B.xR, B.yB, h], [B.xR, B.yB, -h], [B.xL, B.yB, -h]],
     });
@@ -1254,12 +1525,27 @@ const Model = (() => {
         const tA = [A.p[0] + A.nl[0] * h, A.p[1] + A.nl[1] * h], bA = [A.p[0] - A.nl[0] * h, A.p[1] - A.nl[1] * h];
         const tB = [Bp.p[0] + Bp.nl[0] * h, Bp.p[1] + Bp.nl[1] * h], bB = [Bp.p[0] - Bp.nl[0] * h, Bp.p[1] - Bp.nl[1] * h];
         const q = [tA, tB, bB, bA];
-        const c = [];
-        for (const w of [0, ch.len]) for (const v of q) c.push(to3(ch, v[0], v[1], w));
-        pieces.push({ chain: E, reg: Bp.reg, kind: Bp.kind, c, last: k === pr.pts.length - 1, first: k === 1, edgeEnd: Bp.kind === 'flat' || (pr.pts[k + 1] && pr.pts[k + 1].kind === 'flat' && Bp.kind === 'arc' && false) });
+        ch.spans.forEach((sp, si) => {
+          const c = [];
+          for (const w of sp) for (const v of q) c.push(to3(ch, v[0], v[1], w));
+          pieces.push({ chain: E, reg: Bp.reg, kind: Bp.kind, c, span: si, last: k === pr.pts.length - 1, first: k === 1 });
+        });
       }
     }
-    return { pieces, prof };
+    // holes: outline on both faces (drawn dark), follows the bent flange
+    const holes = (D.holes || []).map(o => {
+      const off = h + Math.max(0.04, t * 0.05);
+      if (o.face === 'base') {
+        const P = o.poly;
+        return { o, top: P.map(p => [p[0], p[1], off]), bot: P.map(p => [p[0], p[1], -off]) };
+      }
+      const ch = D.chains[o.E], inf = prof[o.E] && prof[o.E].info[o.k];
+      if (!inf) return null;
+      const d = [Math.cos(inf.phi1), Math.sin(inf.phi1)], n = [-Math.sin(inf.phi1), Math.cos(inf.phi1)];
+      const at = (u, v, nn) => { const s2 = o.s + v; const q = [inf.E[0] + d[0] * s2 + n[0] * nn, inf.E[1] + d[1] * s2 + n[1] * nn]; return to3(ch, q[0], q[1], o.w + u); };
+      return { o, top: o.local.map(([u, v]) => at(u, v, off)), bot: o.local.map(([u, v]) => at(u, v, -off)) };
+    }).filter(Boolean);
+    return { pieces, prof, holes };
   }
 
   // frame of bend for machine placement
@@ -1277,16 +1563,17 @@ const Model = (() => {
       const M = [inf.C[0] - sg * nn[0] * inf.rho, inf.C[1] - sg * nn[1] * inf.rho];
       inner2 = [M[0] + sg * nn[0] * t / 2, M[1] + sg * nn[1] * t / 2];
     }
-    const P = to3(ch, inner2[0], inner2[1], ch.len / 2);
+    const wc = (ch.w0 + ch.w1) / 2;
+    const P = to3(ch, inner2[0], inner2[1], wc);
     const aB = G.mul(ch.a, sg);
     const u2 = [Math.cos(inf.phi0), Math.sin(inf.phi0)], n2 = nl(inf.phi0);
     const uj = [ch.u[0] * u2[0], ch.u[1] * u2[0], u2[1]];
     const m0 = G.mul([ch.u[0] * n2[0], ch.u[1] * n2[0], n2[1]], sg);
-    const S3 = to3(ch, inf.S[0], inf.S[1], ch.len / 2);
-    return { P, aB, uj, m0, g, S3, len: ch.len };
+    const S3 = to3(ch, inf.S[0], inf.S[1], wc);
+    return { P, aB, uj, m0, g, S3, len: ch.blen };
   }
 
-  return { EDGES, FRAME, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor, toolPref, availTools, isChoice, stationsOf, stationLayout, airRadius, solveCal, springback };
+  return { locateFlat, EDGES, FRAME, CORNERS, cornerKey, hemStyle, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor, toolPref, availTools, isChoice, stationsOf, stationLayout, airRadius, solveCal, springback };
 })();
 
 </script>
@@ -1304,26 +1591,38 @@ const Planner = (() => {
         const die = b.tool.die;
         const pre = G.clamp(180 - die.angle - 1, 30, 150);
         ops.push({ id: b.id + 'p', bend: b, kind: 'pre', target: pre });
-        ops.push({ id: b.id + 'c', bend: b, kind: 'close', target: 180, dep: b.id + 'p', from: pre });
+        ops.push({ id: b.id + 'c', bend: b, kind: 'close', target: b.theta, dep: b.id + 'p', from: pre });
+      } else if (b.jog && b.jog.one) {
+        // short joggle: both bends in one hit with an offset tool
+        if (b.sub === '') ops.push({ id: b.id + 'J', bend: b, bend2: D.bends.find(x => x.id === b.jog.pair), kind: 'jog', target: b.theta });
       } else ops.push({ id: b.id, bend: b, kind: 'bend', target: b.theta });
     }
     return ops;
   }
+  // bend angles after an op (a joggle op bends two)
+  function applyOp(state, op) {
+    const s = Object.assign({}, state, { [op.bend.id]: Math.max(state[op.bend.id] || 0, op.target) });
+    if (op.bend2) s[op.bend2.id] = Math.max(state[op.bend2.id] || 0, op.target);
+    return s;
+  }
+  const angWith = (state, op, g) => { const a = Object.assign({}, state, { [op.bend.id]: g }); if (op.bend2) a[op.bend2.id] = g; return a; };
 
   // candidate {punch, st} for an op; st = station index in staged-tooling mode, else null
   function punchCands(D, op) {
     const b = op.bend, P = Model.availTools(D.part).P, ST = Model.stationsOf(D.part);
     if (ST) {
-      const fits = p => op.kind === 'close' ? p.kind === 'hem' : b.type === 'radius' ? p.kind === 'radius'
+      const fits = p => op.kind === 'close' ? p.kind === 'hem' : op.kind === 'jog' ? p.kind === 'offset' : b.type === 'radius' ? p.kind === 'radius'
         : (p.kind === 'gooseneck' || p.kind === 'acute') && tipFits(p, b.tool.die);
       const out = [];
       ST.forEach((s, i) => { const p = Tools.byId(s.punch); if (p && s.die === b.tool.die.id && fits(p)) out.push({ punch: p, st: i }); });
       out.sort((x, y) => (y.st === b.tool.station) - (x.st === b.tool.station));
       if (out.length) return out;
       const hem = Tools.punches().find(p => p.kind === 'hem');
-      return [{ punch: op.kind === 'close' && hem ? hem : b.tool.punch, st: -1 }];
+      const off = Tools.punches().find(p => p.kind === 'offset');
+      return [{ punch: op.kind === 'close' && hem ? hem : op.kind === 'jog' && off ? off : b.tool.punch, st: -1 }];
     }
     if (op.kind === 'close') { const h = P.find(p => p.kind === 'hem'); return [{ punch: h || b.tool.punch, st: null }]; }
+    if (op.kind === 'jog') return [{ punch: b.tool.punch, st: null }];
     if (b.type === 'radius') return [{ punch: b.tool.punch, st: null }];
     const list = [b.tool.punch];
     if (Model.toolPref(D.part, b.id).punchPref === 'auto') {
@@ -1346,6 +1645,11 @@ const Planner = (() => {
     const geo = Model.geometry(D, angAll);
     const F = Model.bendFrame(D, b, geo.prof, angAll);
     let R, tz, P;
+    if (op.kind === 'jog') { // offset tool: the base stays flat on the die, only the flange is shifted
+      const X = F.aB, Y = F.uj, Z = F.m0;
+      P = G.madd(F.S3, F.m0, -t / 2);
+      return { T: { R: [X, Y, Z], t: [-G.dot(X, P), -G.dot(Y, P), -G.dot(Z, P)] }, geo, F, zTip: t };
+    }
     if (op.kind === 'close') {
       const X = F.aB, Y = F.uj, Z = F.m0;
       R = [X, Y, Z];
@@ -1391,7 +1695,8 @@ const Planner = (() => {
   function evalOp(D, op, state, punch, place, st) {
     const b = op.bend, die = b.tool.die, t = D.t, M = Tools.lib.machine;
     const ps = Tools.punchShape(punch), ds = Tools.dieShape(die);
-    const H = punch.height, len = D.chains[b.edge].len;
+    const ch = D.chains[b.edge], H = punch.height, len = ch.blen;
+    const jog = op.kind === 'jog';
     const res = { op, punch, die, place, ok: true, issues: [], cost: 0 };
     // staged tooling: the station limits the usable tool length
     const ST = Model.stationsOf(D.part);
@@ -1402,7 +1707,7 @@ const Planner = (() => {
       else if (Model.stationLayout(D.part, M.length).over) { res.ok = false; res.issues.push({ code: 'bedOver', v: Math.round(Model.stationLayout(D.part, M.length).total) }); }
       else if (len > (+stn.len || 0) + 1) { res.ok = false; res.issues.push({ code: 'stationShort', v: G.r1(+stn.len || 0), L: G.r1(len) }); }
     }
-    const angAt = g => Object.assign({}, state, { [b.id]: g });
+    const angAt = g => angWith(state, op, g);
 
     // gauge at start
     const g0 = op.kind === 'close' ? op.from : 0;
@@ -1425,10 +1730,20 @@ const Planner = (() => {
       } else { res.gauge = gxAll; res.R = 0; }
       // finger positions (Z1/Z2) along the edge that touches the gauge, from the bend centre
       let x0 = Infinity, x1 = -Infinity;
-      for (const e of X0) for (const p of e.c) if (p[1] > res.gauge - 0.6 && p[2] > -1) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); }
+      const touch = []; // stretches of material at the gauge (tabs leave gaps)
+      for (const e of X0) {
+        let a0 = Infinity, a1 = -Infinity;
+        for (const p of e.c) if (p[1] > res.gauge - 0.6 && p[2] > -1) { a0 = Math.min(a0, p[0]); a1 = Math.max(a1, p[0]); }
+        if (isFinite(a0)) { touch.push([e.x0, e.x1]); x0 = Math.min(x0, a0); x1 = Math.max(x1, a1); }
+      }
       if (isFinite(x0)) {
         const w = x1 - x0;
-        if (w >= 80) { const m = Math.min(w * 0.25, 300); res.fingers = [x0 + m, x1 - m]; }
+        const onPart = x => touch.some(iv => x >= iv[0] - 0.5 && x <= iv[1] + 0.5);
+        const snap = x => { if (onPart(x)) return x; let best = x, bd = Infinity; for (const iv of touch) { const c = (iv[0] + iv[1]) / 2, dd = Math.abs(c - x); if (dd < bd) { bd = dd; best = c; } } return best; };
+        if (w >= 80) {
+          const m = Math.min(w * 0.25, 300); res.fingers = [snap(x0 + m), snap(x1 - m)];
+          if (Math.abs(res.fingers[1] - res.fingers[0]) < 40) { res.fingers = [res.fingers[0]]; res.issues.push({ code: 'oneFinger', v: G.r1(w) }); }
+        }
         else { res.fingers = [(x0 + x1) / 2]; res.issues.push({ code: 'oneFinger', v: G.r1(w) }); }
       }
       // sheet sticking far out toward the operator needs support
@@ -1452,6 +1767,7 @@ const Planner = (() => {
     const b0 = -L / 2, b1 = L / 2;
     let f0 = -Infinity, f1 = Infinity, hard = false;
     for (const e of XF) {
+      if (jog) break; // offset tool: punch and die are a matched pair, the part sits between them
       if (isZone(e.pc, b)) continue;
       if (op.kind === 'close' && (isMoving(e.pc, b))) continue;
       const d = hitDepth(e.yz, e.bb, ps.convex, 0, pz);
@@ -1478,6 +1794,14 @@ const Planner = (() => {
     const dfit = G.segFit(dsegs, Math.min(L, dMax), dMax, L) || { sum: Math.min(L, dMax), parts: [] };
     res.dieSegs = dfit; res.dieX = [-dfit.sum / 2, dfit.sum / 2];
     if (hard) { res.ok = false; res.issues.push({ code: 'hitPunch' }); }
+    if (jog) {
+      if (punch.kind !== 'offset') { res.ok = false; res.issues.push({ code: 'noOffsetTool' }); }
+      else if (b.jog.H > (+punch.maxH || 10) + 0.01) { res.ok = false; res.issues.push({ code: 'jogHigh', v: G.r1(b.jog.H), m: +punch.maxH || 10 }); }
+      else res.issues.push({ code: 'jogOne', v: G.r1(b.jog.H) });
+    }
+    if (op.kind === 'close' && b.hem === 'open') res.issues.push({ code: 'hemSpacer', v: G.r1(2 * b.r) });
+    if (op.kind === 'close' && b.hem === 'roll') res.issues.push({ code: 'rollTool', v: G.r1(b.r) });
+    if (op.kind === 'close' && b.hem === 'tear') res.issues.push({ code: 'tearTool', v: G.r1(2 * b.r) });
 
     // collision samples
     const mb = Tools.machineBoxes(0, ds.Hd);
@@ -1485,24 +1809,26 @@ const Planner = (() => {
     for (const s of samples) {
       let X = XF;
       if (s !== 1) { const pm = pose(D, op, angAt(g0 + (gF - g0) * s), place); X = xform(pm.geo, pm.T); }
-      const zt = s === 1 ? pz : zTip(b, die, g0 + (gF - g0) * s, t);
+      const zt = s === 1 || jog ? pz : zTip(b, die, g0 + (gF - g0) * s, t);
       for (const e of X) {
         if (isZone(e.pc, b)) continue;
+        if (jog && e.pc.chain === b.edge && e.pc.reg >= b.idx + 0.5 && e.pc.reg <= b.idx + 1.5) continue; // inside the offset tool
         const inP = e.x1 > res.punchX[0] && e.x0 < res.punchX[1];
         const inD = e.x1 > res.dieX[0] && e.x0 < res.dieX[1];
         const moving = isMoving(e.pc, b);
         if (inP && !(op.kind === 'close' && moving)) {
-          if (hitDepth(e.yz, e.bb, ps.convex, 0, zt) > TOL) addHit(res, 'hitPunch', e);
+          if (!jog && hitDepth(e.yz, e.bb, ps.convex, 0, zt) > TOL) addHit(res, 'hitPunch', e);
           if (hitDepth(e.yz, e.bb, mb.upper, 0, zt + H) > TOL) addHit(res, 'hitRam', e);
         }
-        if (inD && hitDepth(e.yz, e.bb, ds.convex, 0, 0) > TOL + (op.kind === 'close' ? 0.2 : 0)) addHit(res, 'hitDie', e);
+        if (!jog && !(op.kind === 'close' && b.hem === 'roll') && inD && hitDepth(e.yz, e.bb, ds.convex, 0, 0) > TOL + (op.kind === 'close' ? 0.2 : 0)) addHit(res, 'hitDie', e);
         if (hitDepth(e.yz, e.bb, mb.lower, 0, 0) > TOL) addHit(res, 'hitTable', e);
       }
     }
     // force
-    const mat = Tools.mat(D.part.material), Lm = L / 1000;
+    const mat = Tools.mat(D.part.material), Lm = ch.mlen / 1000; // only the tabs take force
     let tpm = 68 * t * t / die.V * (mat.uts / 450);
     if (op.kind === 'close') tpm = 56.7 * t * mat.uts / 450;
+    if (jog) tpm = 25 * t * mat.uts / 450;
     if (b.type === 'radius') tpm *= 1.3;
     res.force = tpm * Lm;
     if (res.force > M.tonnage) { res.ok = false; res.issues.push({ code: 'overForce', v: G.r1(res.force) }); }
@@ -1544,7 +1870,7 @@ const Planner = (() => {
     if (order && (order.length !== N || !order.every(id => ops.some(o => o.id === id)))) order = null;
     if (!N) return { steps: [], ok: true, ops };
     const cache = new Map();
-    const stateOf = done => { const s = {}; for (const op of ops) if (done.has(op.id)) s[op.bend.id] = Math.max(s[op.bend.id] || 0, op.target); return s; };
+    const stateOf = done => { let s = {}; for (const op of ops) if (done.has(op.id)) s = applyOp(s, op); return s; };
     const keyOf = done => ops.filter(o => done.has(o.id)).map(o => o.id).join(',');
     function options(done, op) {
       const k = keyOf(done) + '|' + op.id;
@@ -1604,7 +1930,7 @@ const Planner = (() => {
     const steps = raw.map((o, i) => {
       const h = handling(prevH, o.T0); prevH = h;
       const s = { ...o, idx: i, handling: h, before: Object.assign({}, state) };
-      state = Object.assign({}, state, { [o.op.bend.id]: Math.max(state[o.op.bend.id] || 0, o.op.target) });
+      state = applyOp(state, o.op);
       s.after = Object.assign({}, state);
       return s;
     });
@@ -1621,7 +1947,7 @@ const Planner = (() => {
       if (!op) throw new Error('replay: unknown op ' + c.op);
       const punch = Tools.lib.punches.find(p => p.id === c.punch) || op.bend.tool.punch;
       raw.push(evalOp(D, op, state, punch, c.place, c.st));
-      state = Object.assign({}, state, { [op.bend.id]: Math.max(state[op.bend.id] || 0, op.target) });
+      state = applyOp(state, op);
     }
     return finish(ops, raw);
   }
@@ -1636,7 +1962,7 @@ const Planner = (() => {
   }
   function toolOptions(D, st) {
     const op = st.op, b = op.bend, t = D.t;
-    const fixed = op.kind === 'close' || b.type === 'radius';
+    const fixed = op.kind === 'close' || op.kind === 'jog' || b.type === 'radius';
     const cur = (D.part.stepTool || {})[b.id] || {};
     // recommended = what auto would choose for this bend
     let rec = { punch: st.punch.id, die: st.die.id };
@@ -1686,7 +2012,7 @@ const Planner = (() => {
     if (p < 0.18) { g = g0; lift = 40 * (1 - p / 0.18); }
     else if (p < 0.82) { const q = (p - 0.18) / 0.64; g = g0 + (g1 - g0) * (0.5 - 0.5 * Math.cos(Math.PI * q)); lift = 0; }
     else { g = g1; lift = 40 * ((p - 0.82) / 0.18); }
-    const ang = Object.assign({}, s.before, { [b.id]: g });
+    const ang = angWith(s.before, op, g);
     const ps = pose(D, op, ang, s.place);
     let pz;
     if (op.kind === 'close') {
@@ -1898,7 +2224,7 @@ const DXF = (() => {
     const P = pairs(text);
     const layers = {}, blocks = {};
     let units = 4, i = 0;
-    const res = { segs: [], texts: [], circles: 0, units, warns: [] };
+    const res = { segs: [], texts: [], circles: 0, circleList: [], units, warns: [] };
     // read one entity starting at P[i] (code 0). returns {type, g: [[code,val]...]}
     function readEnt() {
       const type = P[i][1]; const g = []; i++;
@@ -1978,7 +2304,7 @@ const DXF = (() => {
             }
             break;
           }
-          case 'CIRCLE': res.circles++; break;
+          case 'CIRCLE': { res.circles++; const c = X([num(g, 10), num(g, 20)]), q = X([num(g, 10) + num(g, 40), num(g, 20)]); res.circleList.push({ c, r: Math.hypot(q[0] - c[0], q[1] - c[1]) }); break; }
           case 'TEXT': case 'MTEXT': case 'ATTRIB': {
             let s = '';
             for (const [c, v] of g) if (c === 1 || c === 3) s += v;
@@ -2039,6 +2365,27 @@ const DXF = (() => {
     }
     return { bends, outline };
   }
+  // join segments into closed loops by matching end points
+  function chainLoops(segs) {
+    const key = p => Math.round(p[0] * 20) + ',' + Math.round(p[1] * 20);
+    const at = new Map();
+    segs.forEach((s, i) => { for (const p of [s.a, s.b]) { const k = key(p); if (!at.has(k)) at.set(k, []); at.get(k).push(i); } });
+    const used = new Set(), loops = [];
+    segs.forEach((s0, i0) => {
+      if (used.has(i0)) return;
+      const loop = [s0]; used.add(i0);
+      let end = s0.b, guard = 0;
+      while (key(end) !== key(s0.a) && guard++ < 100000) {
+        const nx = (at.get(key(end)) || []).find(j => !used.has(j));
+        if (nx == null) break;
+        used.add(nx); const s = segs[nx];
+        const flip = key(s.a) !== key(end);
+        loop.push(flip ? { ...s, a: s.b, b: s.a } : s); end = flip ? s.a : s.b;
+      }
+      if (key(end) === key(s0.a) && loop.length >= 3) loops.push(loop);
+    });
+    return loops;
+  }
   function bbox(segs) {
     const b = [Infinity, Infinity, -Infinity, -Infinity];
     for (const s of segs) for (const p of [s.a, s.b]) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); }
@@ -2082,8 +2429,8 @@ const DXF = (() => {
       const pos = axis === 'v' ? (q.a[0] + q.b[0]) / 2 : (q.a[1] + q.b[1]) / 2;
       const lo = axis === 'v' ? Math.min(q.a[1], q.b[1]) : Math.min(q.a[0], q.b[0]), hi = axis === 'v' ? Math.max(q.a[1], q.b[1]) : Math.max(q.a[0], q.b[0]);
       const L = lines.find(l => l.axis === axis && Math.abs(l.pos - pos) < 0.05);
-      if (L) { L.lo = Math.min(L.lo, lo); L.hi = Math.max(L.hi, hi); L.layers.add(q.layer); }
-      else lines.push({ axis, pos, lo, hi, layers: new Set([q.layer]) });
+      if (L) { L.lo = Math.min(L.lo, lo); L.hi = Math.max(L.hi, hi); L.layers.add(q.layer); L.iv.push([lo, hi]); }
+      else lines.push({ axis, pos, lo, hi, layers: new Set([q.layer]), iv: [[lo, hi]] });
     }
     // notes & layer-name directions
     const used = new Set();
@@ -2106,7 +2453,22 @@ const DXF = (() => {
       }
     }
     lines.sort((p, q) => p.axis.localeCompare(q.axis) || p.pos - q.pos);
-    return { W, H, lines, outline, texts, warns: [...new Set(warns)], holes: R.circles, layerNames: R.layerNames };
+    // holes: circles, and closed loops inside the blank (rectangles or round)
+    const shp = p => sh(rotP(p));
+    const holes = (R.circleList || []).map(c => ({ shape: 'round', c: shp(c.c), d: 2 * c.r }));
+    const loops = chainLoops(outline);
+    let outer = null, ob = -1;
+    for (const L of loops) { const b = bbox(L); const a = (b[2] - b[0]) * (b[3] - b[1]); if (a > ob) { ob = a; outer = L; } }
+    for (const L of loops) {
+      if (L === outer) continue;
+      const b = bbox(L), w = b[2] - b[0], h = b[3] - b[1], c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+      const axisRect = L.length === 4 && L.every(q => Math.abs(q.a[0] - q.b[0]) < 0.01 || Math.abs(q.a[1] - q.b[1]) < 0.01);
+      const roundish = L.length >= 8 && Math.abs(w - h) < 0.02 * Math.max(w, h) && L.every(q => Math.abs(Math.hypot(q.a[0] - c[0], q.a[1] - c[1]) - w / 2) < 0.02 * w + 0.05);
+      if (axisRect) holes.push({ shape: 'rect', c, w, h });
+      else if (roundish) holes.push({ shape: 'round', c, d: (w + h) / 2 });
+      else warns.push('cutoutSkip');
+    }
+    return { W, H, lines, outline: outer || outline, texts, warns: [...new Set(warns)], holes, layerNames: R.layerNames };
   }
 
   // ---------------- blank -> part model ----------------
@@ -2187,7 +2549,50 @@ const DXF = (() => {
     if (has('L')) setExt('L', yF - l1('L').lo, l1('L').hi - yB);
     if (has('F')) setExt('F', l1('F').hi - xR, xL - l1('F').lo);
     if (has('B')) setExt('B', xL - l1('B').lo, l1('B').hi - xR);
-    if (A.holes) warns.push('holes');
+    // tabs: gaps along the first bend line of an edge
+    for (const E of Model.EDGES) {
+      const l = l1(E); if (!l || !l.iv) continue;
+      const iv = l.iv.slice().sort((p, q) => p[0] - q[0]), m = [];
+      for (const v of iv) { if (m.length && v[0] <= m[m.length - 1][1] + 1) m[m.length - 1][1] = Math.max(m[m.length - 1][1], v[1]); else m.push(v.slice()); }
+      if (m.length < 2) continue;
+      const fromHi = E === 'R' || E === 'F';
+      p.edges[E].tabs = m.map(v => ({ s: G.r2(fromHi ? l.hi - v[1] : v[0] - l.lo), w: G.r2(v[1] - v[0]) })).sort((a, b) => a.s - b.s);
+    }
+    // corner cuts: the outline misses the base corner and meets both base edges at the same distance
+    const outl = A.outline || [];
+    const corners = {};
+    const bc = { FL: [xL, yF], FR: [xR, yF], BR: [xR, yB], BL: [xL, yB] };
+    for (const k of Model.CORNERS) {
+      const V = bc[k];
+      const pts = outl.flatMap(q => [q.a, q.b]);
+      const onSeg = q => { const ab = [q.b[0] - q.a[0], q.b[1] - q.a[1]], L2 = ab[0] * ab[0] + ab[1] * ab[1] || 1; const tt = G.clamp(((V[0] - q.a[0]) * ab[0] + (V[1] - q.a[1]) * ab[1]) / L2, 0, 1); return Math.hypot(q.a[0] + ab[0] * tt - V[0], q.a[1] + ab[1] * tt - V[1]) < 0.05; };
+      if (outl.some(onSeg)) continue; // the outline passes through the corner: not cut
+      const dx = Math.sign((xL + xR) / 2 - V[0]), dy = Math.sign((yF + yB) / 2 - V[1]);
+      const onX = pts.filter(q => Math.abs(q[1] - V[1]) < 0.05 && (q[0] - V[0]) * dx > 0.05).map(q => Math.abs(q[0] - V[0]));
+      const onY = pts.filter(q => Math.abs(q[0] - V[0]) < 0.05 && (q[1] - V[1]) * dy > 0.05).map(q => Math.abs(q[1] - V[1]));
+      if (!onX.length || !onY.length) continue;
+      const c1 = Math.min(...onX), c2 = Math.min(...onY);
+      if (Math.abs(c1 - c2) > 0.5 || c1 > Math.min(xR - xL, yB - yF) / 2) { warns.push('cornerOdd'); continue; }
+      const c = (c1 + c2) / 2;
+      const inside = outl.filter(q => [q.a, q.b].every(r => (r[0] - V[0]) * dx >= -0.05 && (r[0] - V[0]) * dx <= c + 0.05 && (r[1] - V[1]) * dy >= -0.05 && (r[1] - V[1]) * dy <= c + 0.05));
+      corners[k] = { type: inside.length > 2 ? 'round' : 'chamfer', size: G.r2(c) };
+    }
+    if (Object.keys(corners).length) p.corners = corners;
+    // holes: blank coordinates -> flat coordinates of the derived part -> base / flange face
+    if (A.holes && A.holes.length) {
+      const D = Model.derive(stripPart(p));
+      const ox = D.base.xL - xL, oy = D.base.yF - yF;
+      p.holes = [];
+      for (const h of A.holes) {
+        const loc = Model.locateFlat(D, [h.c[0] + ox, h.c[1] + oy]);
+        if (!loc) { warns.push('holeOnBend'); continue; }
+        const o = { face: loc.face, shape: h.shape, x: G.r2(loc.x), y: G.r2(loc.y) };
+        if (h.shape === 'round') o.d = G.r2(h.d);
+        else if (loc.face === 'base') { o.w = G.r2(h.w); o.h = G.r2(h.h); }
+        else { const ch = D.chains[loc.face[0]], alongX = Math.abs(ch.a[0]) > 0.5; o.w = G.r2(alongX ? h.w : h.h); o.h = G.r2(alongX ? h.h : h.w); }
+        p.holes.push(o);
+      }
+    }
     return { part: stripPart(p), warns, base: { gx, gy } };
   }
   function stripPart(p) {
@@ -2212,6 +2617,7 @@ const Views = (() => {
     const film = D.part.film;
     const tf = p => T ? G.tApply(T, p) : p;
     for (const pc of geo.pieces) {
+      if (pc.poly) { basePoly(B, pc, tf, film, o.hits && o.hits.has(pc)); continue; }
       const c = pc.c.map(tf);
       const hit = o.hits && o.hits.has(pc);
       const zone = o.zoneBend && pc.chain === o.zoneBend.edge && pc.reg === o.zoneBend.idx + 0.5;
@@ -2232,6 +2638,29 @@ const Views = (() => {
         if (pc.last) { B.line(c[1], c[2], L); B.line(c[5], c[6], L); }
       }
     }
+    // holes: dark patch on both faces + outline
+    const HC = [0.13, 0.14, 0.16];
+    for (const hl of geo.holes || []) {
+      for (const P of [hl.top, hl.bot]) {
+        const Q = P.map(tf), c0 = Q.reduce((s, p) => [s[0] + p[0] / Q.length, s[1] + p[1] / Q.length, s[2] + p[2] / Q.length], [0, 0, 0]);
+        for (let i = 0; i < Q.length; i++) { const a = Q[i], b = Q[(i + 1) % Q.length]; B.tri(c0, a, b, HC); B.line(a, b, COL.line); }
+      }
+    }
+  }
+  // base with cut corners: polygon prism
+  function basePoly(B, pc, tf, film, hit) {
+    const P = pc.poly, n = P.length, t2 = pc.c[0][2];
+    const top = P.map(p => tf([p[0], p[1], t2])), bot = P.map(p => tf([p[0], p[1], -t2]));
+    const base = hit ? COL.hit : COL.metal, ct = hit ? COL.hit : film === 'top' ? COL.film : base, cb = hit ? COL.hit : film === 'bottom' ? COL.film : base;
+    for (const tr of G.triangulate(P)) {
+      const idx = tr.map(q => P.findIndex(p => p[0] === q[0] && p[1] === q[1]));
+      B.tri(top[idx[0]], top[idx[1]], top[idx[2]], ct); B.tri(bot[idx[0]], bot[idx[2]], bot[idx[1]], cb);
+    }
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      B.quad(top[i], top[j], bot[j], bot[i], base);
+      B.line(top[i], top[j], COL.line); B.line(bot[i], bot[j], COL.line);
+    }
   }
   function bboxOf(geo, T) {
     const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
@@ -2244,7 +2673,9 @@ const Views = (() => {
 
   // ---------- machine & tools for a step ----------
   function buildMachine(B, D, step, punchZ, gauge) {
-    const ps = Tools.punchShape(step.punch), ds = Tools.dieShape(step.die);
+    // offset (joggle) tools are drawn with the real offset height
+    const jh = step.op && step.op.kind === 'jog' ? step.op.bend.jog.H : null;
+    const ps = Tools.punchShape(jh ? Object.assign({}, step.punch, { jogH: jh }) : step.punch), ds = Tools.dieShape(jh ? Object.assign({}, step.die, { jogH: jh }) : step.die);
     const H = step.punch.height;
     // punch segments
     let x = step.punchX[0];
@@ -2411,6 +2842,11 @@ const Views = (() => {
       ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(m[0] - tw / 2, m[1] - 9, tw, 18);
       ctx.fillStyle = bl.sign > 0 ? '#2563eb' : '#dc2626'; ctx.fillText(txt, m[0], m[1]);
     }
+    // holes and cutouts
+    ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 1.5; ctx.fillStyle = '#ffffff';
+    for (const h of F.holes || []) {
+      ctx.beginPath(); h.poly.forEach((p, i) => { const q = P(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
     // overall dims
     const dimH = (x0, x1, y, txt) => { const a = P([x0, y]), b = P([x1, y]); const yy = a[1]; line(ctx, a[0], yy, b[0], yy, '#0b5cad'); arrow(ctx, [b[0], yy], [a[0], yy]); arrow(ctx, [a[0], yy], [b[0], yy]); label(ctx, (a[0] + b[0]) / 2, yy, txt, '#0b5cad'); };
     const dimV = (y0, y1, x, txt) => { const a = P([x, y0]), b = P([x, y1]); const xx = a[0]; line(ctx, xx, a[1], xx, b[1], '#0b5cad'); arrow(ctx, [xx, b[1]], [xx, a[1]]); arrow(ctx, [xx, a[1]], [xx, b[1]]); label(ctx, xx, (a[1] + b[1]) / 2, txt, '#0b5cad'); };
@@ -2445,6 +2881,10 @@ const Views = (() => {
       L.push('0', 'TEXT', '8', 'BEND_NOTES', '10', (m[0] + (vert ? 1 : 0)).toFixed(3), '20', (m[1] + (vert ? 0 : 1)).toFixed(3), '30', '0', '40', '3',
         '1', `${b.sign > 0 ? 'UP' : 'DOWN'} ${b.theta.toFixed(2)}%%d R ${bend ? bend.r.toFixed(2) : '0'}`, '50', vert ? '90' : '0');
     });
+    for (const h of D.flat.holes || []) {
+      if (h.round) { const c = sh(h.c); L.push('0', 'CIRCLE', '8', 'OUTLINE', '10', c[0].toFixed(3), '20', c[1].toFixed(3), '30', '0', '40', h.hw.toFixed(3)); }
+      else h.poly.forEach((p, i) => ent('OUTLINE', sh(p), sh(h.poly[(i + 1) % h.poly.length])));
+    }
     const hdr = ['0', 'SECTION', '2', 'HEADER', '9', '$INSUNITS', '70', '4', '0', 'ENDSEC'];
     return [...hdr, '0', 'SECTION', '2', 'ENTITIES', ...L, '0', 'ENDSEC', '0', 'EOF'].join('\n');
   }
@@ -2638,7 +3078,13 @@ if (typeof module !== 'undefined') module.exports = QR;
     S.D = Model.derive(p);
   }
   const finalAng = D => Object.fromEntries(D.bends.map(b => [b.id, b.theta]));
-  const errText = e => T('e_' + e.code, { v: e.v });
+  const errText = e => T('e_' + e.code, { v: e.v && T('c_' + e.v) !== 'c_' + e.v ? T('c_' + e.v) : e.v });
+  function warnText(w) {
+    const D = S.D;
+    if (w.bend) { const b = D && D.bends.find(x => x.id === w.bend); return `${b ? T('e' + b.edge) + ' ' + (b.fi + 1) : w.bend}: ${T('w_' + w.code)}`; }
+    if (w.hole) return `${T('hole')} ${w.hole}: ${T('w_' + w.code, Object.assign({}, w, { e: w.e ? T('e' + w.e) : '' }))}`;
+    return T('w_' + w.code, Object.assign({}, w, { v: w.v && T('c_' + w.v) !== 'c_' + w.v ? T('c_' + w.v) : w.v }));
+  }
   const partKey = () => JSON.stringify(S.part) + JSON.stringify(Tools.lib) + JSON.stringify(Tools.cal.filter(c => c.K != null));
 
   // ================= PART SCREEN =================
@@ -2681,7 +3127,8 @@ if (typeof module !== 'undefined') module.exports = QR;
   }
   function flSummary(f) {
     const arrow = f.dir === 'down' ? '↓' : '↑';
-    if (f.type === 'hem') return `${fmt(f.len) || '?'}${arrow}HEM`;
+    if (f.type === 'hem') { const hs = Model.hemStyle(f); return `${fmt(f.len) || '?'}${arrow}HEM${hs === 'closed' ? '' : ' ' + T('hs_' + hs)}`; }
+    if (f.type === 'joggle') return `${fmt(f.len) || '?'}${arrow}JOG ${fmt(f.jh) || '?'}`;
     return `${fmt(f.len) || '?'}${arrow}${fmt(f.angle)}°${f.type === 'radius' ? ' R' + f.radius : ''}`;
   }
   function renderTopSvg() {
@@ -2729,16 +3176,29 @@ if (typeof module !== 'undefined') module.exports = QR;
       const open = !!S.open[E];
       const body = fls.map((f, i) => {
         const b = `edges.${E}.fl.${i}`;
-        const isHem = f.type === 'hem', isRad = f.type === 'radius';
+        const isHem = f.type === 'hem', isRad = f.type === 'radius', isJog = f.type === 'joggle', hs = Model.hemStyle(f);
+        let fields;
+        if (isJog) fields = `<div class="row">
+            <label class="field"><span>${T('jogH')}</span>${numIn(b + '.jh', f.jh)}</label>
+            <label class="field"><span>${T('jogAng')}</span>${numIn(b + '.jang', f.jang)}</label></div>
+            <label class="field"><span>${T('jogLen')}</span>${numIn(b + '.len', f.len)}</label>
+            <div class="chips scroll">${[30, 45, 60, 90].map(a => `<button class="chip ${+f.jang === a ? 'on' : ''}" data-act="jang:${E}:${i}:${a}">${a}°</button>`).join('')}</div>
+            <div class="hint">${T('jogHint')}</div>`;
+        else if (isHem) fields = `<div class="seg hs">${segBtns(`hem:${E}:${i}`, hs, ['closed', 'open', 'tear', 'roll'].map(k => [k, T('hs_' + k)]))}</div>
+            <div class="row"><label class="field"><span>${T('hemLen')}</span>${numIn(b + '.len', f.len)}</label>
+            ${hs === 'open' ? `<label class="field"><span>${T('gap')}</span>${numIn(b + '.gap', f.gap)}</label>` : ''}
+            ${hs === 'tear' ? `<label class="field"><span>${T('bulb')}</span>${numIn(b + '.bulb', f.bulb)}</label>` : ''}
+            ${hs === 'roll' ? `<label class="field"><span>${T('rollR')}</span>${numIn(b + '.roll', f.roll)}</label>` : ''}</div>
+            ${hs === 'roll' ? `<label class="field"><span>${T('rollAng')}</span>${numIn(b + '.rollAng', f.rollAng)}</label>` : ''}
+            <div class="hint">${T('hsHint_' + hs)}</div>`;
+        else fields = `<div class="row">
+            <label class="field"><span>${T('length')}</span>${numIn(b + '.len', f.len)}</label>
+            <label class="field"><span>${T('angle')}</span>${numIn(b + '.angle', f.angle)}</label></div>
+            <div class="chips scroll">${[90, 135, 120, 150, 45, 60].map(a => `<button class="chip ${+f.angle === a ? 'on' : ''}" data-act="ang:${E}:${i}:${a}">${a}°</button>`).join('')}</div>`;
         return `${i ? '<div class="chain-arrow">↓</div>' : ''}<div class="fl" data-e="${E}" data-i="${i}">
           <div class="fl-h"><b>${T('flange')} ${i + 1}</b><button class="del" data-act="del:${E}:${i}" aria-label="delete">🗑</button></div>
-          <div class="seg">${segBtns(`type:${E}:${i}`, f.type, [['std', T('tStd')], ['hem', T('tHem')], ['radius', T('tRadius')]])}</div>
-          <div class="row">
-            <label class="field"><span>${isHem ? T('hemLen') : T('length')}</span>${numIn(b + '.len', f.len)}</label>
-            ${isHem ? `<label class="field"><span>${T('gap')}</span>${numIn(b + '.gap', f.gap)}</label>`
-            : `<label class="field"><span>${T('angle')}</span>${numIn(b + '.angle', f.angle)}</label>`}
-          </div>
-          ${!isHem ? `<div class="chips scroll">${[90, 135, 120, 150, 45, 60].map(a => `<button class="chip ${+f.angle === a ? 'on' : ''}" data-act="ang:${E}:${i}:${a}">${a}°</button>`).join('')}</div>` : ''}
+          <div class="seg type4">${segBtns(`type:${E}:${i}`, f.type, [['std', T('tStd')], ['hem', T('tHem')], ['radius', T('tRadius')], ['joggle', T('tJog')]])}</div>
+          ${fields}
           ${isRad ? `<div class="seg">${segBtns(`rad:${E}:${i}`, +f.radius, radOpts.map(r => [r, 'R' + r]))}</div>` : ''}
           <div class="seg dir">${segBtns(`dir:${E}:${i}`, f.dir, [['up', '↑ ' + T('up')], ['down', '↓ ' + T('down')]])}</div>
           <div class="ferr" data-ferr="${E}:${i}"></div>
@@ -2751,13 +3211,49 @@ if (typeof module !== 'undefined') module.exports = QR;
           ${body}
           <button class="btn ghost" data-act="add:${E}">${fls.length ? T('addNext') : T('addFlange')}</button>
           <div class="hint" style="margin-top:8px">${T('dirHint')}</div>
+          ${fls.length ? `<details class="adv" ${(ed.tabs || []).length ? 'open' : ''}><summary>${T('tabs')}${(ed.tabs || []).length ? ' (' + ed.tabs.length + ')' : ''}</summary>
+            ${(ed.tabs || []).map((tb, k) => `<div class="tab-row"><span class="no">${k + 1}</span>
+              <label class="field"><span>${T('tabS')}</span>${numIn(`edges.${E}.tabs.${k}.s`, tb.s)}</label>
+              <label class="field"><span>${T('tabW')}</span>${numIn(`edges.${E}.tabs.${k}.w`, tb.w)}</label>
+              <button class="del" data-act="tabdel:${E}:${k}" aria-label="delete">🗑</button></div>`).join('')}
+            <button class="btn ghost" data-act="tabadd:${E}">＋ ${T('tabAdd')}</button>
+            <div class="hint">${T('tabHint', { from: T('from_' + E), L: S.D && S.D.chains[E] ? f1(S.D.chains[E].len) : '?' })}</div></details>` : ''}
           ${fls.length ? `<details class="adv"><summary>${T('ext')}</summary><div class="row">
             <label class="field"><span>${T('ext0')}</span>${numIn(`edges.${E}.ext0`, ed.ext0, 'small')}</label>
             <label class="field"><span>${T('ext1')}</span>${numIn(`edges.${E}.ext1`, ed.ext1, 'small')}</label></div><div class="hint">${T('extHint')}</div></details>` : ''}
         </div></div>`;
     }).join('');
   }
-  function renderPartAll() { renderMat(); renderBase(); renderEdges(); afterChange(); }
+  function renderPartAll() { renderMat(); renderBase(); renderEdges(); renderCuts(); afterChange(); }
+  // ---- holes, cutouts and corner cuts ----
+  function faceList() {
+    const out = [['base', T('faceBase')]];
+    for (const E of Model.EDGES) (S.part.edges[E].fl || []).forEach((f, i) => out.push([E + ':' + i, `${T('e' + E)} ${i + 1}`]));
+    return out;
+  }
+  function renderCuts() {
+    const p = S.part, holes = p.holes || [], faces = faceList(), co = p.corners || {};
+    const hRow = (h, k) => {
+      const round = h.shape !== 'rect', fc = h.face || 'base', b = `holes.${k}`;
+      const opts = faces.some(f => f[0] === fc) ? faces : faces.concat([[fc, '? ' + fc]]);
+      return `<div class="hole"><div class="fl-h"><b>${T('hole')} ${k + 1}</b>
+          <select class="txt" data-hface="${k}">${opts.map(([v, l]) => `<option value="${v}" ${v === fc ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+          <button class="del" data-act="hdel:${k}" aria-label="delete">🗑</button></div>
+        <div class="seg">${segBtns(`hshape:${k}`, round ? 'round' : 'rect', [['round', '◯ ' + T('round')], ['rect', '▭ ' + T('rect')]])}</div>
+        <div class="row3"><label class="field"><span>X</span>${numIn(b + '.x', h.x)}</label><label class="field"><span>Y</span>${numIn(b + '.y', h.y)}</label>
+          ${round ? `<label class="field"><span>Ø</span>${numIn(b + '.d', h.d)}</label>` : `<label class="field"><span>${T('wid')}</span>${numIn(b + '.w', h.w)}</label><label class="field"><span>${T('hgt')}</span>${numIn(b + '.h', h.h)}</label>`}</div>
+        <div class="hint">${fc === 'base' ? T('holeBaseHint') : T('holeFlHint', { from: T('from_' + fc[0]) })}</div>
+        <div class="ferr" data-herr="${k + 1}"></div></div>`;
+    };
+    $('#cutCard').innerHTML = `<div class="lbl">${T('cutTitle')}</div>
+      ${holes.map(hRow).join('')}
+      <button class="btn ghost" data-act="hadd">＋ ${T('holeAdd')}</button>
+      <div class="lbl" style="margin-top:14px">${T('corners')}</div>
+      ${Model.CORNERS.map(k => { const c = co[k] || {}, ty = c.type || 'none'; return `<div class="corner-row"><b>${T('c_' + k)}</b>
+        <div class="seg">${segBtns(`corner:${k}`, ty, [['none', '—'], ['chamfer', '◸'], ['round', '◜']])}</div>
+        ${ty !== 'none' ? numIn(`corners.${k}.size`, c.size, 'small') : '<span></span>'}</div>`; }).join('')}
+      <div class="hint">${T('cornerHint')}</div>`;
+  }
 
   function setPath(path, raw) {
     const ks = path.split('.'); let o = S.part;
@@ -2809,6 +3305,8 @@ if (typeof module !== 'undefined') module.exports = QR;
         } else msgs.push(`${T('e' + e.edge)}: ${errText(e)}`);
       }
     }
+    $$('#cutCard [data-herr]').forEach(el => { el.textContent = ''; });
+    if (D) for (const w of D.warns) if (w.hole) { const el = $(`[data-herr="${w.hole}"]`); if (el) el.textContent = warnText(w); }
     const pe = $('#partErr'); pe.textContent = msgs.slice(0, 2).join(' · '); pe.classList.toggle('on', msgs.length > 0);
     $('#btnToCheck').disabled = msgs.length > 0;
     // summaries
@@ -2843,8 +3341,13 @@ if (typeof module !== 'undefined') module.exports = QR;
       const el = e.target; if (!el.dataset.bind) return;
       setPath(el.dataset.bind, el.value);
       if (el.dataset.bind === 't') $$('#matCard .chips .chip').forEach(c => c.classList.toggle('on', c.textContent === String(S.part.t)));
+      if (/^(holes|corners)\./.test(el.dataset.bind) || /\.tabs\./.test(el.dataset.bind)) { afterChange(); return; }
       if (/\.angle$/.test(el.dataset.bind)) { const fe = el.closest('.fl'); fe && fe.querySelectorAll('[data-act^="ang:"]').forEach(c => c.classList.toggle('on', c.dataset.act.split(':')[3] === String(+el.value))); }
       afterChange();
+    });
+    scr.addEventListener('change', e => {
+      const k = e.target.dataset.hface; if (k == null) return;
+      S.part.holes[+k].face = e.target.value; renderCuts(); afterChange();
     });
     scr.addEventListener('focusin', e => { if (e.target.classList && e.target.classList.contains('num')) setTimeout(() => { try { e.target.select(); } catch (x) { } }, 30); });
     scr.addEventListener('keydown', e => {
@@ -2882,8 +3385,24 @@ if (typeof module !== 'undefined') module.exports = QR;
         }
         case 'del': p.edges[a[0]].fl.splice(+a[1], 1); renderEdges(); break;
         case 'dir': F(a[0], a[1]).dir = a[2]; renderEdges(); break;
-        case 'type': { const f = F(a[0], a[1]); f.type = a[2]; if (f.type === 'hem') { f.angle = 0; if (!(+f.len)) f.len = 10; } else if (!(+f.angle)) f.angle = 90; if (f.type === 'radius') { f.radius = f.radius || 20; f.angle = f.angle || 90; } renderEdges(); break; }
+        case 'type': { const f = F(a[0], a[1]); f.type = a[2]; if (f.type === 'hem') { f.angle = 0; if (!(+f.len)) f.len = 10; } else if (!(+f.angle)) f.angle = 90;
+          if (f.type === 'joggle') { f.jh = +f.jh || 3; f.jang = +f.jang || 45; f.len = Math.max(+f.len || 0, 20); } if (f.type === 'radius') { f.radius = f.radius || 20; f.angle = f.angle || 90; } renderEdges(); break; }
         case 'ang': F(a[0], a[1]).angle = +a[2]; renderEdges(); break;
+        case 'jang': F(a[0], a[1]).jang = +a[2]; renderEdges(); break;
+        case 'hem': { const f = F(a[0], a[1]); f.hem = a[2]; const t = +p.t || 1;
+          if (a[2] === 'open' && !(+f.gap)) f.gap = Math.round(t * 10) / 10;
+          if (a[2] === 'closed') f.gap = 0;
+          if (a[2] === 'tear' && !(+f.bulb)) f.bulb = Math.round(2 * t * 10) / 10;
+          if (a[2] === 'roll') { if (!(+f.roll)) f.roll = Math.max(3, Math.round(3 * t)); if (!(+f.rollAng)) f.rollAng = 270; }
+          renderEdges(); break; }
+        case 'tabadd': { const ed = p.edges[a[0]], L = S.D && S.D.chains[a[0]] ? S.D.chains[a[0]].len : 100; ed.tabs = ed.tabs || []; const last = ed.tabs[ed.tabs.length - 1];
+          ed.tabs.push(last ? { s: Math.round(+last.s + 2 * (+last.w || 50)), w: +last.w || 50 } : { s: Math.round(L * 0.1), w: Math.round(L * 0.2) }); renderEdges(); break; }
+        case 'tabdel': p.edges[a[0]].tabs.splice(+a[1], 1); if (!p.edges[a[0]].tabs.length) Reflect.deleteProperty(p.edges[a[0]], 'tabs'); renderEdges(); break;
+        case 'hadd': { p.holes = p.holes || []; const last = p.holes[p.holes.length - 1];
+          p.holes.push(last ? Object.assign({}, last, { x: Math.round((+last.x || 0) + 20) }) : { face: 'base', shape: 'round', x: Math.round((+p.x || 100) / 2), y: Math.round((+p.y || 100) / 2), d: 8 }); renderCuts(); break; }
+        case 'hdel': p.holes.splice(+a[0], 1); renderCuts(); break;
+        case 'hshape': { const h = p.holes[+a[0]]; h.shape = a[1]; if (a[1] === 'rect') { h.w = h.w || h.d || 10; h.h = h.h || h.d || 10; } else h.d = h.d || h.w || 8; renderCuts(); break; }
+        case 'corner': { p.corners = p.corners || {}; const c = p.corners[a[0]] = p.corners[a[0]] || {}; c.type = a[1]; if (a[1] !== 'none' && !(+c.size)) c.size = 10; renderCuts(); break; }
         case 'rad': F(a[0], a[1]).radius = +a[2]; renderEdges(); break;
         default: return;
       }
@@ -2914,7 +3433,7 @@ if (typeof module !== 'undefined') module.exports = QR;
     const [W, Dp, H] = chkDims.size;
     const mat = Tools.mat(S.part.material);
     const ops = Planner.makeOps(D);
-    const warns = D.warns.map(w => w.bend ? `<div class="warn">⚠ ${esc(T('e' + D.bends.find(b => b.id === w.bend).edge))} ${+w.bend.slice(1) + 1}: ${esc(T('w_' + w.code))}</div>` : `<div class="warn">⚠ ${esc(T('w_' + w.code, { v: w.v }))}</div>`).join('');
+    const warns = D.warns.map(w => `<div class="warn">⚠ ${esc(warnText(w))}</div>`).join('');
     const tools = [...new Set(D.bends.map(b => `${b.tool.punch.name} + ${b.tool.die.name} → r≈${f1(b.r)}` + (b.type === 'std' ? (b.cal ? ' · ✓ ' + T('calOk') : ' · ' + T('calEst')) : '')))];
     const uncal = D.bends.find(b => b.type === 'std' && !b.cal);
     $('#chkSummary').innerHTML = `
@@ -3117,16 +3636,19 @@ if (typeof module !== 'undefined') module.exports = QR;
     // badge
     const badge = $('#simBadge');
     if (st) {
-      const angNow = pose ? (st.op.bend.type === 'hem' ? 180 - pose.g : 180 - pose.g) : 0;
+      const angNow = pose ? Math.max(0, 180 - pose.g) : 0;
       badge.innerHTML = `<span>${T('step')} ${S.step + 1} ${T('of')} ${S.plan.steps.length} · ${esc(opTitle(st))}</span><span>${f1(angNow)}°</span>`;
       badge.classList.toggle('bad', !st.ok);
     } else badge.textContent = '—';
     const N = S.plan.steps.length || 1;
     $('#pSlider').value = Math.round((S.step + S.prog) / N * 1000);
   }
+  // big angle label of a step
+  const angLabel = st => st.op.kind === 'close' ? 'HEM' : st.op.kind === 'jog' ? 'JOG ' + f1(st.op.bend.jog.H) : f1(180 - st.op.target) + '°';
   function opTitle(st) {
     const b = st.op.bend, k = st.op.kind;
-    return `${k === 'pre' ? T('preOp') : k === 'close' ? T('closeOp') : T('bendOp')} · ${T('e' + b.edge)} ${b.idx + 1}`;
+    const lab = k === 'pre' ? T('preOp') : k === 'close' ? (b.hem && b.hem !== 'closed' ? T('hs_' + b.hem) + ' · ' + T('closeOp') : T('closeOp')) : k === 'jog' ? T('jogOp') : b.type === 'joggle' ? T('jogBend') : T('bendOp');
+    return `${lab} · ${T('e' + b.edge)} ${b.fi + 1}`;
   }
   function issueText(i) { return T('i_' + i.code, i); }
   function segText(fit) {
@@ -3161,7 +3683,7 @@ if (typeof module !== 'undefined') module.exports = QR;
     el.innerHTML = `<div class="op-top"><b>${T('step')} ${st.idx + 1} / ${N}</b><span>${esc(opTitle(st))}</span><button class="btn small" data-op="exit">✕ ${T('opExit')}</button></div>
       <div class="op-hand ${act ? 'act' : ''}">${act ? '⚠ ' + T('opDo') + ': ' : ''}${esc(hand.join(', '))}${S.part.film !== 'none' ? `<small>${filmInside ? T('filmUp') : T('filmDown')}</small>` : ''}</div>
       <div class="op-main">
-        <div class="op-ang ${b.sign > 0 ? 'up' : 'down'}"><b>${st.op.kind === 'close' ? 'HEM' : f1(incl) + '°'}</b><span>${b.sign > 0 ? '↑ ' + T('up') : '↓ ' + T('down')}</span>${sb ? `<small>${sbText(incl, sbi)}</small>` : ''}</div>
+        <div class="op-ang ${b.sign > 0 ? 'up' : 'down'}"><b>${angLabel(st)}</b><span>${b.sign > 0 ? '↑ ' + T('up') : '↓ ' + T('down')}</span>${sb ? `<small>${sbText(incl, sbi)}</small>` : ''}</div>
         ${st.op.kind !== 'close' ? `<div class="op-x"><small>X</small><b>${f1(st.gauge)}</b><span>mm</span>${st.R > 0.5 ? `<em>R ${f1(st.R)}</em>` : ''}</div>` : ''}
       </div>
       ${st.op.kind !== 'close' && st.fingers ? `<div class="op-fing">${gaugeText(st)}</div>` : ''}
@@ -3243,7 +3765,7 @@ if (typeof module !== 'undefined') module.exports = QR;
     el.innerHTML = `
       <h3>${T('step')} ${st.idx + 1} ${T('of')} ${S.plan.steps.length}</h3>
       <div class="sub">${esc(opTitle(st))}<span class="mv"><button class="btn small" data-mv="-1" ${st.idx === 0 ? 'disabled' : ''}>▲ ${T('earlier')}</button><button class="btn small" data-mv="1" ${st.idx === S.plan.steps.length - 1 ? 'disabled' : ''}>▼ ${T('later')}</button></span></div>
-      <div class="op-big"><span class="ang">${st.op.kind === 'close' ? 'HEM' : f1(incl) + '°'}</span>
+      <div class="op-big"><span class="ang">${angLabel(st)}</span>
         <span class="dir" style="background:${b.sign > 0 ? '#dbeafe' : '#fee2e2'};color:${b.sign > 0 ? '#1d4ed8' : '#b91c1c'}">${b.sign > 0 ? '↑ ' + T('up') : '↓ ' + T('down')}</span>
         <span class="hint">L ${f1(S.D.chains[b.edge].len)} mm</span></div>
       <div class="tile-grid">
@@ -3304,7 +3826,7 @@ if (typeof module !== 'undefined') module.exports = QR;
     $('#stepsList').innerHTML = (P.ok ? `<div class="warn ok">✓ ${T('allOk')}</div>` : `<div class="warn bad">⚠ ${T('hasIssues')}</div>`) +
       `<div class="plan-sum"><span>${T(Model.stationsOf(S.part) ? 'sumLineSt' : 'sumLine', sm)}</span>${S.part.seqOrder ? `<button class="btn small" data-auto="1">🔒 ${T('manualOrder')} · ↺ ${T('autoOrder')}</button>` : ''}</div>` +
       P.steps.map((s, i) => `<button class="sl ${i === S.step ? 'on' : ''} ${s.ok ? '' : 'bad'}" data-i="${i}"><span class="n">${i + 1}</span>
-      <span class="d"><b>${esc(opTitle(s))} · ${s.op.kind === 'close' ? 'HEM' : f1(180 - s.op.target) + '°'} ${s.op.bend.sign > 0 ? '↑' : '↓'}</b>
+      <span class="d"><b>${esc(opTitle(s))} · ${angLabel(s)} ${s.op.bend.sign > 0 ? '↑' : '↓'}</b>
       <small>${(S.part.stepTool || {})[s.op.bend.id] ? '✎ ' : ''}${esc(s.punch.name)} / ${esc(s.die.name)}${s.op.kind !== 'close' ? ' · X ' + f1(s.gauge) : ''}</small></span></button>`).join('') +
       `<button class="sl" data-i="${P.steps.length}"><span class="n">✓</span><span class="d"><b>${T('done')}</b></span></button>`;
   }
@@ -3645,7 +4167,7 @@ if (typeof module !== 'undefined') module.exports = QR;
       const b = st.op.bend, close = st.op.kind === 'close', incl = close ? 0 : 180 - st.op.target;
       const sbi = b.type === 'std' && st.op.kind === 'bend' ? Model.springback(part, b, st.die.id, st.punch.id) : null;
       return `<tr class="${st.ok ? '' : 'bad'}"><td><b>${st.idx + 1}</b></td><td>${esc(opTitle(st))}</td>
-        <td><b>${close ? 'HEM' : f1(incl) + '°'}</b>${sbi && sbi.sb ? `<br><small>${T('prog')} ${f1(incl - sbi.sb)}°</small>` : ''}</td>
+        <td><b>${angLabel(st)}</b>${sbi && sbi.sb ? `<br><small>${T('prog')} ${f1(incl - sbi.sb)}°</small>` : ''}</td>
         <td>${b.sign > 0 ? '↑' : '↓'}</td>
         <td>${close ? '—' : `<b>${f1(st.gauge)}</b>${st.R > 0.5 ? `<br><small>R ${f1(st.R)}</small>` : ''}`}</td>
         <td>${st.station != null && st.station >= 0 ? `<b>${T('station')} ${st.station + 1}</b><br>` : ''}${esc(shortName(st.punch.name))} / ${esc(st.die.name)}</td>
@@ -3870,10 +4392,15 @@ if (typeof module !== 'undefined') module.exports = QR;
     if (!A.lines.length) W.push(`<div class="warn bad">⚠ ${T('noBends')}</div>`);
     else if (!notes) W.push(`<div class="warn bad">⚠ ${T('noNotes')}</div>`);
     else W.push(`<div class="warn ok">✓ ${T('someNotes')} (${notes}/${A.lines.length})</div>`);
-    if (A.holes) W.push(`<div class="warn">ℹ ${T('holesW', { n: A.holes })}</div>`);
+    if (A.holes && A.holes.length) W.push(`<div class="warn ok">✓ ${T('holesW', { n: A.holes.length })}</div>`);
+    if (A.warns.includes('cutoutSkip')) W.push(`<div class="warn">⚠ ${T('cutoutSkipW')}</div>`);
     if (A.warns.includes('diagonal')) W.push(`<div class="warn">⚠ ${T('diagW')}</div>`);
     let pre = null; try { if (A.lines.length) pre = DXF.toPart(A, { t: st.t, material: S.part.material, film: S.part.film }); } catch (e) { console.error(e); }
     if (pre && pre.warns.includes('secondary')) W.push(`<div class="warn">⚠ ${T('secW')}</div>`);
+    if (pre && pre.warns.includes('holeOnBend')) W.push(`<div class="warn">⚠ ${T('holeOnBendW')}</div>`);
+    if (pre && pre.warns.includes('cornerOdd')) W.push(`<div class="warn">⚠ ${T('cornerOddW')}</div>`);
+    if (pre && pre.part.corners) W.push(`<div class="warn ok">✓ ${T('cornersW', { n: Object.keys(pre.part.corners).length })}</div>`);
+    if (pre && Model.EDGES.some(E => pre.part.edges[E].tabs)) W.push(`<div class="warn ok">✓ ${T('tabsW')}</div>`);
     const TH = [0.88, 0.9, 0.95, 1, 1.2, 1.5, 2, 3];
     const rows = A.lines.map((l, i) => {
       const incl = l.bendAngle >= 179 ? 'HEM' : f1(180 - l.bendAngle);
@@ -3944,6 +4471,7 @@ if (typeof module !== 'undefined') module.exports = QR;
     const punchRows = L.punches.map((p, i) => { const g = Tools.gooseDims(p); return `<div class="tool-row"><div class="tr-h"><b>${esc(p.name)}</b><label><input type="checkbox" data-lc="punches.${i}.on" ${p.on ? 'checked' : ''}> ${T('tOn')}</label></div>
       <div class="tool-pv"><canvas data-pv="p${i}"></canvas><div>
       <div class="row3"><label>${T('tHeight')}${inp(`punches.${i}.height`, p.height)}</label><label>${T('tTipR')}${inp(`punches.${i}.tipR`, p.tipR)}</label><label>${T('tAngle')}${inp(`punches.${i}.tipAngle`, p.tipAngle)}</label></div>
+      ${p.kind === 'offset' ? `<div class="row3"><label>${T('offMaxH')}${inp(`punches.${i}.maxH`, p.maxH)}</label></div>` : ''}
       ${p.kind === 'gooseneck' ? `<div class="row3"><label>${T('tBodyW')}${inp(`punches.${i}.bodyW`, g.bodyW)}</label><label>${T('tThroat')}${inp(`punches.${i}.throat`, g.throat)}</label><label>${T('tThrZ')}<span class="pair">${inp(`punches.${i}.throatZ0`, g.throatZ0)}${inp(`punches.${i}.throatZ1`, g.throatZ1)}</span></label></div>` : ''}
       </div></div>
       <label>${T('tSegs')}${inp(`punches.${i}.segs`, p.segs, 1)}</label></div>`; }).join('');
@@ -4172,7 +4700,7 @@ const G = (() => {
 const Tools = (() => {
   const SEG_DEFAULT = '835*4, 300, 200, 100H, 100H, 50, 40, 20, 15, 10';
   const DEFAULT_LIB = {
-    version: 5,
+    version: 6,
     machine: { name: 'LEK NCP175-40', tonnage: 175, length: 4000, bgMax: 600, bgMin: 5, clampW: 70, beamW: 60, holderW: 80, rMax: 150, fingerH: 30 },
     punches: [
       { id: 'gn30', name: 'Gooseneck R3.0', kind: 'gooseneck', tipR: 3.0, tipAngle: 86, height: 65, segs: SEG_DEFAULT, on: true },
@@ -4182,6 +4710,7 @@ const Tools = (() => {
       { id: 'hem', name: 'Hemming punch (flat)', kind: 'hem', tipR: 0, tipAngle: 180, height: 65, segs: SEG_DEFAULT, on: true },
       { id: 'r20', name: 'Radius punch R20', kind: 'radius', tipR: 20, tipAngle: 180, height: 65, segs: SEG_DEFAULT, on: true },
       { id: 'r25', name: 'Radius punch R25', kind: 'radius', tipR: 25, tipAngle: 180, height: 65, segs: SEG_DEFAULT, on: true },
+      { id: 'off', name: 'Offset punch (joggle)', kind: 'offset', tipR: 0, tipAngle: 180, height: 65, maxH: 10, segs: SEG_DEFAULT, on: true },
     ],
     dies: [
       { id: 'v3', name: 'V3', kind: 'v', V: 3, angle: 86, height: 25, width: 15, segs: SEG_DEFAULT, on: true },
@@ -4192,6 +4721,7 @@ const Tools = (() => {
       { id: 'v60', name: 'V60', kind: 'v', V: 60, angle: 86, height: 60, width: 96, segs: SEG_DEFAULT, on: true },
       { id: 'r20d', name: 'Radius die R20', kind: 'radius', V: 58, angle: 88, height: 60, width: 90, forPunch: 'r20', segs: SEG_DEFAULT, on: true },
       { id: 'r25d', name: 'Radius die R25', kind: 'radius', V: 70, angle: 88, height: 60, width: 100, forPunch: 'r25', segs: SEG_DEFAULT, on: true },
+      { id: 'offd', name: 'Offset die (joggle)', kind: 'offset', V: 10, angle: 90, height: 50, width: 60, forPunch: 'off', segs: SEG_DEFAULT, on: true },
     ],
     materials: {
       steel: { uts: 400, air: 0.16, rho: 7.85, sb: 1.5 },
@@ -4215,6 +4745,10 @@ const Tools = (() => {
     if (s.version === 4) { // v5 added backgauge finger data (R axis, finger height)
       s.machine = Object.assign({}, DEFAULT_LIB.machine, s.machine);
       s.version = 5;
+    }
+    if (s.version === 5) { // v6 added the offset (joggle) tool
+      for (const [k, id] of [['punches', 'off'], ['dies', 'offd']]) if (!s[k].some(x => x.id === id)) s[k].push(JSON.parse(JSON.stringify(DEFAULT_LIB[k].find(x => x.id === id))));
+      s.version = 6;
     }
     if (s.version !== DEFAULT_LIB.version) return null;
     // always fill settings added later (keeps the user's values)
@@ -4249,6 +4783,10 @@ const Tools = (() => {
     const pts = [];
     if (p.kind === 'hem') {
       return [[-25, 0], [25, 0], [25, H], [-25, H]];
+    }
+    if (p.kind === 'offset') { // stepped face (Z): the back side is higher by the offset
+      const s = Math.min(+p.jogH || 4, H - 10);
+      return [[-15, 0], [0, 0], [s, s], [15 + s, s], [15 + s, H], [-15, H]];
     }
     if (p.kind === 'radius') {
       const n = 14;
@@ -4288,6 +4826,11 @@ const Tools = (() => {
   }
   // Die: two convex shoulders, top at z=0, groove centered at y=0
   function dieParts(d) {
+    if (d.kind === 'offset') { // stepped top matching the offset punch
+      const W = Math.max(d.width, 40), Hd = d.height, s = Math.min(+d.jogH || 4, Hd - 5);
+      const left = [[-W / 2, 0], [0, 0], [0, -Hd], [-W / 2, -Hd]], right = [[0, 0], [s, s], [W / 2, s], [W / 2, -Hd], [0, -Hd]];
+      return { convex: [left, right], outline: [[-W / 2, 0], [0, 0], [s, s], [W / 2, s], [W / 2, -Hd], [-W / 2, -Hd]], W, Hd };
+    }
     const V = d.V, W = Math.max(d.width, V + 8), Hd = d.height;
     const dv = Math.min(Hd - 4, (V / 2) / Math.tan(G.rad(d.angle / 2)));
     const right = [[0, -dv], [V / 2, 0], [W / 2, 0], [W / 2, -Hd], [0, -Hd]];
@@ -4470,37 +5013,95 @@ const Model = (() => {
   }
 
   // ------- derive bends & flat lengths -------
+  // corner of the flat base between two edges, e.g. 'FR'
+  const cornerKey = (E, nb) => ('FB'.includes(E) ? E + nb : nb + E);
+  const CORNERS = ['FL', 'FR', 'BR', 'BL'];
+  // hem style of an old part: gap > 0 meant an open hem
+  const hemStyle = fl => fl.hem || ((+fl.gap || 0) > 0 ? 'open' : 'closed');
+  // teardrop: extra angle past 180 so the leg (straight s) touches the sheet. rho = mid radius
+  function tearBeta(rho, s, t) {
+    const f = bb => rho * (1 + Math.cos(bb)) - s * Math.sin(bb) - t;
+    if (f(G.rad(80)) > 0) return 80;
+    let lo = 0, hi = G.rad(80);
+    for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (f(m) > 0) lo = m; else hi = m; }
+    return G.deg((lo + hi) / 2);
+  }
+
   function derive(part) {
-    const t = +part.t, errors = [], warns = [];
-    const ded = (b) => {
-      const th = G.rad(b.theta), out = part.dimMode !== 'in';
-      if (b.theta <= 90.0001) return Math.tan(th / 2) * (b.r + (out ? t : 0));
-      return b.r + (out ? t : 0);
+    const t = +part.t, errors = [], warns = [], out = part.dimMode !== 'in';
+    const dedOf = (theta, r) => {
+      const th = G.rad(theta);
+      if (theta <= 90.0001) return Math.tan(th / 2) * (r + (out ? t : 0));
+      return r + (out ? t : 0);
+    };
+    const setGeom = (b, r, K) => { b.r = r; b.K = K; b.Lb = G.rad(b.theta) * (r + K * t); b.ded = dedOf(b.theta, r); };
+    const offTool = () => {
+      const p = Tools.punches().find(x => x.kind === 'offset'), d = p && Tools.dies().find(x => x.kind === 'offset');
+      return p && d ? { punch: p, die: d } : null;
     };
     const chains = {}, bends = [];
     for (const E of EDGES) {
       const ed = part.edges[E], fls = ed.fl || [];
       const ch = { E, ...FRAME[E], bends: [], straights: [], len: 0, O: null };
       fls.forEach((fl, i) => {
-        const L = +fl.len;
+        const L = +fl.len, sign = fl.dir === 'down' ? -1 : 1;
+        if (fl.type === 'joggle') {
+          // joggle = two opposite bends. H = how far the flange is shifted (sheet to sheet)
+          const H = Math.max(0.1, +fl.jh || 0), al = G.clamp(+fl.jang || 45, 10, 90), A = G.rad(al);
+          const tool = chooseTooling(part, { type: 'std', len: H / Math.sin(A) + 2 * t }, H / Math.sin(A) + 2 * t, E + i);
+          const mk = (sub, sg, len) => {
+            const b = { id: E + i + sub, edge: E, idx: ch.bends.length, fi: i, sub, type: 'joggle', fl, theta: al, sign: sg, len, tool, cal: false, jog: { H, al } };
+            setGeom(b, tool.r, kFactor(Math.max(tool.r, 0.01), t));
+            ch.bends.push(b); bends.push(b); return b;
+          };
+          const b1 = mk('', sign, 0), b2 = mk('j', -sign, L);
+          // mid-line shift = 2 rho (1 - cos a) + wall * sin a; rho = r + t/2
+          let wall = (H - 2 * (b1.r + t / 2) * (1 - Math.cos(A))) / Math.sin(A);
+          if (wall < 0) { // radii would overlap: tighter radius, no straight wall
+            const r = Math.max(0.05, H / (2 * (1 - Math.cos(A))) - t / 2);
+            for (const x of [b1, b2]) setGeom(x, r, kFactor(r, t));
+            wall = 0; b1.jog.tight = true;
+          }
+          b1.len = wall + b1.ded + b2.ded;
+          // a short wall can't be bent in two hits (the die would hold both bends) -> one hit with an offset tool
+          const one = wall + b1.Lb / 2 + b2.Lb / 2 < 0.72 * tool.die.V;
+          b1.jog.one = b2.jog.one = one; b1.jog.pair = b2.id; b2.jog.pair = b1.id; b1.jog.wall = wall;
+          if (one) {
+            const ot = offTool();
+            if (ot) { const tl = { punch: ot.punch, die: ot.die, r: b1.r, warn: null }; b1.tool = b2.tool = tl; }
+            else warns.push({ bend: b1.id, code: 'noOffsetTool' });
+          }
+          if (tool.warn && !one) warns.push({ bend: b1.id, code: tool.warn });
+          return;
+        }
         const tool = chooseTooling(part, fl, L, E + i);
         let theta, r = tool.r, type = fl.type;
-        if (type === 'hem') { theta = 180; r = Math.max(0.01, (+fl.gap || 0) / 2); }
-        else theta = G.clamp(180 - (+fl.angle || 90), 0.5, 179);
+        const b = { id: E + i, edge: E, idx: ch.bends.length, fi: i, sub: '', type, fl, sign, len: L, tool, cal: false };
+        if (type === 'hem') {
+          const hs = hemStyle(fl); b.hem = hs;
+          if (hs === 'tear') { r = Math.max(0.05, (+fl.bulb || 2 * t) / 2); theta = 180; }
+          else if (hs === 'roll') { r = Math.max(t, +fl.roll || 5); theta = G.clamp(+fl.rollAng || 270, 180, 330); }
+          else { r = Math.max(0.01, (hs === 'open' ? +fl.gap || 0 : 0) / 2); theta = 180; }
+        } else theta = G.clamp(180 - (+fl.angle || 90), 0.5, 179);
+        b.theta = theta;
         let K = kFactor(Math.max(r, 0.01), t);
         // measured test bends for this material / thickness / die / punch replace the formula
         const calc = type === 'std' ? Tools.calFor(part.material, t, tool.die.id, tool.punch.id) : null;
-        if (calc && calc.K != null) { r = calc.r; K = calc.K; }
-        const b = { id: E + i, edge: E, idx: i, type, fl, theta, sign: fl.dir === 'down' ? -1 : 1, r, K, Lb: G.rad(theta) * (r + K * t), tool, cal: !!(calc && calc.K != null) };
-        b.ded = ded(b);
+        if (calc && calc.K != null) { r = calc.r; K = calc.K; b.cal = true; }
+        setGeom(b, r, K);
+        if (b.hem === 'tear') { // leg comes back to touch the sheet
+          b.theta = 180 + tearBeta(r + t / 2, Math.max(0.1, L - b.ded), t);
+          setGeom(b, r, K);
+        }
         if (tool.warn) warns.push({ bend: b.id, code: tool.warn });
         ch.bends.push(b); bends.push(b);
       });
       ch.bends.forEach((b, i) => {
-        const L = +b.fl.len, next = ch.bends[i + 1];
-        const s = L - b.ded - (next ? next.ded : 0);
-        if (!(L > 0)) errors.push({ edge: E, idx: i, code: 'lenMissing' });
-        else if (s < -0.01) errors.push({ edge: E, idx: i, code: 'tooShort', v: G.r1(s) });
+        const next = ch.bends[i + 1];
+        const s = b.len - b.ded - (next ? next.ded : 0);
+        const tight = b.jog && b.jog.tight && b.sub === '';
+        if (!(b.len > 0)) errors.push({ edge: E, idx: b.fi, code: 'lenMissing' });
+        else if (s < -0.01 && !tight) errors.push({ edge: E, idx: b.fi, code: 'tooShort', v: G.r1(s) });
         ch.straights.push(Math.max(0.01, s));
       });
       chains[E] = ch;
@@ -4513,38 +5114,184 @@ const Model = (() => {
     const corner = {
       F: [base.xR, base.yF], R: [base.xR, base.yB], B: [base.xL, base.yB], L: [base.xL, base.yF],
     };
+    // corner cuts (chamfer / round) on the flat base
+    const cuts = {};
+    for (const k of CORNERS) {
+      const c = (part.corners || {})[k];
+      const size = c && c.type && c.type !== 'none' ? +c.size || 0 : 0;
+      if (size > 0) cuts[k] = { type: c.type === 'round' ? 'round' : 'chamfer', size };
+    }
+    const bw = base.xR - base.xL, bh = base.yB - base.yF;
+    for (const k in cuts) if (cuts[k].size > Math.min(bw, bh) / 2 - 0.1) errors.push({ edge: 'base', code: 'cutBig', v: k });
     for (const E of EDGES) {
       const ch = chains[E], ed = part.edges[E];
       const e0 = +ed.ext0 || 0, e1 = +ed.ext1 || 0;
       const [cx, cy] = corner[E];
-      const side = (E === 'F' || E === 'B') ? (base.xR - base.xL) : (base.yB - base.yF);
+      const side = (E === 'F' || E === 'B') ? bw : bh;
       ch.O = G.madd([cx, cy, 0], ch.a, -e0);
       ch.len = side + e0 + e1;
       if (ch.bends.length && ch.len < 1) errors.push({ edge: E, code: 'widthSmall' });
       ch.dev = ch.bends.reduce((s, b, i) => s + b.Lb + ch.straights[i], 0);
+      // tabs (partial flanges): material only on these spans along the edge
+      let spans = [];
+      const tabs = (ed.tabs || []).filter(x => x && +x.w > 0);
+      if (tabs.length && ch.bends.length) {
+        for (const tb of tabs) {
+          const s0 = +tb.s || 0, s1 = s0 + (+tb.w);
+          if (s0 < -0.01 || s1 > ch.len + 0.01) errors.push({ edge: E, code: 'tabOut', v: G.r1(ch.len) });
+          spans.push([G.clamp(s0, 0, ch.len), G.clamp(s1, 0, ch.len)]);
+        }
+        spans.sort((p, q) => p[0] - q[0]);
+        const m = [];
+        for (const sp of spans) { if (m.length && sp[0] <= m[m.length - 1][1] + 1e-6) m[m.length - 1][1] = Math.max(m[m.length - 1][1], sp[1]); else m.push(sp.slice()); }
+        spans = m.filter(sp => sp[1] - sp[0] > 0.05);
+      } else spans = [[0, ch.len]];
+      // a cut base corner trims the flanges next to it
+      const cs = cuts[cornerKey(E, ch.s)], ce = cuts[cornerKey(E, ch.e)];
+      const lo = cs ? e0 + cs.size : -Infinity, hi = ce ? e0 + side - ce.size : Infinity;
+      spans = spans.map(sp => [Math.max(sp[0], lo), Math.min(sp[1], hi)]).filter(sp => sp[1] - sp[0] > 0.05);
+      if (!spans.length && ch.bends.length) { errors.push({ edge: E, code: 'widthSmall' }); spans = [[0, Math.max(ch.len, 1)]]; }
+      ch.spans = spans; ch.w0 = spans[0][0]; ch.w1 = spans[spans.length - 1][1];
+      ch.mlen = spans.reduce((s, sp) => s + sp[1] - sp[0], 0);
+      ch.blen = ch.w1 - ch.w0; // length the punch has to cover
     }
     // flat pattern rectangles in XY (flat state, base at center)
     const rects = [[base.xL, base.yF, base.xR, base.yB]];
     const bendLines = [];
     for (const E of EDGES) {
       const ch = chains[E]; if (!ch.bends.length) continue;
-      const p0 = ch.O, p1 = G.madd(ch.O, ch.a, ch.len), q0 = G.madd(p0, ch.u, ch.dev);
-      rects.push([Math.min(p0[0], p1[0], q0[0]), Math.min(p0[1], p1[1], q0[1]), Math.max(p0[0], p1[0], q0[0]), Math.max(p0[1], p1[1], q0[1])]);
-      let s = 0;
-      ch.bends.forEach((b, i) => {
-        const c = s + b.Lb / 2;
-        bendLines.push({ id: b.id, a: G.madd(p0, ch.u, c), b: G.madd(p1, ch.u, c), sign: b.sign, theta: b.theta, type: b.type });
-        s += b.Lb + ch.straights[i];
-      });
+      for (const [w0, w1] of ch.spans) {
+        const p0 = G.madd(ch.O, ch.a, w0), p1 = G.madd(ch.O, ch.a, w1), q0 = G.madd(p0, ch.u, ch.dev);
+        rects.push([Math.min(p0[0], p1[0], q0[0]), Math.min(p0[1], p1[1], q0[1]), Math.max(p0[0], p1[0], q0[0]), Math.max(p0[1], p1[1], q0[1])]);
+        let s = 0;
+        ch.bends.forEach((b, i) => {
+          const c = s + b.Lb / 2;
+          bendLines.push({ id: b.id, a: G.madd(p0, ch.u, c), b: G.madd(p1, ch.u, c), sign: b.sign, theta: b.theta, type: b.type });
+          s += b.Lb + ch.straights[i];
+        });
+      }
     }
     const flat = flatOutline(rects);
+    // corner cuts: shorten the two outline edges at the base corner and join them
+    const basePts = { FL: [base.xL, base.yF], FR: [base.xR, base.yF], BR: [base.xR, base.yB], BL: [base.xL, base.yB] };
+    for (const k in cuts) {
+      const V = basePts[k], c = cuts[k].size, ends = [];
+      for (const sg of flat.segs) for (let e = 0; e < 2; e++) {
+        if (Math.hypot(sg[e][0] - V[0], sg[e][1] - V[1]) > 1e-4) continue;
+        const Q = sg[1 - e], L = Math.hypot(Q[0] - V[0], Q[1] - V[1]);
+        if (L < c - 1e-6) continue;
+        const u = [(Q[0] - V[0]) / L, (Q[1] - V[1]) / L];
+        sg[e] = [V[0] + u[0] * c, V[1] + u[1] * c]; ends.push({ p: sg[e], u });
+      }
+      if (ends.length !== 2) { warns.push({ code: 'cutSkip', v: k }); continue; }
+      if (cuts[k].type === 'round') {
+        const C = [V[0] + (ends[0].u[0] + ends[1].u[0]) * c, V[1] + (ends[0].u[1] + ends[1].u[1]) * c];
+        const a0 = Math.atan2(ends[0].p[1] - C[1], ends[0].p[0] - C[0]);
+        let a1 = Math.atan2(ends[1].p[1] - C[1], ends[1].p[0] - C[0]), da = a1 - a0;
+        while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+        let prev = ends[0].p;
+        for (let n = 1; n <= 8; n++) { const an = a0 + da * n / 8, q = [C[0] + c * Math.cos(an), C[1] + c * Math.sin(an)]; flat.segs.push([prev, q]); prev = q; }
+        flat.area -= c * c * (1 - Math.PI / 4);
+      } else { flat.segs.push([ends[0].p, ends[1].p]); flat.area -= c * c / 2; }
+    }
+    // base outline (CCW) with the cuts, for the 3D base
+    let basePoly = null;
+    if (Object.keys(cuts).length) {
+      basePoly = [];
+      const order = ['FL', 'FR', 'BR', 'BL'];
+      order.forEach((k, n) => {
+        const V = basePts[k], cu = cuts[k];
+        if (!cu) { basePoly.push(V); return; }
+        const P = basePts[order[(n + 3) % 4]], Nx = basePts[order[(n + 1) % 4]], c = cu.size;
+        const uIn = [Math.sign(P[0] - V[0]), Math.sign(P[1] - V[1])], uOut = [Math.sign(Nx[0] - V[0]), Math.sign(Nx[1] - V[1])];
+        const A = [V[0] + uIn[0] * c, V[1] + uIn[1] * c], Bq = [V[0] + uOut[0] * c, V[1] + uOut[1] * c];
+        if (cu.type === 'round') {
+          const C = [V[0] + (uIn[0] + uOut[0]) * c, V[1] + (uIn[1] + uOut[1]) * c];
+          const a0 = Math.atan2(A[1] - C[1], A[0] - C[0]); let da = Math.atan2(Bq[1] - C[1], Bq[0] - C[0]) - a0;
+          while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+          for (let q = 0; q <= 8; q++) basePoly.push([C[0] + c * Math.cos(a0 + da * q / 8), C[1] + c * Math.sin(a0 + da * q / 8)]);
+        } else { basePoly.push(A); basePoly.push(Bq); }
+      });
+    }
+    // holes and cutouts
+    const holes = deriveHoles(part, chains, base, t, X, Y, warns);
+    for (const h of holes) flat.area -= h.area;
     const mat = Tools.mat(part.material);
     flat.weight = flat.area * t * mat.rho / 1e6;
     // handling: heavy or big sheets need a second person or sheet followers
     if (flat.weight > 15) warns.push({ code: 'heavy', v: G.r1(flat.weight) });
     if (Math.max(flat.w, flat.h) > 2000 && Math.min(flat.w, flat.h) > 600) warns.push({ code: 'bigSheet' });
     flat.bendLines = bendLines;
-    return { part, t, chains, bends, base, errors, warns, flat };
+    flat.holes = holes;
+    return { part, t, chains, bends, base, errors, warns, flat, holes, cuts, basePoly };
+  }
+
+  // a point of the flat blank -> { face, x, y } in hole coordinates (null if on a bend zone or off the part)
+  function locateFlat(D, P) {
+    const B = D.base, X = +D.part.x, Y = +D.part.y;
+    if (P[0] >= B.xL - 1e-6 && P[0] <= B.xR + 1e-6 && P[1] >= B.yF - 1e-6 && P[1] <= B.yB + 1e-6) return { face: 'base', x: P[0] + X / 2, y: P[1] + Y / 2 };
+    for (const E of EDGES) {
+      const ch = D.chains[E]; if (!ch.bends.length) continue;
+      const r = [P[0] - ch.O[0], P[1] - ch.O[1]], s = r[0] * ch.u[0] + r[1] * ch.u[1], w = r[0] * ch.a[0] + r[1] * ch.a[1];
+      if (s < 0 || !ch.spans.some(sp => w >= sp[0] - 1e-6 && w <= sp[1] + 1e-6)) continue;
+      let pos = 0;
+      for (let k = 0; k < ch.bends.length; k++) {
+        const b = ch.bends[k], st0 = pos + b.Lb, st1 = st0 + ch.straights[k];
+        if (s >= pos && s < st0) return null; // on the bend
+        if (s >= st0 && s <= st1 + 1e-6) {
+          const next = ch.bends[k + 1];
+          if (next && next.fi === b.fi) return null; // joggle wall
+          return { face: E + ':' + b.fi, x: w, y: s - st0 + b.ded };
+        }
+        pos = st1;
+      }
+    }
+    return null;
+  }
+
+  // ------- holes: base (x from left, y from front, outside) or flange face 'E:i' (x along edge, y from bend) -------
+  function deriveHoles(part, chains, base, t, X, Y, warns) {
+    const out = [];
+    (part.holes || []).forEach((h, n) => {
+      const round = h.shape !== 'rect';
+      const hw = round ? (+h.d || 0) / 2 : (+h.w || 0) / 2, hh = round ? hw : (+h.h || 0) / 2;
+      if (!(hw > 0 && hh > 0)) return;
+      const x = +h.x || 0, y = +h.y || 0;
+      const o = { n, src: h, round, hw, hh, area: round ? Math.PI * hw * hw : 4 * hw * hh };
+      const near = (dist, b, side) => {
+        const min = 2 * t + b.r;
+        if (dist < min - 0.01 && !warns.some(w => w.code === 'holeOut' && w.hole === n + 1)) warns.push({ code: 'holeNear', hole: n + 1, v: G.r1(Math.max(0, dist)), min: G.r1(min), e: b.edge, i: b.fi + 1, side });
+      };
+      if (!h.face || h.face === 'base') {
+        o.face = 'base'; o.c = [-X / 2 + x, -Y / 2 + y]; o.ax = [1, 0]; o.ay = [0, 1];
+        if (x - hw < -0.01 || x + hw > X + 0.01 || y - hh < -0.01 || y + hh > Y + 0.01) warns.push({ code: 'holeOut', hole: n + 1 });
+        // distance from the hole edge to the outside of each bent flange
+        const dists = { L: x - hw, R: X - x - hw, F: y - hh, B: Y - y - hh };
+        for (const E of EDGES) { const b = chains[E].bends[0]; if (b) near(dists[E], b, 'base'); }
+      } else {
+        const [E, si] = String(h.face).split(':'), ch = chains[E], fi = +si;
+        if (!ch) return;
+        const ks = ch.bends.map((b, k) => b.fi === fi ? k : -1).filter(k => k >= 0);
+        if (!ks.length) return;
+        const k = ks[ks.length - 1], b = ch.bends[k], next = ch.bends[k + 1];
+        let s = 0; for (let j = 0; j < k; j++) s += ch.bends[j].Lb + ch.straights[j];
+        s += b.Lb + (y - b.ded);
+        o.face = E + ':' + fi; o.E = E; o.k = k; o.s = y - b.ded; o.w = x;
+        o.c = [ch.O[0] + ch.u[0] * s + ch.a[0] * x, ch.O[1] + ch.u[1] * s + ch.a[1] * x];
+        o.ax = [ch.a[0], ch.a[1]]; o.ay = [ch.u[0], ch.u[1]];
+        if (y - hh < -0.01 || y + hh > b.len + 0.01 || !ch.spans.some(sp => x - hw >= sp[0] - 0.01 && x + hw <= sp[1] + 0.01)) warns.push({ code: 'holeOut', hole: n + 1 });
+        near(y - hh, b, 'prev');
+        if (next) near(b.len - y - hh, next, 'next');
+      }
+      // outline in the flat (closed polygon)
+      const pts = [];
+      if (round) { const m = 24; for (let q = 0; q < m; q++) { const an = 2 * Math.PI * q / m; pts.push([Math.cos(an) * hw, Math.sin(an) * hw]); } }
+      else pts.push([-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]);
+      o.local = pts;
+      o.poly = pts.map(([u, v]) => [o.c[0] + o.ax[0] * u + o.ay[0] * v, o.c[1] + o.ax[1] * u + o.ay[1] * v]);
+      out.push(o);
+    });
+    return out;
   }
 
   // union outline of axis-aligned rectangles via grid
@@ -4626,7 +5373,8 @@ const Model = (() => {
   function geometry(D, ang) {
     const t = D.t, h = t / 2, pieces = [];
     const B = D.base;
-    pieces.push({
+    if (D.basePoly) pieces.push({ chain: 'base', reg: 0, kind: 'base', poly: D.basePoly, c: D.basePoly.flatMap(p => [[p[0], p[1], h], [p[0], p[1], -h]]) });
+    else pieces.push({
       chain: 'base', reg: 0, kind: 'base',
       c: [[B.xL, B.yF, h], [B.xR, B.yF, h], [B.xR, B.yF, -h], [B.xL, B.yF, -h], [B.xL, B.yB, h], [B.xR, B.yB, h], [B.xR, B.yB, -h], [B.xL, B.yB, -h]],
     });
@@ -4639,12 +5387,27 @@ const Model = (() => {
         const tA = [A.p[0] + A.nl[0] * h, A.p[1] + A.nl[1] * h], bA = [A.p[0] - A.nl[0] * h, A.p[1] - A.nl[1] * h];
         const tB = [Bp.p[0] + Bp.nl[0] * h, Bp.p[1] + Bp.nl[1] * h], bB = [Bp.p[0] - Bp.nl[0] * h, Bp.p[1] - Bp.nl[1] * h];
         const q = [tA, tB, bB, bA];
-        const c = [];
-        for (const w of [0, ch.len]) for (const v of q) c.push(to3(ch, v[0], v[1], w));
-        pieces.push({ chain: E, reg: Bp.reg, kind: Bp.kind, c, last: k === pr.pts.length - 1, first: k === 1, edgeEnd: Bp.kind === 'flat' || (pr.pts[k + 1] && pr.pts[k + 1].kind === 'flat' && Bp.kind === 'arc' && false) });
+        ch.spans.forEach((sp, si) => {
+          const c = [];
+          for (const w of sp) for (const v of q) c.push(to3(ch, v[0], v[1], w));
+          pieces.push({ chain: E, reg: Bp.reg, kind: Bp.kind, c, span: si, last: k === pr.pts.length - 1, first: k === 1 });
+        });
       }
     }
-    return { pieces, prof };
+    // holes: outline on both faces (drawn dark), follows the bent flange
+    const holes = (D.holes || []).map(o => {
+      const off = h + Math.max(0.04, t * 0.05);
+      if (o.face === 'base') {
+        const P = o.poly;
+        return { o, top: P.map(p => [p[0], p[1], off]), bot: P.map(p => [p[0], p[1], -off]) };
+      }
+      const ch = D.chains[o.E], inf = prof[o.E] && prof[o.E].info[o.k];
+      if (!inf) return null;
+      const d = [Math.cos(inf.phi1), Math.sin(inf.phi1)], n = [-Math.sin(inf.phi1), Math.cos(inf.phi1)];
+      const at = (u, v, nn) => { const s2 = o.s + v; const q = [inf.E[0] + d[0] * s2 + n[0] * nn, inf.E[1] + d[1] * s2 + n[1] * nn]; return to3(ch, q[0], q[1], o.w + u); };
+      return { o, top: o.local.map(([u, v]) => at(u, v, off)), bot: o.local.map(([u, v]) => at(u, v, -off)) };
+    }).filter(Boolean);
+    return { pieces, prof, holes };
   }
 
   // frame of bend for machine placement
@@ -4662,16 +5425,17 @@ const Model = (() => {
       const M = [inf.C[0] - sg * nn[0] * inf.rho, inf.C[1] - sg * nn[1] * inf.rho];
       inner2 = [M[0] + sg * nn[0] * t / 2, M[1] + sg * nn[1] * t / 2];
     }
-    const P = to3(ch, inner2[0], inner2[1], ch.len / 2);
+    const wc = (ch.w0 + ch.w1) / 2;
+    const P = to3(ch, inner2[0], inner2[1], wc);
     const aB = G.mul(ch.a, sg);
     const u2 = [Math.cos(inf.phi0), Math.sin(inf.phi0)], n2 = nl(inf.phi0);
     const uj = [ch.u[0] * u2[0], ch.u[1] * u2[0], u2[1]];
     const m0 = G.mul([ch.u[0] * n2[0], ch.u[1] * n2[0], n2[1]], sg);
-    const S3 = to3(ch, inf.S[0], inf.S[1], ch.len / 2);
-    return { P, aB, uj, m0, g, S3, len: ch.len };
+    const S3 = to3(ch, inf.S[0], inf.S[1], wc);
+    return { P, aB, uj, m0, g, S3, len: ch.blen };
   }
 
-  return { EDGES, FRAME, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor, toolPref, availTools, isChoice, stationsOf, stationLayout, airRadius, solveCal, springback };
+  return { locateFlat, EDGES, FRAME, CORNERS, cornerKey, hemStyle, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor, toolPref, availTools, isChoice, stationsOf, stationLayout, airRadius, solveCal, springback };
 })();
 
 ;
@@ -4688,26 +5452,38 @@ const Planner = (() => {
         const die = b.tool.die;
         const pre = G.clamp(180 - die.angle - 1, 30, 150);
         ops.push({ id: b.id + 'p', bend: b, kind: 'pre', target: pre });
-        ops.push({ id: b.id + 'c', bend: b, kind: 'close', target: 180, dep: b.id + 'p', from: pre });
+        ops.push({ id: b.id + 'c', bend: b, kind: 'close', target: b.theta, dep: b.id + 'p', from: pre });
+      } else if (b.jog && b.jog.one) {
+        // short joggle: both bends in one hit with an offset tool
+        if (b.sub === '') ops.push({ id: b.id + 'J', bend: b, bend2: D.bends.find(x => x.id === b.jog.pair), kind: 'jog', target: b.theta });
       } else ops.push({ id: b.id, bend: b, kind: 'bend', target: b.theta });
     }
     return ops;
   }
+  // bend angles after an op (a joggle op bends two)
+  function applyOp(state, op) {
+    const s = Object.assign({}, state, { [op.bend.id]: Math.max(state[op.bend.id] || 0, op.target) });
+    if (op.bend2) s[op.bend2.id] = Math.max(state[op.bend2.id] || 0, op.target);
+    return s;
+  }
+  const angWith = (state, op, g) => { const a = Object.assign({}, state, { [op.bend.id]: g }); if (op.bend2) a[op.bend2.id] = g; return a; };
 
   // candidate {punch, st} for an op; st = station index in staged-tooling mode, else null
   function punchCands(D, op) {
     const b = op.bend, P = Model.availTools(D.part).P, ST = Model.stationsOf(D.part);
     if (ST) {
-      const fits = p => op.kind === 'close' ? p.kind === 'hem' : b.type === 'radius' ? p.kind === 'radius'
+      const fits = p => op.kind === 'close' ? p.kind === 'hem' : op.kind === 'jog' ? p.kind === 'offset' : b.type === 'radius' ? p.kind === 'radius'
         : (p.kind === 'gooseneck' || p.kind === 'acute') && tipFits(p, b.tool.die);
       const out = [];
       ST.forEach((s, i) => { const p = Tools.byId(s.punch); if (p && s.die === b.tool.die.id && fits(p)) out.push({ punch: p, st: i }); });
       out.sort((x, y) => (y.st === b.tool.station) - (x.st === b.tool.station));
       if (out.length) return out;
       const hem = Tools.punches().find(p => p.kind === 'hem');
-      return [{ punch: op.kind === 'close' && hem ? hem : b.tool.punch, st: -1 }];
+      const off = Tools.punches().find(p => p.kind === 'offset');
+      return [{ punch: op.kind === 'close' && hem ? hem : op.kind === 'jog' && off ? off : b.tool.punch, st: -1 }];
     }
     if (op.kind === 'close') { const h = P.find(p => p.kind === 'hem'); return [{ punch: h || b.tool.punch, st: null }]; }
+    if (op.kind === 'jog') return [{ punch: b.tool.punch, st: null }];
     if (b.type === 'radius') return [{ punch: b.tool.punch, st: null }];
     const list = [b.tool.punch];
     if (Model.toolPref(D.part, b.id).punchPref === 'auto') {
@@ -4730,6 +5506,11 @@ const Planner = (() => {
     const geo = Model.geometry(D, angAll);
     const F = Model.bendFrame(D, b, geo.prof, angAll);
     let R, tz, P;
+    if (op.kind === 'jog') { // offset tool: the base stays flat on the die, only the flange is shifted
+      const X = F.aB, Y = F.uj, Z = F.m0;
+      P = G.madd(F.S3, F.m0, -t / 2);
+      return { T: { R: [X, Y, Z], t: [-G.dot(X, P), -G.dot(Y, P), -G.dot(Z, P)] }, geo, F, zTip: t };
+    }
     if (op.kind === 'close') {
       const X = F.aB, Y = F.uj, Z = F.m0;
       R = [X, Y, Z];
@@ -4775,7 +5556,8 @@ const Planner = (() => {
   function evalOp(D, op, state, punch, place, st) {
     const b = op.bend, die = b.tool.die, t = D.t, M = Tools.lib.machine;
     const ps = Tools.punchShape(punch), ds = Tools.dieShape(die);
-    const H = punch.height, len = D.chains[b.edge].len;
+    const ch = D.chains[b.edge], H = punch.height, len = ch.blen;
+    const jog = op.kind === 'jog';
     const res = { op, punch, die, place, ok: true, issues: [], cost: 0 };
     // staged tooling: the station limits the usable tool length
     const ST = Model.stationsOf(D.part);
@@ -4786,7 +5568,7 @@ const Planner = (() => {
       else if (Model.stationLayout(D.part, M.length).over) { res.ok = false; res.issues.push({ code: 'bedOver', v: Math.round(Model.stationLayout(D.part, M.length).total) }); }
       else if (len > (+stn.len || 0) + 1) { res.ok = false; res.issues.push({ code: 'stationShort', v: G.r1(+stn.len || 0), L: G.r1(len) }); }
     }
-    const angAt = g => Object.assign({}, state, { [b.id]: g });
+    const angAt = g => angWith(state, op, g);
 
     // gauge at start
     const g0 = op.kind === 'close' ? op.from : 0;
@@ -4809,10 +5591,20 @@ const Planner = (() => {
       } else { res.gauge = gxAll; res.R = 0; }
       // finger positions (Z1/Z2) along the edge that touches the gauge, from the bend centre
       let x0 = Infinity, x1 = -Infinity;
-      for (const e of X0) for (const p of e.c) if (p[1] > res.gauge - 0.6 && p[2] > -1) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); }
+      const touch = []; // stretches of material at the gauge (tabs leave gaps)
+      for (const e of X0) {
+        let a0 = Infinity, a1 = -Infinity;
+        for (const p of e.c) if (p[1] > res.gauge - 0.6 && p[2] > -1) { a0 = Math.min(a0, p[0]); a1 = Math.max(a1, p[0]); }
+        if (isFinite(a0)) { touch.push([e.x0, e.x1]); x0 = Math.min(x0, a0); x1 = Math.max(x1, a1); }
+      }
       if (isFinite(x0)) {
         const w = x1 - x0;
-        if (w >= 80) { const m = Math.min(w * 0.25, 300); res.fingers = [x0 + m, x1 - m]; }
+        const onPart = x => touch.some(iv => x >= iv[0] - 0.5 && x <= iv[1] + 0.5);
+        const snap = x => { if (onPart(x)) return x; let best = x, bd = Infinity; for (const iv of touch) { const c = (iv[0] + iv[1]) / 2, dd = Math.abs(c - x); if (dd < bd) { bd = dd; best = c; } } return best; };
+        if (w >= 80) {
+          const m = Math.min(w * 0.25, 300); res.fingers = [snap(x0 + m), snap(x1 - m)];
+          if (Math.abs(res.fingers[1] - res.fingers[0]) < 40) { res.fingers = [res.fingers[0]]; res.issues.push({ code: 'oneFinger', v: G.r1(w) }); }
+        }
         else { res.fingers = [(x0 + x1) / 2]; res.issues.push({ code: 'oneFinger', v: G.r1(w) }); }
       }
       // sheet sticking far out toward the operator needs support
@@ -4836,6 +5628,7 @@ const Planner = (() => {
     const b0 = -L / 2, b1 = L / 2;
     let f0 = -Infinity, f1 = Infinity, hard = false;
     for (const e of XF) {
+      if (jog) break; // offset tool: punch and die are a matched pair, the part sits between them
       if (isZone(e.pc, b)) continue;
       if (op.kind === 'close' && (isMoving(e.pc, b))) continue;
       const d = hitDepth(e.yz, e.bb, ps.convex, 0, pz);
@@ -4862,6 +5655,14 @@ const Planner = (() => {
     const dfit = G.segFit(dsegs, Math.min(L, dMax), dMax, L) || { sum: Math.min(L, dMax), parts: [] };
     res.dieSegs = dfit; res.dieX = [-dfit.sum / 2, dfit.sum / 2];
     if (hard) { res.ok = false; res.issues.push({ code: 'hitPunch' }); }
+    if (jog) {
+      if (punch.kind !== 'offset') { res.ok = false; res.issues.push({ code: 'noOffsetTool' }); }
+      else if (b.jog.H > (+punch.maxH || 10) + 0.01) { res.ok = false; res.issues.push({ code: 'jogHigh', v: G.r1(b.jog.H), m: +punch.maxH || 10 }); }
+      else res.issues.push({ code: 'jogOne', v: G.r1(b.jog.H) });
+    }
+    if (op.kind === 'close' && b.hem === 'open') res.issues.push({ code: 'hemSpacer', v: G.r1(2 * b.r) });
+    if (op.kind === 'close' && b.hem === 'roll') res.issues.push({ code: 'rollTool', v: G.r1(b.r) });
+    if (op.kind === 'close' && b.hem === 'tear') res.issues.push({ code: 'tearTool', v: G.r1(2 * b.r) });
 
     // collision samples
     const mb = Tools.machineBoxes(0, ds.Hd);
@@ -4869,24 +5670,26 @@ const Planner = (() => {
     for (const s of samples) {
       let X = XF;
       if (s !== 1) { const pm = pose(D, op, angAt(g0 + (gF - g0) * s), place); X = xform(pm.geo, pm.T); }
-      const zt = s === 1 ? pz : zTip(b, die, g0 + (gF - g0) * s, t);
+      const zt = s === 1 || jog ? pz : zTip(b, die, g0 + (gF - g0) * s, t);
       for (const e of X) {
         if (isZone(e.pc, b)) continue;
+        if (jog && e.pc.chain === b.edge && e.pc.reg >= b.idx + 0.5 && e.pc.reg <= b.idx + 1.5) continue; // inside the offset tool
         const inP = e.x1 > res.punchX[0] && e.x0 < res.punchX[1];
         const inD = e.x1 > res.dieX[0] && e.x0 < res.dieX[1];
         const moving = isMoving(e.pc, b);
         if (inP && !(op.kind === 'close' && moving)) {
-          if (hitDepth(e.yz, e.bb, ps.convex, 0, zt) > TOL) addHit(res, 'hitPunch', e);
+          if (!jog && hitDepth(e.yz, e.bb, ps.convex, 0, zt) > TOL) addHit(res, 'hitPunch', e);
           if (hitDepth(e.yz, e.bb, mb.upper, 0, zt + H) > TOL) addHit(res, 'hitRam', e);
         }
-        if (inD && hitDepth(e.yz, e.bb, ds.convex, 0, 0) > TOL + (op.kind === 'close' ? 0.2 : 0)) addHit(res, 'hitDie', e);
+        if (!jog && !(op.kind === 'close' && b.hem === 'roll') && inD && hitDepth(e.yz, e.bb, ds.convex, 0, 0) > TOL + (op.kind === 'close' ? 0.2 : 0)) addHit(res, 'hitDie', e);
         if (hitDepth(e.yz, e.bb, mb.lower, 0, 0) > TOL) addHit(res, 'hitTable', e);
       }
     }
     // force
-    const mat = Tools.mat(D.part.material), Lm = L / 1000;
+    const mat = Tools.mat(D.part.material), Lm = ch.mlen / 1000; // only the tabs take force
     let tpm = 68 * t * t / die.V * (mat.uts / 450);
     if (op.kind === 'close') tpm = 56.7 * t * mat.uts / 450;
+    if (jog) tpm = 25 * t * mat.uts / 450;
     if (b.type === 'radius') tpm *= 1.3;
     res.force = tpm * Lm;
     if (res.force > M.tonnage) { res.ok = false; res.issues.push({ code: 'overForce', v: G.r1(res.force) }); }
@@ -4928,7 +5731,7 @@ const Planner = (() => {
     if (order && (order.length !== N || !order.every(id => ops.some(o => o.id === id)))) order = null;
     if (!N) return { steps: [], ok: true, ops };
     const cache = new Map();
-    const stateOf = done => { const s = {}; for (const op of ops) if (done.has(op.id)) s[op.bend.id] = Math.max(s[op.bend.id] || 0, op.target); return s; };
+    const stateOf = done => { let s = {}; for (const op of ops) if (done.has(op.id)) s = applyOp(s, op); return s; };
     const keyOf = done => ops.filter(o => done.has(o.id)).map(o => o.id).join(',');
     function options(done, op) {
       const k = keyOf(done) + '|' + op.id;
@@ -4988,7 +5791,7 @@ const Planner = (() => {
     const steps = raw.map((o, i) => {
       const h = handling(prevH, o.T0); prevH = h;
       const s = { ...o, idx: i, handling: h, before: Object.assign({}, state) };
-      state = Object.assign({}, state, { [o.op.bend.id]: Math.max(state[o.op.bend.id] || 0, o.op.target) });
+      state = applyOp(state, o.op);
       s.after = Object.assign({}, state);
       return s;
     });
@@ -5005,7 +5808,7 @@ const Planner = (() => {
       if (!op) throw new Error('replay: unknown op ' + c.op);
       const punch = Tools.lib.punches.find(p => p.id === c.punch) || op.bend.tool.punch;
       raw.push(evalOp(D, op, state, punch, c.place, c.st));
-      state = Object.assign({}, state, { [op.bend.id]: Math.max(state[op.bend.id] || 0, op.target) });
+      state = applyOp(state, op);
     }
     return finish(ops, raw);
   }
@@ -5020,7 +5823,7 @@ const Planner = (() => {
   }
   function toolOptions(D, st) {
     const op = st.op, b = op.bend, t = D.t;
-    const fixed = op.kind === 'close' || b.type === 'radius';
+    const fixed = op.kind === 'close' || op.kind === 'jog' || b.type === 'radius';
     const cur = (D.part.stepTool || {})[b.id] || {};
     // recommended = what auto would choose for this bend
     let rec = { punch: st.punch.id, die: st.die.id };
@@ -5070,7 +5873,7 @@ const Planner = (() => {
     if (p < 0.18) { g = g0; lift = 40 * (1 - p / 0.18); }
     else if (p < 0.82) { const q = (p - 0.18) / 0.64; g = g0 + (g1 - g0) * (0.5 - 0.5 * Math.cos(Math.PI * q)); lift = 0; }
     else { g = g1; lift = 40 * ((p - 0.82) / 0.18); }
-    const ang = Object.assign({}, s.before, { [b.id]: g });
+    const ang = angWith(s.before, op, g);
     const ps = pose(D, op, ang, s.place);
     let pz;
     if (op.kind === 'close') {

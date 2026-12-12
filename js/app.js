@@ -43,7 +43,13 @@
     S.D = Model.derive(p);
   }
   const finalAng = D => Object.fromEntries(D.bends.map(b => [b.id, b.theta]));
-  const errText = e => T('e_' + e.code, { v: e.v });
+  const errText = e => T('e_' + e.code, { v: e.v && T('c_' + e.v) !== 'c_' + e.v ? T('c_' + e.v) : e.v });
+  function warnText(w) {
+    const D = S.D;
+    if (w.bend) { const b = D && D.bends.find(x => x.id === w.bend); return `${b ? T('e' + b.edge) + ' ' + (b.fi + 1) : w.bend}: ${T('w_' + w.code)}`; }
+    if (w.hole) return `${T('hole')} ${w.hole}: ${T('w_' + w.code, Object.assign({}, w, { e: w.e ? T('e' + w.e) : '' }))}`;
+    return T('w_' + w.code, Object.assign({}, w, { v: w.v && T('c_' + w.v) !== 'c_' + w.v ? T('c_' + w.v) : w.v }));
+  }
   const partKey = () => JSON.stringify(S.part) + JSON.stringify(Tools.lib) + JSON.stringify(Tools.cal.filter(c => c.K != null));
 
   // ================= PART SCREEN =================
@@ -86,7 +92,8 @@
   }
   function flSummary(f) {
     const arrow = f.dir === 'down' ? '↓' : '↑';
-    if (f.type === 'hem') return `${fmt(f.len) || '?'}${arrow}HEM`;
+    if (f.type === 'hem') { const hs = Model.hemStyle(f); return `${fmt(f.len) || '?'}${arrow}HEM${hs === 'closed' ? '' : ' ' + T('hs_' + hs)}`; }
+    if (f.type === 'joggle') return `${fmt(f.len) || '?'}${arrow}JOG ${fmt(f.jh) || '?'}`;
     return `${fmt(f.len) || '?'}${arrow}${fmt(f.angle)}°${f.type === 'radius' ? ' R' + f.radius : ''}`;
   }
   function renderTopSvg() {
@@ -134,16 +141,29 @@
       const open = !!S.open[E];
       const body = fls.map((f, i) => {
         const b = `edges.${E}.fl.${i}`;
-        const isHem = f.type === 'hem', isRad = f.type === 'radius';
+        const isHem = f.type === 'hem', isRad = f.type === 'radius', isJog = f.type === 'joggle', hs = Model.hemStyle(f);
+        let fields;
+        if (isJog) fields = `<div class="row">
+            <label class="field"><span>${T('jogH')}</span>${numIn(b + '.jh', f.jh)}</label>
+            <label class="field"><span>${T('jogAng')}</span>${numIn(b + '.jang', f.jang)}</label></div>
+            <label class="field"><span>${T('jogLen')}</span>${numIn(b + '.len', f.len)}</label>
+            <div class="chips scroll">${[30, 45, 60, 90].map(a => `<button class="chip ${+f.jang === a ? 'on' : ''}" data-act="jang:${E}:${i}:${a}">${a}°</button>`).join('')}</div>
+            <div class="hint">${T('jogHint')}</div>`;
+        else if (isHem) fields = `<div class="seg hs">${segBtns(`hem:${E}:${i}`, hs, ['closed', 'open', 'tear', 'roll'].map(k => [k, T('hs_' + k)]))}</div>
+            <div class="row"><label class="field"><span>${T('hemLen')}</span>${numIn(b + '.len', f.len)}</label>
+            ${hs === 'open' ? `<label class="field"><span>${T('gap')}</span>${numIn(b + '.gap', f.gap)}</label>` : ''}
+            ${hs === 'tear' ? `<label class="field"><span>${T('bulb')}</span>${numIn(b + '.bulb', f.bulb)}</label>` : ''}
+            ${hs === 'roll' ? `<label class="field"><span>${T('rollR')}</span>${numIn(b + '.roll', f.roll)}</label>` : ''}</div>
+            ${hs === 'roll' ? `<label class="field"><span>${T('rollAng')}</span>${numIn(b + '.rollAng', f.rollAng)}</label>` : ''}
+            <div class="hint">${T('hsHint_' + hs)}</div>`;
+        else fields = `<div class="row">
+            <label class="field"><span>${T('length')}</span>${numIn(b + '.len', f.len)}</label>
+            <label class="field"><span>${T('angle')}</span>${numIn(b + '.angle', f.angle)}</label></div>
+            <div class="chips scroll">${[90, 135, 120, 150, 45, 60].map(a => `<button class="chip ${+f.angle === a ? 'on' : ''}" data-act="ang:${E}:${i}:${a}">${a}°</button>`).join('')}</div>`;
         return `${i ? '<div class="chain-arrow">↓</div>' : ''}<div class="fl" data-e="${E}" data-i="${i}">
           <div class="fl-h"><b>${T('flange')} ${i + 1}</b><button class="del" data-act="del:${E}:${i}" aria-label="delete">🗑</button></div>
-          <div class="seg">${segBtns(`type:${E}:${i}`, f.type, [['std', T('tStd')], ['hem', T('tHem')], ['radius', T('tRadius')]])}</div>
-          <div class="row">
-            <label class="field"><span>${isHem ? T('hemLen') : T('length')}</span>${numIn(b + '.len', f.len)}</label>
-            ${isHem ? `<label class="field"><span>${T('gap')}</span>${numIn(b + '.gap', f.gap)}</label>`
-            : `<label class="field"><span>${T('angle')}</span>${numIn(b + '.angle', f.angle)}</label>`}
-          </div>
-          ${!isHem ? `<div class="chips scroll">${[90, 135, 120, 150, 45, 60].map(a => `<button class="chip ${+f.angle === a ? 'on' : ''}" data-act="ang:${E}:${i}:${a}">${a}°</button>`).join('')}</div>` : ''}
+          <div class="seg type4">${segBtns(`type:${E}:${i}`, f.type, [['std', T('tStd')], ['hem', T('tHem')], ['radius', T('tRadius')], ['joggle', T('tJog')]])}</div>
+          ${fields}
           ${isRad ? `<div class="seg">${segBtns(`rad:${E}:${i}`, +f.radius, radOpts.map(r => [r, 'R' + r]))}</div>` : ''}
           <div class="seg dir">${segBtns(`dir:${E}:${i}`, f.dir, [['up', '↑ ' + T('up')], ['down', '↓ ' + T('down')]])}</div>
           <div class="ferr" data-ferr="${E}:${i}"></div>
@@ -156,13 +176,49 @@
           ${body}
           <button class="btn ghost" data-act="add:${E}">${fls.length ? T('addNext') : T('addFlange')}</button>
           <div class="hint" style="margin-top:8px">${T('dirHint')}</div>
+          ${fls.length ? `<details class="adv" ${(ed.tabs || []).length ? 'open' : ''}><summary>${T('tabs')}${(ed.tabs || []).length ? ' (' + ed.tabs.length + ')' : ''}</summary>
+            ${(ed.tabs || []).map((tb, k) => `<div class="tab-row"><span class="no">${k + 1}</span>
+              <label class="field"><span>${T('tabS')}</span>${numIn(`edges.${E}.tabs.${k}.s`, tb.s)}</label>
+              <label class="field"><span>${T('tabW')}</span>${numIn(`edges.${E}.tabs.${k}.w`, tb.w)}</label>
+              <button class="del" data-act="tabdel:${E}:${k}" aria-label="delete">🗑</button></div>`).join('')}
+            <button class="btn ghost" data-act="tabadd:${E}">＋ ${T('tabAdd')}</button>
+            <div class="hint">${T('tabHint', { from: T('from_' + E), L: S.D && S.D.chains[E] ? f1(S.D.chains[E].len) : '?' })}</div></details>` : ''}
           ${fls.length ? `<details class="adv"><summary>${T('ext')}</summary><div class="row">
             <label class="field"><span>${T('ext0')}</span>${numIn(`edges.${E}.ext0`, ed.ext0, 'small')}</label>
             <label class="field"><span>${T('ext1')}</span>${numIn(`edges.${E}.ext1`, ed.ext1, 'small')}</label></div><div class="hint">${T('extHint')}</div></details>` : ''}
         </div></div>`;
     }).join('');
   }
-  function renderPartAll() { renderMat(); renderBase(); renderEdges(); afterChange(); }
+  function renderPartAll() { renderMat(); renderBase(); renderEdges(); renderCuts(); afterChange(); }
+  // ---- holes, cutouts and corner cuts ----
+  function faceList() {
+    const out = [['base', T('faceBase')]];
+    for (const E of Model.EDGES) (S.part.edges[E].fl || []).forEach((f, i) => out.push([E + ':' + i, `${T('e' + E)} ${i + 1}`]));
+    return out;
+  }
+  function renderCuts() {
+    const p = S.part, holes = p.holes || [], faces = faceList(), co = p.corners || {};
+    const hRow = (h, k) => {
+      const round = h.shape !== 'rect', fc = h.face || 'base', b = `holes.${k}`;
+      const opts = faces.some(f => f[0] === fc) ? faces : faces.concat([[fc, '? ' + fc]]);
+      return `<div class="hole"><div class="fl-h"><b>${T('hole')} ${k + 1}</b>
+          <select class="txt" data-hface="${k}">${opts.map(([v, l]) => `<option value="${v}" ${v === fc ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+          <button class="del" data-act="hdel:${k}" aria-label="delete">🗑</button></div>
+        <div class="seg">${segBtns(`hshape:${k}`, round ? 'round' : 'rect', [['round', '◯ ' + T('round')], ['rect', '▭ ' + T('rect')]])}</div>
+        <div class="row3"><label class="field"><span>X</span>${numIn(b + '.x', h.x)}</label><label class="field"><span>Y</span>${numIn(b + '.y', h.y)}</label>
+          ${round ? `<label class="field"><span>Ø</span>${numIn(b + '.d', h.d)}</label>` : `<label class="field"><span>${T('wid')}</span>${numIn(b + '.w', h.w)}</label><label class="field"><span>${T('hgt')}</span>${numIn(b + '.h', h.h)}</label>`}</div>
+        <div class="hint">${fc === 'base' ? T('holeBaseHint') : T('holeFlHint', { from: T('from_' + fc[0]) })}</div>
+        <div class="ferr" data-herr="${k + 1}"></div></div>`;
+    };
+    $('#cutCard').innerHTML = `<div class="lbl">${T('cutTitle')}</div>
+      ${holes.map(hRow).join('')}
+      <button class="btn ghost" data-act="hadd">＋ ${T('holeAdd')}</button>
+      <div class="lbl" style="margin-top:14px">${T('corners')}</div>
+      ${Model.CORNERS.map(k => { const c = co[k] || {}, ty = c.type || 'none'; return `<div class="corner-row"><b>${T('c_' + k)}</b>
+        <div class="seg">${segBtns(`corner:${k}`, ty, [['none', '—'], ['chamfer', '◸'], ['round', '◜']])}</div>
+        ${ty !== 'none' ? numIn(`corners.${k}.size`, c.size, 'small') : '<span></span>'}</div>`; }).join('')}
+      <div class="hint">${T('cornerHint')}</div>`;
+  }
 
   function setPath(path, raw) {
     const ks = path.split('.'); let o = S.part;
@@ -214,6 +270,8 @@
         } else msgs.push(`${T('e' + e.edge)}: ${errText(e)}`);
       }
     }
+    $$('#cutCard [data-herr]').forEach(el => { el.textContent = ''; });
+    if (D) for (const w of D.warns) if (w.hole) { const el = $(`[data-herr="${w.hole}"]`); if (el) el.textContent = warnText(w); }
     const pe = $('#partErr'); pe.textContent = msgs.slice(0, 2).join(' · '); pe.classList.toggle('on', msgs.length > 0);
     $('#btnToCheck').disabled = msgs.length > 0;
     // summaries
@@ -248,8 +306,13 @@
       const el = e.target; if (!el.dataset.bind) return;
       setPath(el.dataset.bind, el.value);
       if (el.dataset.bind === 't') $$('#matCard .chips .chip').forEach(c => c.classList.toggle('on', c.textContent === String(S.part.t)));
+      if (/^(holes|corners)\./.test(el.dataset.bind) || /\.tabs\./.test(el.dataset.bind)) { afterChange(); return; }
       if (/\.angle$/.test(el.dataset.bind)) { const fe = el.closest('.fl'); fe && fe.querySelectorAll('[data-act^="ang:"]').forEach(c => c.classList.toggle('on', c.dataset.act.split(':')[3] === String(+el.value))); }
       afterChange();
+    });
+    scr.addEventListener('change', e => {
+      const k = e.target.dataset.hface; if (k == null) return;
+      S.part.holes[+k].face = e.target.value; renderCuts(); afterChange();
     });
     scr.addEventListener('focusin', e => { if (e.target.classList && e.target.classList.contains('num')) setTimeout(() => { try { e.target.select(); } catch (x) { } }, 30); });
     scr.addEventListener('keydown', e => {
@@ -287,8 +350,24 @@
         }
         case 'del': p.edges[a[0]].fl.splice(+a[1], 1); renderEdges(); break;
         case 'dir': F(a[0], a[1]).dir = a[2]; renderEdges(); break;
-        case 'type': { const f = F(a[0], a[1]); f.type = a[2]; if (f.type === 'hem') { f.angle = 0; if (!(+f.len)) f.len = 10; } else if (!(+f.angle)) f.angle = 90; if (f.type === 'radius') { f.radius = f.radius || 20; f.angle = f.angle || 90; } renderEdges(); break; }
+        case 'type': { const f = F(a[0], a[1]); f.type = a[2]; if (f.type === 'hem') { f.angle = 0; if (!(+f.len)) f.len = 10; } else if (!(+f.angle)) f.angle = 90;
+          if (f.type === 'joggle') { f.jh = +f.jh || 3; f.jang = +f.jang || 45; f.len = Math.max(+f.len || 0, 20); } if (f.type === 'radius') { f.radius = f.radius || 20; f.angle = f.angle || 90; } renderEdges(); break; }
         case 'ang': F(a[0], a[1]).angle = +a[2]; renderEdges(); break;
+        case 'jang': F(a[0], a[1]).jang = +a[2]; renderEdges(); break;
+        case 'hem': { const f = F(a[0], a[1]); f.hem = a[2]; const t = +p.t || 1;
+          if (a[2] === 'open' && !(+f.gap)) f.gap = Math.round(t * 10) / 10;
+          if (a[2] === 'closed') f.gap = 0;
+          if (a[2] === 'tear' && !(+f.bulb)) f.bulb = Math.round(2 * t * 10) / 10;
+          if (a[2] === 'roll') { if (!(+f.roll)) f.roll = Math.max(3, Math.round(3 * t)); if (!(+f.rollAng)) f.rollAng = 270; }
+          renderEdges(); break; }
+        case 'tabadd': { const ed = p.edges[a[0]], L = S.D && S.D.chains[a[0]] ? S.D.chains[a[0]].len : 100; ed.tabs = ed.tabs || []; const last = ed.tabs[ed.tabs.length - 1];
+          ed.tabs.push(last ? { s: Math.round(+last.s + 2 * (+last.w || 50)), w: +last.w || 50 } : { s: Math.round(L * 0.1), w: Math.round(L * 0.2) }); renderEdges(); break; }
+        case 'tabdel': p.edges[a[0]].tabs.splice(+a[1], 1); if (!p.edges[a[0]].tabs.length) Reflect.deleteProperty(p.edges[a[0]], 'tabs'); renderEdges(); break;
+        case 'hadd': { p.holes = p.holes || []; const last = p.holes[p.holes.length - 1];
+          p.holes.push(last ? Object.assign({}, last, { x: Math.round((+last.x || 0) + 20) }) : { face: 'base', shape: 'round', x: Math.round((+p.x || 100) / 2), y: Math.round((+p.y || 100) / 2), d: 8 }); renderCuts(); break; }
+        case 'hdel': p.holes.splice(+a[0], 1); renderCuts(); break;
+        case 'hshape': { const h = p.holes[+a[0]]; h.shape = a[1]; if (a[1] === 'rect') { h.w = h.w || h.d || 10; h.h = h.h || h.d || 10; } else h.d = h.d || h.w || 8; renderCuts(); break; }
+        case 'corner': { p.corners = p.corners || {}; const c = p.corners[a[0]] = p.corners[a[0]] || {}; c.type = a[1]; if (a[1] !== 'none' && !(+c.size)) c.size = 10; renderCuts(); break; }
         case 'rad': F(a[0], a[1]).radius = +a[2]; renderEdges(); break;
         default: return;
       }
@@ -319,7 +398,7 @@
     const [W, Dp, H] = chkDims.size;
     const mat = Tools.mat(S.part.material);
     const ops = Planner.makeOps(D);
-    const warns = D.warns.map(w => w.bend ? `<div class="warn">⚠ ${esc(T('e' + D.bends.find(b => b.id === w.bend).edge))} ${+w.bend.slice(1) + 1}: ${esc(T('w_' + w.code))}</div>` : `<div class="warn">⚠ ${esc(T('w_' + w.code, { v: w.v }))}</div>`).join('');
+    const warns = D.warns.map(w => `<div class="warn">⚠ ${esc(warnText(w))}</div>`).join('');
     const tools = [...new Set(D.bends.map(b => `${b.tool.punch.name} + ${b.tool.die.name} → r≈${f1(b.r)}` + (b.type === 'std' ? (b.cal ? ' · ✓ ' + T('calOk') : ' · ' + T('calEst')) : '')))];
     const uncal = D.bends.find(b => b.type === 'std' && !b.cal);
     $('#chkSummary').innerHTML = `
@@ -522,16 +601,19 @@
     // badge
     const badge = $('#simBadge');
     if (st) {
-      const angNow = pose ? (st.op.bend.type === 'hem' ? 180 - pose.g : 180 - pose.g) : 0;
+      const angNow = pose ? Math.max(0, 180 - pose.g) : 0;
       badge.innerHTML = `<span>${T('step')} ${S.step + 1} ${T('of')} ${S.plan.steps.length} · ${esc(opTitle(st))}</span><span>${f1(angNow)}°</span>`;
       badge.classList.toggle('bad', !st.ok);
     } else badge.textContent = '—';
     const N = S.plan.steps.length || 1;
     $('#pSlider').value = Math.round((S.step + S.prog) / N * 1000);
   }
+  // big angle label of a step
+  const angLabel = st => st.op.kind === 'close' ? 'HEM' : st.op.kind === 'jog' ? 'JOG ' + f1(st.op.bend.jog.H) : f1(180 - st.op.target) + '°';
   function opTitle(st) {
     const b = st.op.bend, k = st.op.kind;
-    return `${k === 'pre' ? T('preOp') : k === 'close' ? T('closeOp') : T('bendOp')} · ${T('e' + b.edge)} ${b.idx + 1}`;
+    const lab = k === 'pre' ? T('preOp') : k === 'close' ? (b.hem && b.hem !== 'closed' ? T('hs_' + b.hem) + ' · ' + T('closeOp') : T('closeOp')) : k === 'jog' ? T('jogOp') : b.type === 'joggle' ? T('jogBend') : T('bendOp');
+    return `${lab} · ${T('e' + b.edge)} ${b.fi + 1}`;
   }
   function issueText(i) { return T('i_' + i.code, i); }
   function segText(fit) {
@@ -566,7 +648,7 @@
     el.innerHTML = `<div class="op-top"><b>${T('step')} ${st.idx + 1} / ${N}</b><span>${esc(opTitle(st))}</span><button class="btn small" data-op="exit">✕ ${T('opExit')}</button></div>
       <div class="op-hand ${act ? 'act' : ''}">${act ? '⚠ ' + T('opDo') + ': ' : ''}${esc(hand.join(', '))}${S.part.film !== 'none' ? `<small>${filmInside ? T('filmUp') : T('filmDown')}</small>` : ''}</div>
       <div class="op-main">
-        <div class="op-ang ${b.sign > 0 ? 'up' : 'down'}"><b>${st.op.kind === 'close' ? 'HEM' : f1(incl) + '°'}</b><span>${b.sign > 0 ? '↑ ' + T('up') : '↓ ' + T('down')}</span>${sb ? `<small>${sbText(incl, sbi)}</small>` : ''}</div>
+        <div class="op-ang ${b.sign > 0 ? 'up' : 'down'}"><b>${angLabel(st)}</b><span>${b.sign > 0 ? '↑ ' + T('up') : '↓ ' + T('down')}</span>${sb ? `<small>${sbText(incl, sbi)}</small>` : ''}</div>
         ${st.op.kind !== 'close' ? `<div class="op-x"><small>X</small><b>${f1(st.gauge)}</b><span>mm</span>${st.R > 0.5 ? `<em>R ${f1(st.R)}</em>` : ''}</div>` : ''}
       </div>
       ${st.op.kind !== 'close' && st.fingers ? `<div class="op-fing">${gaugeText(st)}</div>` : ''}
@@ -648,7 +730,7 @@
     el.innerHTML = `
       <h3>${T('step')} ${st.idx + 1} ${T('of')} ${S.plan.steps.length}</h3>
       <div class="sub">${esc(opTitle(st))}<span class="mv"><button class="btn small" data-mv="-1" ${st.idx === 0 ? 'disabled' : ''}>▲ ${T('earlier')}</button><button class="btn small" data-mv="1" ${st.idx === S.plan.steps.length - 1 ? 'disabled' : ''}>▼ ${T('later')}</button></span></div>
-      <div class="op-big"><span class="ang">${st.op.kind === 'close' ? 'HEM' : f1(incl) + '°'}</span>
+      <div class="op-big"><span class="ang">${angLabel(st)}</span>
         <span class="dir" style="background:${b.sign > 0 ? '#dbeafe' : '#fee2e2'};color:${b.sign > 0 ? '#1d4ed8' : '#b91c1c'}">${b.sign > 0 ? '↑ ' + T('up') : '↓ ' + T('down')}</span>
         <span class="hint">L ${f1(S.D.chains[b.edge].len)} mm</span></div>
       <div class="tile-grid">
@@ -709,7 +791,7 @@
     $('#stepsList').innerHTML = (P.ok ? `<div class="warn ok">✓ ${T('allOk')}</div>` : `<div class="warn bad">⚠ ${T('hasIssues')}</div>`) +
       `<div class="plan-sum"><span>${T(Model.stationsOf(S.part) ? 'sumLineSt' : 'sumLine', sm)}</span>${S.part.seqOrder ? `<button class="btn small" data-auto="1">🔒 ${T('manualOrder')} · ↺ ${T('autoOrder')}</button>` : ''}</div>` +
       P.steps.map((s, i) => `<button class="sl ${i === S.step ? 'on' : ''} ${s.ok ? '' : 'bad'}" data-i="${i}"><span class="n">${i + 1}</span>
-      <span class="d"><b>${esc(opTitle(s))} · ${s.op.kind === 'close' ? 'HEM' : f1(180 - s.op.target) + '°'} ${s.op.bend.sign > 0 ? '↑' : '↓'}</b>
+      <span class="d"><b>${esc(opTitle(s))} · ${angLabel(s)} ${s.op.bend.sign > 0 ? '↑' : '↓'}</b>
       <small>${(S.part.stepTool || {})[s.op.bend.id] ? '✎ ' : ''}${esc(s.punch.name)} / ${esc(s.die.name)}${s.op.kind !== 'close' ? ' · X ' + f1(s.gauge) : ''}</small></span></button>`).join('') +
       `<button class="sl" data-i="${P.steps.length}"><span class="n">✓</span><span class="d"><b>${T('done')}</b></span></button>`;
   }
@@ -1050,7 +1132,7 @@
       const b = st.op.bend, close = st.op.kind === 'close', incl = close ? 0 : 180 - st.op.target;
       const sbi = b.type === 'std' && st.op.kind === 'bend' ? Model.springback(part, b, st.die.id, st.punch.id) : null;
       return `<tr class="${st.ok ? '' : 'bad'}"><td><b>${st.idx + 1}</b></td><td>${esc(opTitle(st))}</td>
-        <td><b>${close ? 'HEM' : f1(incl) + '°'}</b>${sbi && sbi.sb ? `<br><small>${T('prog')} ${f1(incl - sbi.sb)}°</small>` : ''}</td>
+        <td><b>${angLabel(st)}</b>${sbi && sbi.sb ? `<br><small>${T('prog')} ${f1(incl - sbi.sb)}°</small>` : ''}</td>
         <td>${b.sign > 0 ? '↑' : '↓'}</td>
         <td>${close ? '—' : `<b>${f1(st.gauge)}</b>${st.R > 0.5 ? `<br><small>R ${f1(st.R)}</small>` : ''}`}</td>
         <td>${st.station != null && st.station >= 0 ? `<b>${T('station')} ${st.station + 1}</b><br>` : ''}${esc(shortName(st.punch.name))} / ${esc(st.die.name)}</td>
@@ -1275,10 +1357,15 @@
     if (!A.lines.length) W.push(`<div class="warn bad">⚠ ${T('noBends')}</div>`);
     else if (!notes) W.push(`<div class="warn bad">⚠ ${T('noNotes')}</div>`);
     else W.push(`<div class="warn ok">✓ ${T('someNotes')} (${notes}/${A.lines.length})</div>`);
-    if (A.holes) W.push(`<div class="warn">ℹ ${T('holesW', { n: A.holes })}</div>`);
+    if (A.holes && A.holes.length) W.push(`<div class="warn ok">✓ ${T('holesW', { n: A.holes.length })}</div>`);
+    if (A.warns.includes('cutoutSkip')) W.push(`<div class="warn">⚠ ${T('cutoutSkipW')}</div>`);
     if (A.warns.includes('diagonal')) W.push(`<div class="warn">⚠ ${T('diagW')}</div>`);
     let pre = null; try { if (A.lines.length) pre = DXF.toPart(A, { t: st.t, material: S.part.material, film: S.part.film }); } catch (e) { console.error(e); }
     if (pre && pre.warns.includes('secondary')) W.push(`<div class="warn">⚠ ${T('secW')}</div>`);
+    if (pre && pre.warns.includes('holeOnBend')) W.push(`<div class="warn">⚠ ${T('holeOnBendW')}</div>`);
+    if (pre && pre.warns.includes('cornerOdd')) W.push(`<div class="warn">⚠ ${T('cornerOddW')}</div>`);
+    if (pre && pre.part.corners) W.push(`<div class="warn ok">✓ ${T('cornersW', { n: Object.keys(pre.part.corners).length })}</div>`);
+    if (pre && Model.EDGES.some(E => pre.part.edges[E].tabs)) W.push(`<div class="warn ok">✓ ${T('tabsW')}</div>`);
     const TH = [0.88, 0.9, 0.95, 1, 1.2, 1.5, 2, 3];
     const rows = A.lines.map((l, i) => {
       const incl = l.bendAngle >= 179 ? 'HEM' : f1(180 - l.bendAngle);
@@ -1349,6 +1436,7 @@
     const punchRows = L.punches.map((p, i) => { const g = Tools.gooseDims(p); return `<div class="tool-row"><div class="tr-h"><b>${esc(p.name)}</b><label><input type="checkbox" data-lc="punches.${i}.on" ${p.on ? 'checked' : ''}> ${T('tOn')}</label></div>
       <div class="tool-pv"><canvas data-pv="p${i}"></canvas><div>
       <div class="row3"><label>${T('tHeight')}${inp(`punches.${i}.height`, p.height)}</label><label>${T('tTipR')}${inp(`punches.${i}.tipR`, p.tipR)}</label><label>${T('tAngle')}${inp(`punches.${i}.tipAngle`, p.tipAngle)}</label></div>
+      ${p.kind === 'offset' ? `<div class="row3"><label>${T('offMaxH')}${inp(`punches.${i}.maxH`, p.maxH)}</label></div>` : ''}
       ${p.kind === 'gooseneck' ? `<div class="row3"><label>${T('tBodyW')}${inp(`punches.${i}.bodyW`, g.bodyW)}</label><label>${T('tThroat')}${inp(`punches.${i}.throat`, g.throat)}</label><label>${T('tThrZ')}<span class="pair">${inp(`punches.${i}.throatZ0`, g.throatZ0)}${inp(`punches.${i}.throatZ1`, g.throatZ1)}</span></label></div>` : ''}
       </div></div>
       <label>${T('tSegs')}${inp(`punches.${i}.segs`, p.segs, 1)}</label></div>`; }).join('');

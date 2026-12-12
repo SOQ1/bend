@@ -60,7 +60,9 @@ Value: ★★★ = changes the result on the shop floor, ★ = nice to have.
     Search, customer or job number, quantity, notes, a photo of the real part, and a "last made" date. Duplicate a part to make a variant.
 17. **Undo/redo on the Part screen** — S ★
 
-## Phase 4 — More part shapes
+## Phase 4 — More part shapes ✅ done
+
+Done: tabs on an edge (same profile), holes on the base and flanges with the 2t + r warning, corner chamfers and rounds, joggle in one hit with an offset tool or in two bends, closed/open/teardrop/rolled hems, and DXF import of holes, corner cuts and tabs. **Not done:** flanges on angled edges and fully free-form base shapes; the base stays a rectangle with cut corners. Auto relief for box corners is not done yet either.
 
 18. **Tabs and partial flanges** — M ★★
     Several flanges on one edge, each with a start position and width.

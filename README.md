@@ -19,6 +19,14 @@ A press brake bending simulator for phones. It runs in the browser with no serve
 - **Production time** (Simulate): time per part and for the whole batch (quantity) including tool setups. Change the seconds for load, stroke, flip, setup… in Menu → Tools.
 - **Job card** (Menu → 🖨 Job card): one A4 sheet with 3D/front/top/side views with sizes, the flat blank, the step table (angle, program angle, X, R, tools/station, handling), tool setups, production time, notes, the part photo and a QR code that opens the part on another phone. *Print / PDF* uses the phone's print dialog (save as PDF there).
 - **Part library** (Menu → Save / Saved parts): customer, job number, quantity, notes and a photo of the real part. Search by any of them, *Copy* a part to make a variant, and tap *✓ Made* to record the last-made date.
+### More part shapes
+- **Tabs (partial flanges)** (edge card → *Tabs*): only parts of an edge get the flange. Give each tab a start and a width. All tabs on one edge share the same flange profile. The punch still covers the full width from the first to the last tab, the backgauge fingers are placed on the tabs, and the force uses only the tab length.
+- **Hem styles:** *Closed*, *Open* (closed onto a spacer of the gap thickness), *Teardrop* (round bulb, the edge touches the sheet) and *Rolled* (curl with a radius and an angle of 180–330°). The flat length follows the style, and each step tells you which spacer or tool to use.
+- **Joggle (Z offset)** (flange type *Joggle*): offset height, wall angle and the length after the offset. A small offset whose two bends sit closer than the die can hold is made in **one hit with the offset punch and die** (in the tool list, with a max offset height). A bigger offset becomes two normal bends.
+- **Holes and cutouts** (card *Holes and cutouts*): round or rectangular, on the base or on any flange. They are shown in 3D, in the flat pattern and in the DXF export. You get a warning when a hole is closer than **2t + r** to a bend (it will distort) or sits outside its face.
+- **Corner cuts:** a chamfer or a round on each base corner. Flanges next to a cut start after it.
+- **DXF import** now also reads holes (CIRCLE and rectangular cutouts), corner cuts and tabs.
+- **Limit:** the base is still a rectangle, apart from the corner cuts. Flanges on angled edges are **not** supported. A DXF with angled bend lines or odd cutouts is imported without them and tells you what it skipped.
 - **Undo / redo** on the Part screen (↶ ↷ on the 3D preview, or Ctrl+Z / Ctrl+Y).
 - **Cancel** a long calculation from the busy screen. The sequence search runs in the background so the phone stays responsive.
 

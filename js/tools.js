@@ -3,7 +3,7 @@
 const Tools = (() => {
   const SEG_DEFAULT = '835*4, 300, 200, 100H, 100H, 50, 40, 20, 15, 10';
   const DEFAULT_LIB = {
-    version: 5,
+    version: 6,
     machine: { name: 'LEK NCP175-40', tonnage: 175, length: 4000, bgMax: 600, bgMin: 5, clampW: 70, beamW: 60, holderW: 80, rMax: 150, fingerH: 30 },
     punches: [
       { id: 'gn30', name: 'Gooseneck R3.0', kind: 'gooseneck', tipR: 3.0, tipAngle: 86, height: 65, segs: SEG_DEFAULT, on: true },
@@ -13,6 +13,7 @@ const Tools = (() => {
       { id: 'hem', name: 'Hemming punch (flat)', kind: 'hem', tipR: 0, tipAngle: 180, height: 65, segs: SEG_DEFAULT, on: true },
       { id: 'r20', name: 'Radius punch R20', kind: 'radius', tipR: 20, tipAngle: 180, height: 65, segs: SEG_DEFAULT, on: true },
       { id: 'r25', name: 'Radius punch R25', kind: 'radius', tipR: 25, tipAngle: 180, height: 65, segs: SEG_DEFAULT, on: true },
+      { id: 'off', name: 'Offset punch (joggle)', kind: 'offset', tipR: 0, tipAngle: 180, height: 65, maxH: 10, segs: SEG_DEFAULT, on: true },
     ],
     dies: [
       { id: 'v3', name: 'V3', kind: 'v', V: 3, angle: 86, height: 25, width: 15, segs: SEG_DEFAULT, on: true },
@@ -23,6 +24,7 @@ const Tools = (() => {
       { id: 'v60', name: 'V60', kind: 'v', V: 60, angle: 86, height: 60, width: 96, segs: SEG_DEFAULT, on: true },
       { id: 'r20d', name: 'Radius die R20', kind: 'radius', V: 58, angle: 88, height: 60, width: 90, forPunch: 'r20', segs: SEG_DEFAULT, on: true },
       { id: 'r25d', name: 'Radius die R25', kind: 'radius', V: 70, angle: 88, height: 60, width: 100, forPunch: 'r25', segs: SEG_DEFAULT, on: true },
+      { id: 'offd', name: 'Offset die (joggle)', kind: 'offset', V: 10, angle: 90, height: 50, width: 60, forPunch: 'off', segs: SEG_DEFAULT, on: true },
     ],
     materials: {
       steel: { uts: 400, air: 0.16, rho: 7.85, sb: 1.5 },
@@ -46,6 +48,10 @@ const Tools = (() => {
     if (s.version === 4) { // v5 added backgauge finger data (R axis, finger height)
       s.machine = Object.assign({}, DEFAULT_LIB.machine, s.machine);
       s.version = 5;
+    }
+    if (s.version === 5) { // v6 added the offset (joggle) tool
+      for (const [k, id] of [['punches', 'off'], ['dies', 'offd']]) if (!s[k].some(x => x.id === id)) s[k].push(JSON.parse(JSON.stringify(DEFAULT_LIB[k].find(x => x.id === id))));
+      s.version = 6;
     }
     if (s.version !== DEFAULT_LIB.version) return null;
     // always fill settings added later (keeps the user's values)
@@ -80,6 +86,10 @@ const Tools = (() => {
     const pts = [];
     if (p.kind === 'hem') {
       return [[-25, 0], [25, 0], [25, H], [-25, H]];
+    }
+    if (p.kind === 'offset') { // stepped face (Z): the back side is higher by the offset
+      const s = Math.min(+p.jogH || 4, H - 10);
+      return [[-15, 0], [0, 0], [s, s], [15 + s, s], [15 + s, H], [-15, H]];
     }
     if (p.kind === 'radius') {
       const n = 14;
@@ -119,6 +129,11 @@ const Tools = (() => {
   }
   // Die: two convex shoulders, top at z=0, groove centered at y=0
   function dieParts(d) {
+    if (d.kind === 'offset') { // stepped top matching the offset punch
+      const W = Math.max(d.width, 40), Hd = d.height, s = Math.min(+d.jogH || 4, Hd - 5);
+      const left = [[-W / 2, 0], [0, 0], [0, -Hd], [-W / 2, -Hd]], right = [[0, 0], [s, s], [W / 2, s], [W / 2, -Hd], [0, -Hd]];
+      return { convex: [left, right], outline: [[-W / 2, 0], [0, 0], [s, s], [W / 2, s], [W / 2, -Hd], [-W / 2, -Hd]], W, Hd };
+    }
     const V = d.V, W = Math.max(d.width, V + 8), Hd = d.height;
     const dv = Math.min(Hd - 4, (V / 2) / Math.tan(G.rad(d.angle / 2)));
     const right = [[0, -dv], [V / 2, 0], [W / 2, 0], [W / 2, -Hd], [0, -Hd]];

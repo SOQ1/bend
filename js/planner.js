@@ -11,26 +11,38 @@ const Planner = (() => {
         const die = b.tool.die;
         const pre = G.clamp(180 - die.angle - 1, 30, 150);
         ops.push({ id: b.id + 'p', bend: b, kind: 'pre', target: pre });
-        ops.push({ id: b.id + 'c', bend: b, kind: 'close', target: 180, dep: b.id + 'p', from: pre });
+        ops.push({ id: b.id + 'c', bend: b, kind: 'close', target: b.theta, dep: b.id + 'p', from: pre });
+      } else if (b.jog && b.jog.one) {
+        // short joggle: both bends in one hit with an offset tool
+        if (b.sub === '') ops.push({ id: b.id + 'J', bend: b, bend2: D.bends.find(x => x.id === b.jog.pair), kind: 'jog', target: b.theta });
       } else ops.push({ id: b.id, bend: b, kind: 'bend', target: b.theta });
     }
     return ops;
   }
+  // bend angles after an op (a joggle op bends two)
+  function applyOp(state, op) {
+    const s = Object.assign({}, state, { [op.bend.id]: Math.max(state[op.bend.id] || 0, op.target) });
+    if (op.bend2) s[op.bend2.id] = Math.max(state[op.bend2.id] || 0, op.target);
+    return s;
+  }
+  const angWith = (state, op, g) => { const a = Object.assign({}, state, { [op.bend.id]: g }); if (op.bend2) a[op.bend2.id] = g; return a; };
 
   // candidate {punch, st} for an op; st = station index in staged-tooling mode, else null
   function punchCands(D, op) {
     const b = op.bend, P = Model.availTools(D.part).P, ST = Model.stationsOf(D.part);
     if (ST) {
-      const fits = p => op.kind === 'close' ? p.kind === 'hem' : b.type === 'radius' ? p.kind === 'radius'
+      const fits = p => op.kind === 'close' ? p.kind === 'hem' : op.kind === 'jog' ? p.kind === 'offset' : b.type === 'radius' ? p.kind === 'radius'
         : (p.kind === 'gooseneck' || p.kind === 'acute') && tipFits(p, b.tool.die);
       const out = [];
       ST.forEach((s, i) => { const p = Tools.byId(s.punch); if (p && s.die === b.tool.die.id && fits(p)) out.push({ punch: p, st: i }); });
       out.sort((x, y) => (y.st === b.tool.station) - (x.st === b.tool.station));
       if (out.length) return out;
       const hem = Tools.punches().find(p => p.kind === 'hem');
-      return [{ punch: op.kind === 'close' && hem ? hem : b.tool.punch, st: -1 }];
+      const off = Tools.punches().find(p => p.kind === 'offset');
+      return [{ punch: op.kind === 'close' && hem ? hem : op.kind === 'jog' && off ? off : b.tool.punch, st: -1 }];
     }
     if (op.kind === 'close') { const h = P.find(p => p.kind === 'hem'); return [{ punch: h || b.tool.punch, st: null }]; }
+    if (op.kind === 'jog') return [{ punch: b.tool.punch, st: null }];
     if (b.type === 'radius') return [{ punch: b.tool.punch, st: null }];
     const list = [b.tool.punch];
     if (Model.toolPref(D.part, b.id).punchPref === 'auto') {
@@ -53,6 +65,11 @@ const Planner = (() => {
     const geo = Model.geometry(D, angAll);
     const F = Model.bendFrame(D, b, geo.prof, angAll);
     let R, tz, P;
+    if (op.kind === 'jog') { // offset tool: the base stays flat on the die, only the flange is shifted
+      const X = F.aB, Y = F.uj, Z = F.m0;
+      P = G.madd(F.S3, F.m0, -t / 2);
+      return { T: { R: [X, Y, Z], t: [-G.dot(X, P), -G.dot(Y, P), -G.dot(Z, P)] }, geo, F, zTip: t };
+    }
     if (op.kind === 'close') {
       const X = F.aB, Y = F.uj, Z = F.m0;
       R = [X, Y, Z];
@@ -98,7 +115,8 @@ const Planner = (() => {
   function evalOp(D, op, state, punch, place, st) {
     const b = op.bend, die = b.tool.die, t = D.t, M = Tools.lib.machine;
     const ps = Tools.punchShape(punch), ds = Tools.dieShape(die);
-    const H = punch.height, len = D.chains[b.edge].len;
+    const ch = D.chains[b.edge], H = punch.height, len = ch.blen;
+    const jog = op.kind === 'jog';
     const res = { op, punch, die, place, ok: true, issues: [], cost: 0 };
     // staged tooling: the station limits the usable tool length
     const ST = Model.stationsOf(D.part);
@@ -109,7 +127,7 @@ const Planner = (() => {
       else if (Model.stationLayout(D.part, M.length).over) { res.ok = false; res.issues.push({ code: 'bedOver', v: Math.round(Model.stationLayout(D.part, M.length).total) }); }
       else if (len > (+stn.len || 0) + 1) { res.ok = false; res.issues.push({ code: 'stationShort', v: G.r1(+stn.len || 0), L: G.r1(len) }); }
     }
-    const angAt = g => Object.assign({}, state, { [b.id]: g });
+    const angAt = g => angWith(state, op, g);
 
     // gauge at start
     const g0 = op.kind === 'close' ? op.from : 0;
@@ -132,10 +150,20 @@ const Planner = (() => {
       } else { res.gauge = gxAll; res.R = 0; }
       // finger positions (Z1/Z2) along the edge that touches the gauge, from the bend centre
       let x0 = Infinity, x1 = -Infinity;
-      for (const e of X0) for (const p of e.c) if (p[1] > res.gauge - 0.6 && p[2] > -1) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); }
+      const touch = []; // stretches of material at the gauge (tabs leave gaps)
+      for (const e of X0) {
+        let a0 = Infinity, a1 = -Infinity;
+        for (const p of e.c) if (p[1] > res.gauge - 0.6 && p[2] > -1) { a0 = Math.min(a0, p[0]); a1 = Math.max(a1, p[0]); }
+        if (isFinite(a0)) { touch.push([e.x0, e.x1]); x0 = Math.min(x0, a0); x1 = Math.max(x1, a1); }
+      }
       if (isFinite(x0)) {
         const w = x1 - x0;
-        if (w >= 80) { const m = Math.min(w * 0.25, 300); res.fingers = [x0 + m, x1 - m]; }
+        const onPart = x => touch.some(iv => x >= iv[0] - 0.5 && x <= iv[1] + 0.5);
+        const snap = x => { if (onPart(x)) return x; let best = x, bd = Infinity; for (const iv of touch) { const c = (iv[0] + iv[1]) / 2, dd = Math.abs(c - x); if (dd < bd) { bd = dd; best = c; } } return best; };
+        if (w >= 80) {
+          const m = Math.min(w * 0.25, 300); res.fingers = [snap(x0 + m), snap(x1 - m)];
+          if (Math.abs(res.fingers[1] - res.fingers[0]) < 40) { res.fingers = [res.fingers[0]]; res.issues.push({ code: 'oneFinger', v: G.r1(w) }); }
+        }
         else { res.fingers = [(x0 + x1) / 2]; res.issues.push({ code: 'oneFinger', v: G.r1(w) }); }
       }
       // sheet sticking far out toward the operator needs support
@@ -159,6 +187,7 @@ const Planner = (() => {
     const b0 = -L / 2, b1 = L / 2;
     let f0 = -Infinity, f1 = Infinity, hard = false;
     for (const e of XF) {
+      if (jog) break; // offset tool: punch and die are a matched pair, the part sits between them
       if (isZone(e.pc, b)) continue;
       if (op.kind === 'close' && (isMoving(e.pc, b))) continue;
       const d = hitDepth(e.yz, e.bb, ps.convex, 0, pz);
@@ -185,6 +214,14 @@ const Planner = (() => {
     const dfit = G.segFit(dsegs, Math.min(L, dMax), dMax, L) || { sum: Math.min(L, dMax), parts: [] };
     res.dieSegs = dfit; res.dieX = [-dfit.sum / 2, dfit.sum / 2];
     if (hard) { res.ok = false; res.issues.push({ code: 'hitPunch' }); }
+    if (jog) {
+      if (punch.kind !== 'offset') { res.ok = false; res.issues.push({ code: 'noOffsetTool' }); }
+      else if (b.jog.H > (+punch.maxH || 10) + 0.01) { res.ok = false; res.issues.push({ code: 'jogHigh', v: G.r1(b.jog.H), m: +punch.maxH || 10 }); }
+      else res.issues.push({ code: 'jogOne', v: G.r1(b.jog.H) });
+    }
+    if (op.kind === 'close' && b.hem === 'open') res.issues.push({ code: 'hemSpacer', v: G.r1(2 * b.r) });
+    if (op.kind === 'close' && b.hem === 'roll') res.issues.push({ code: 'rollTool', v: G.r1(b.r) });
+    if (op.kind === 'close' && b.hem === 'tear') res.issues.push({ code: 'tearTool', v: G.r1(2 * b.r) });
 
     // collision samples
     const mb = Tools.machineBoxes(0, ds.Hd);
@@ -192,24 +229,26 @@ const Planner = (() => {
     for (const s of samples) {
       let X = XF;
       if (s !== 1) { const pm = pose(D, op, angAt(g0 + (gF - g0) * s), place); X = xform(pm.geo, pm.T); }
-      const zt = s === 1 ? pz : zTip(b, die, g0 + (gF - g0) * s, t);
+      const zt = s === 1 || jog ? pz : zTip(b, die, g0 + (gF - g0) * s, t);
       for (const e of X) {
         if (isZone(e.pc, b)) continue;
+        if (jog && e.pc.chain === b.edge && e.pc.reg >= b.idx + 0.5 && e.pc.reg <= b.idx + 1.5) continue; // inside the offset tool
         const inP = e.x1 > res.punchX[0] && e.x0 < res.punchX[1];
         const inD = e.x1 > res.dieX[0] && e.x0 < res.dieX[1];
         const moving = isMoving(e.pc, b);
         if (inP && !(op.kind === 'close' && moving)) {
-          if (hitDepth(e.yz, e.bb, ps.convex, 0, zt) > TOL) addHit(res, 'hitPunch', e);
+          if (!jog && hitDepth(e.yz, e.bb, ps.convex, 0, zt) > TOL) addHit(res, 'hitPunch', e);
           if (hitDepth(e.yz, e.bb, mb.upper, 0, zt + H) > TOL) addHit(res, 'hitRam', e);
         }
-        if (inD && hitDepth(e.yz, e.bb, ds.convex, 0, 0) > TOL + (op.kind === 'close' ? 0.2 : 0)) addHit(res, 'hitDie', e);
+        if (!jog && !(op.kind === 'close' && b.hem === 'roll') && inD && hitDepth(e.yz, e.bb, ds.convex, 0, 0) > TOL + (op.kind === 'close' ? 0.2 : 0)) addHit(res, 'hitDie', e);
         if (hitDepth(e.yz, e.bb, mb.lower, 0, 0) > TOL) addHit(res, 'hitTable', e);
       }
     }
     // force
-    const mat = Tools.mat(D.part.material), Lm = L / 1000;
+    const mat = Tools.mat(D.part.material), Lm = ch.mlen / 1000; // only the tabs take force
     let tpm = 68 * t * t / die.V * (mat.uts / 450);
     if (op.kind === 'close') tpm = 56.7 * t * mat.uts / 450;
+    if (jog) tpm = 25 * t * mat.uts / 450;
     if (b.type === 'radius') tpm *= 1.3;
     res.force = tpm * Lm;
     if (res.force > M.tonnage) { res.ok = false; res.issues.push({ code: 'overForce', v: G.r1(res.force) }); }
@@ -251,7 +290,7 @@ const Planner = (() => {
     if (order && (order.length !== N || !order.every(id => ops.some(o => o.id === id)))) order = null;
     if (!N) return { steps: [], ok: true, ops };
     const cache = new Map();
-    const stateOf = done => { const s = {}; for (const op of ops) if (done.has(op.id)) s[op.bend.id] = Math.max(s[op.bend.id] || 0, op.target); return s; };
+    const stateOf = done => { let s = {}; for (const op of ops) if (done.has(op.id)) s = applyOp(s, op); return s; };
     const keyOf = done => ops.filter(o => done.has(o.id)).map(o => o.id).join(',');
     function options(done, op) {
       const k = keyOf(done) + '|' + op.id;
@@ -311,7 +350,7 @@ const Planner = (() => {
     const steps = raw.map((o, i) => {
       const h = handling(prevH, o.T0); prevH = h;
       const s = { ...o, idx: i, handling: h, before: Object.assign({}, state) };
-      state = Object.assign({}, state, { [o.op.bend.id]: Math.max(state[o.op.bend.id] || 0, o.op.target) });
+      state = applyOp(state, o.op);
       s.after = Object.assign({}, state);
       return s;
     });
@@ -328,7 +367,7 @@ const Planner = (() => {
       if (!op) throw new Error('replay: unknown op ' + c.op);
       const punch = Tools.lib.punches.find(p => p.id === c.punch) || op.bend.tool.punch;
       raw.push(evalOp(D, op, state, punch, c.place, c.st));
-      state = Object.assign({}, state, { [op.bend.id]: Math.max(state[op.bend.id] || 0, op.target) });
+      state = applyOp(state, op);
     }
     return finish(ops, raw);
   }
@@ -343,7 +382,7 @@ const Planner = (() => {
   }
   function toolOptions(D, st) {
     const op = st.op, b = op.bend, t = D.t;
-    const fixed = op.kind === 'close' || b.type === 'radius';
+    const fixed = op.kind === 'close' || op.kind === 'jog' || b.type === 'radius';
     const cur = (D.part.stepTool || {})[b.id] || {};
     // recommended = what auto would choose for this bend
     let rec = { punch: st.punch.id, die: st.die.id };
@@ -393,7 +432,7 @@ const Planner = (() => {
     if (p < 0.18) { g = g0; lift = 40 * (1 - p / 0.18); }
     else if (p < 0.82) { const q = (p - 0.18) / 0.64; g = g0 + (g1 - g0) * (0.5 - 0.5 * Math.cos(Math.PI * q)); lift = 0; }
     else { g = g1; lift = 40 * ((p - 0.82) / 0.18); }
-    const ang = Object.assign({}, s.before, { [b.id]: g });
+    const ang = angWith(s.before, op, g);
     const ps = pose(D, op, ang, s.place);
     let pz;
     if (op.kind === 'close') {
