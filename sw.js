@@ -1,13 +1,13 @@
 /* Service worker: lets the app open and work without internet.
    The version below is stamped by `node build.mjs`; a new version replaces the old cache. */
 'use strict';
-const V = '11f474aaa4';
+const V = '1ab90b4657';
 const CACHE = 'bend-' + V;
 const Q = '?v=' + V;
 const ASSETS = [
   './', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/icon.svg',
   'css/app.css' + Q,
-  ...['geom', 'i18n', 'tools', 'model', 'planner', 'render3d', 'dxf', 'views', 'qr', 'cnc', 'app', 'worker'].map(f => 'js/' + f + '.js' + Q),
+  ...['geom', 'i18n', 'tools', 'model', 'planner', 'render3d', 'dxf', 'views', 'qr', 'cnc', 'photo', 'app', 'worker'].map(f => 'js/' + f + '.js' + Q),
 ];
 
 self.addEventListener('install', e => {

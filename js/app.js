@@ -126,18 +126,44 @@
         ${n ? `<text x="${lx}" y="${nx ? (ay + by) / 2 + 17 : my + 16}" text-anchor="${anchor}" font-size="10" fill="#4b5563">${esc(lab.length > 26 ? lab.slice(0, 25) + '…' : lab)}</text>` : ''}
       </g>`);
     }
+    // cut corners (scaled) and flanges on the angled edges
+    const co = p.corners || {}, sxk = w / X, syk = h / Y;
+    const cut = k => { const c = co[k]; if (!c || !c.type || c.type === 'none' || !(+c.size > 0)) return null; const a = +c.size, b = c.type === 'chamfer' && +c.size2 > 0 ? +c.size2 : a; return { ax: Math.min(a * sxk, w / 2 - 2), by: Math.min(b * syk, h / 2 - 2) }; };
+    const SV = { FL: [x0, y1, 1, -1], FR: [x1, y1, -1, -1], BR: [x1, y0, -1, 1], BL: [x0, y0, 1, 1] };
+    const poly = [];
+    for (const k of ['FL', 'FR', 'BR', 'BL']) {
+      const [vx, vy, dx, dy] = SV[k], c = cut(k), horizFirst = k === 'FR' || k === 'BL';
+      if (!c) { poly.push(`${vx},${vy}`); continue; }
+      const P1 = horizFirst ? [vx + dx * c.ax, vy] : [vx, vy + dy * c.by], P2 = horizFirst ? [vx, vy + dy * c.by] : [vx + dx * c.ax, vy];
+      poly.push(`${P1[0]},${P1[1]}`, `${P2[0]},${P2[1]}`);
+      if (co[k].type === 'chamfer') {
+        const fls = (p.edges[k] && p.edges[k].fl) || [], n = fls.length, L = Math.hypot(P2[0] - P1[0], P2[1] - P1[1]) || 1;
+        let nx = (P2[1] - P1[1]) / L, ny = -(P2[0] - P1[0]) / L; if (nx * (vx - cx) + ny * (vy - cy) < 0) { nx = -nx; ny = -ny; }
+        for (let i = 0; i < n; i++) {
+          const o0 = 3 + i * 9, o1 = o0 + 7, col = fls[i].dir === 'down' ? '#fca5a5' : '#93c5fd';
+          strips.push(`<polygon points="${P1[0] + nx * o0},${P1[1] + ny * o0} ${P2[0] + nx * o0},${P2[1] + ny * o0} ${P2[0] + nx * o1},${P2[1] + ny * o1} ${P1[0] + nx * o1},${P1[1] + ny * o1}" fill="${col}" stroke="#1f2937" stroke-width="0.6"/>`);
+        }
+        const mx = (P1[0] + P2[0]) / 2 + nx * (n * 9 + 12), my = (P1[1] + P2[1]) / 2 + ny * (n * 9 + 12), err = S.D && S.D.errors.some(e => e.edge === k);
+        strips.push(`<g class="edge-hit" data-act="edge:${k}"><line x1="${P1[0]}" y1="${P1[1]}" x2="${P2[0]}" y2="${P2[1]}" stroke="${err ? '#dc2626' : S.open[k] ? '#b91c1c' : '#374151'}" stroke-width="${S.open[k] ? 4 : 2.5}"/>
+          <line x1="${P1[0] + nx * 12}" y1="${P1[1] + ny * 12}" x2="${P2[0] + nx * 12}" y2="${P2[1] + ny * 12}" stroke="transparent" stroke-width="28"/>
+          <text x="${mx}" y="${my + 4}" text-anchor="${nx > 0.3 ? 'start' : nx < -0.3 ? 'end' : 'middle'}" font-size="10" font-weight="700" fill="${n ? '#111827' : '#2563eb'}">${n ? esc(fls.map(flSummary).join(' · ').slice(0, 18)) : '+'}</text></g>`);
+      }
+    }
     el.innerHTML = `<svg class="topview" viewBox="0 0 ${W} ${H}">
-      <rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="${p.film === 'top' ? '#dbeafe' : '#e5e7eb'}" stroke="#374151" stroke-width="1"/>
+      <polygon points="${poly.join(' ')}" fill="${p.film === 'top' ? '#dbeafe' : '#e5e7eb'}" stroke="#374151" stroke-width="1"/>
       <text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="13" font-weight="800" fill="#1f2937">${fmt(p.x) || '?'} × ${fmt(p.y) || '?'}</text>
       <text x="${cx}" y="${cy + 12}" text-anchor="middle" font-size="10" fill="#4b5563">X × Y</text>
       ${strips.join('')}
     </svg>`;
   }
+  // the 4 base edges plus the angled (chamfered) corner edges
+  const edgeList = p => { const A = Model.angledKeys(p); A.forEach(k => { if (!p.edges[k]) p.edges[k] = { fl: [], ext0: 0, ext1: 0 }; }); return Model.EDGES.concat(A); };
+  const EICO = { F: '⬇', B: '⬆', L: '⬅', R: '➡', FL: '↙', FR: '↘', BR: '↗', BL: '↖' };
   function renderEdges() {
     const p = S.part;
     const radOpts = Tools.punches().filter(x => x.kind === 'radius').map(x => x.tipR);
-    $('#edgeCards').innerHTML = Model.EDGES.map(E => {
-      const ed = p.edges[E], fls = ed.fl || [];
+    $('#edgeCards').innerHTML = edgeList(p).map(E => {
+      const ed = p.edges[E], fls = ed.fl || [], ang = Model.isAngled(E);
       const open = !!S.open[E];
       const body = fls.map((f, i) => {
         const b = `edges.${E}.fl.${i}`;
@@ -170,20 +196,21 @@
         </div>`;
       }).join('');
       return `<div class="edge ${open ? 'open' : ''} ${fls.length ? 'has' : ''}" data-edge="${E}">
-        <button class="edge-h" data-act="edge:${E}"><span class="ico">${E === 'F' ? '⬇' : E === 'B' ? '⬆' : E === 'L' ? '⬅' : '➡'}</span>
+        <button class="edge-h" data-act="edge:${E}"><span class="ico ${ang ? 'ang' : ''}">${EICO[E]}</span>
           <span class="tt"><b>${T('edge' + E)}</b><small data-sum="${E}">${fls.length ? esc(fls.map(flSummary).join('  →  ')) : T('noFlange')}</small></span><span class="car">▾</span></button>
         <div class="edge-b">
           ${body}
           <button class="btn ghost" data-act="add:${E}">${fls.length ? T('addNext') : T('addFlange')}</button>
           <div class="hint" style="margin-top:8px">${T('dirHint')}</div>
-          ${fls.length ? `<details class="adv" ${(ed.tabs || []).length ? 'open' : ''}><summary>${T('tabs')}${(ed.tabs || []).length ? ' (' + ed.tabs.length + ')' : ''}</summary>
+          ${ang ? `<div class="hint">${T('angHint', { L: S.D && S.D.chains[E] && S.D.chains[E].len ? f1(S.D.chains[E].len) : '?' })}</div>` : ''}
+          ${fls.length && !ang ? `<details class="adv" ${(ed.tabs || []).length ? 'open' : ''}><summary>${T('tabs')}${(ed.tabs || []).length ? ' (' + ed.tabs.length + ')' : ''}</summary>
             ${(ed.tabs || []).map((tb, k) => `<div class="tab-row"><span class="no">${k + 1}</span>
               <label class="field"><span>${T('tabS')}</span>${numIn(`edges.${E}.tabs.${k}.s`, tb.s)}</label>
               <label class="field"><span>${T('tabW')}</span>${numIn(`edges.${E}.tabs.${k}.w`, tb.w)}</label>
               <button class="del" data-act="tabdel:${E}:${k}" aria-label="delete">🗑</button></div>`).join('')}
             <button class="btn ghost" data-act="tabadd:${E}">＋ ${T('tabAdd')}</button>
             <div class="hint">${T('tabHint', { from: T('from_' + E), L: S.D && S.D.chains[E] ? f1(S.D.chains[E].len) : '?' })}</div></details>` : ''}
-          ${fls.length ? `<details class="adv"><summary>${T('ext')}</summary><div class="row">
+          ${fls.length && !ang ? `<details class="adv"><summary>${T('ext')}</summary><div class="row">
             <label class="field"><span>${T('ext0')}</span>${numIn(`edges.${E}.ext0`, ed.ext0, 'small')}</label>
             <label class="field"><span>${T('ext1')}</span>${numIn(`edges.${E}.ext1`, ed.ext1, 'small')}</label></div><div class="hint">${T('extHint')}</div></details>` : ''}
         </div></div>`;
@@ -193,7 +220,7 @@
   // ---- holes, cutouts and corner cuts ----
   function faceList() {
     const out = [['base', T('faceBase')]];
-    for (const E of Model.EDGES) (S.part.edges[E].fl || []).forEach((f, i) => out.push([E + ':' + i, `${T('e' + E)} ${i + 1}`]));
+    for (const E of edgeList(S.part)) (S.part.edges[E].fl || []).forEach((f, i) => out.push([E + ':' + i, `${T('e' + E)} ${i + 1}`]));
     return out;
   }
   function renderCuts() {
@@ -207,7 +234,7 @@
         <div class="seg">${segBtns(`hshape:${k}`, round ? 'round' : 'rect', [['round', '◯ ' + T('round')], ['rect', '▭ ' + T('rect')]])}</div>
         <div class="row3"><label class="field"><span>X</span>${numIn(b + '.x', h.x)}</label><label class="field"><span>Y</span>${numIn(b + '.y', h.y)}</label>
           ${round ? `<label class="field"><span>Ø</span>${numIn(b + '.d', h.d)}</label>` : `<label class="field"><span>${T('wid')}</span>${numIn(b + '.w', h.w)}</label><label class="field"><span>${T('hgt')}</span>${numIn(b + '.h', h.h)}</label>`}</div>
-        <div class="hint">${fc === 'base' ? T('holeBaseHint') : T('holeFlHint', { from: T('from_' + fc[0]) })}</div>
+        <div class="hint">${fc === 'base' ? T('holeBaseHint') : T('holeFlHint', { from: T('from_' + fc.split(':')[0]) })}</div>
         <div class="ferr" data-herr="${k + 1}"></div></div>`;
     };
     $('#cutCard').innerHTML = `<div class="lbl">${T('cutTitle')}</div>
@@ -216,8 +243,13 @@
       <div class="lbl" style="margin-top:14px">${T('corners')}</div>
       ${Model.CORNERS.map(k => { const c = co[k] || {}, ty = c.type || 'none'; return `<div class="corner-row"><b>${T('c_' + k)}</b>
         <div class="seg">${segBtns(`corner:${k}`, ty, [['none', '—'], ['chamfer', '◸'], ['round', '◜']])}</div>
-        ${ty !== 'none' ? numIn(`corners.${k}.size`, c.size, 'small') : '<span></span>'}</div>`; }).join('')}
-      <div class="hint">${T('cornerHint')}</div>`;
+        ${ty === 'chamfer' ? `<span class="cut2">${numIn(`corners.${k}.size`, c.size, 'small', 'a')}<i>×</i>${numIn(`corners.${k}.size2`, c.size2, 'small', fmt(c.size) || 'b')}</span>` : ty !== 'none' ? numIn(`corners.${k}.size`, c.size, 'small') : '<span></span>'}</div>`; }).join('')}
+      <div class="hint">${T('cornerHint')}</div>
+      ${(() => { const rl = p.relief || { type: 'none' }, ty = rl.type || 'none';
+        return `<div class="lbl" style="margin-top:14px">${T('relief')}</div>
+        <div class="corner-row relief-row"><div class="seg">${segBtns('relief', ty, [['none', T('rl_none')], ['round', '◯ ' + T('round')], ['square', '▢ ' + T('rl_square')]])}</div>
+        ${ty !== 'none' ? numIn('relief.size', +rl.size > 0 ? rl.size : '', 'small', T('auto')) : '<span></span>'}</div>
+        <div class="hint">${T('reliefHint')} <b data-relief-info></b></div>`; })()}`;
   }
 
   function setPath(path, raw) {
@@ -271,11 +303,12 @@
       }
     }
     $$('#cutCard [data-herr]').forEach(el => { el.textContent = ''; });
+    const ri = $('[data-relief-info]'); if (ri) ri.textContent = D && D.reliefs && D.reliefs.length ? T('reliefOn', { n: D.reliefs.length, v: f1(D.reliefs[0].s) }) : '';
     if (D) for (const w of D.warns) if (w.hole) { const el = $(`[data-herr="${w.hole}"]`); if (el) el.textContent = warnText(w); }
     const pe = $('#partErr'); pe.textContent = msgs.slice(0, 2).join(' · '); pe.classList.toggle('on', msgs.length > 0);
     $('#btnToCheck').disabled = msgs.length > 0;
     // summaries
-    for (const E of Model.EDGES) {
+    for (const E of edgeList(S.part)) {
       const sm = $(`[data-sum="${E}"]`), fls = S.part.edges[E].fl;
       if (sm) sm.textContent = fls.length ? fls.map(flSummary).join('  →  ') : T('noFlange');
     }
@@ -306,7 +339,7 @@
       const el = e.target; if (!el.dataset.bind) return;
       setPath(el.dataset.bind, el.value);
       if (el.dataset.bind === 't') $$('#matCard .chips .chip').forEach(c => c.classList.toggle('on', c.textContent === String(S.part.t)));
-      if (/^(holes|corners)\./.test(el.dataset.bind) || /\.tabs\./.test(el.dataset.bind)) { afterChange(); return; }
+      if (/^(holes|corners|relief)\./.test(el.dataset.bind) || /\.tabs\./.test(el.dataset.bind)) { afterChange(); return; }
       if (/\.angle$/.test(el.dataset.bind)) { const fe = el.closest('.fl'); fe && fe.querySelectorAll('[data-act^="ang:"]').forEach(c => c.classList.toggle('on', c.dataset.act.split(':')[3] === String(+el.value))); }
       afterChange();
     });
@@ -367,7 +400,9 @@
           p.holes.push(last ? Object.assign({}, last, { x: Math.round((+last.x || 0) + 20) }) : { face: 'base', shape: 'round', x: Math.round((+p.x || 100) / 2), y: Math.round((+p.y || 100) / 2), d: 8 }); renderCuts(); break; }
         case 'hdel': p.holes.splice(+a[0], 1); renderCuts(); break;
         case 'hshape': { const h = p.holes[+a[0]]; h.shape = a[1]; if (a[1] === 'rect') { h.w = h.w || h.d || 10; h.h = h.h || h.d || 10; } else h.d = h.d || h.w || 8; renderCuts(); break; }
-        case 'corner': { p.corners = p.corners || {}; const c = p.corners[a[0]] = p.corners[a[0]] || {}; c.type = a[1]; if (a[1] !== 'none' && !(+c.size)) c.size = 10; renderCuts(); break; }
+        case 'corner': { p.corners = p.corners || {}; const c = p.corners[a[0]] = p.corners[a[0]] || {}; c.type = a[1]; if (a[1] !== 'none' && !(+c.size)) c.size = 10;
+          if (a[1] !== 'chamfer') Reflect.deleteProperty(c, 'size2'); renderCuts(); renderEdges(); break; }
+        case 'relief': { p.relief = Object.assign(p.relief || { size: 0 }, { type: a[0] }); renderCuts(); break; }
         case 'rad': F(a[0], a[1]).radius = +a[2]; renderEdges(); break;
         default: return;
       }
@@ -624,7 +659,7 @@
   function handText(st) {
     const h = st.handling, hand = [];
     if (st.idx === 0) hand.push(T('keep'));
-    else { if (h.flip) hand.push(T('flip')); if (h.endFlip) hand.push(T('flipTurn')); if (h.turn === 90) hand.push(T('turn90')); if (h.turn === 180) hand.push(T('turn180')); if (!hand.length) hand.push(T('keep')); }
+    else { if (h.flip) hand.push(T('flip')); if (h.endFlip) hand.push(T('flipTurn')); if (h.turn === 90) hand.push(T('turn90')); else if (h.turn === 180) hand.push(T('turn180')); else if (h.turn) hand.push(T('turnA', { v: h.turn })); if (!hand.length) hand.push(T('keep')); }
     return hand;
   }
   // ---- operator mode: one big step at a time ----
@@ -1430,6 +1465,7 @@
     if (pre && pre.warns.includes('cornerOdd')) W.push(`<div class="warn">⚠ ${T('cornerOddW')}</div>`);
     if (pre && pre.part.corners) W.push(`<div class="warn ok">✓ ${T('cornersW', { n: Object.keys(pre.part.corners).length })}</div>`);
     if (pre && Model.EDGES.some(E => pre.part.edges[E].tabs)) W.push(`<div class="warn ok">✓ ${T('tabsW')}</div>`);
+    if (pre && pre.part.relief && pre.part.relief.type !== 'none') W.push(`<div class="warn ok">✓ ${T('reliefW')} (${f1(pre.part.relief.size)} mm)</div>`);
     const TH = [0.88, 0.9, 0.95, 1, 1.2, 1.5, 2, 3];
     const rows = A.lines.map((l, i) => {
       const incl = l.bendAngle >= 179 ? 'HEM' : f1(180 - l.bendAngle);
@@ -1471,6 +1507,94 @@
         S.part = out.part; S.open = {}; S.lastBox = null; S.matched = false; S.plan = null;
         closeSheet(); renderPartAll(); go('part'); toast(T('importedOk'));
       };
+    });
+  }
+  // ================= PHOTO / PDF -> PART (Claude) =================
+  function keySheet(then) {
+    const has = !!Photo.getKey();
+    openSheet(T('phKeyT'), `
+      <div class="hint">${T('phKeyInfo')}</div>
+      <label class="field" style="margin-top:10px"><span>${T('phKeyL')}</span>
+        <input class="txt" id="phKey" type="password" autocomplete="off" spellcheck="false" placeholder="${has ? '••••••••' : 'sk-ant-…'}"></label>
+      <div class="warn" style="margin-top:10px">⚠ ${T('phKeyWarn')}</div>
+      <button class="btn primary big" style="width:100%;margin-top:14px" id="phKeySave">${T('phKeySave')}</button>
+      ${has ? `<button class="btn ghost" style="width:100%;margin-top:8px" id="phKeyDel">${T('phKeyDel')}</button>` : ''}`, body => {
+      body.querySelector('#phKeySave').onclick = () => {
+        const v = body.querySelector('#phKey').value.trim();
+        if (v) Photo.setKey(v);
+        if (!Photo.getKey()) { toast(T('phKeyNeed')); return; }
+        closeSheet(); then && then();
+      };
+      const del = body.querySelector('#phKeyDel');
+      if (del) del.onclick = () => { Photo.setKey(''); closeSheet(); toast(T('phKeyGone')); };
+    });
+  }
+  async function importPhoto(file) {
+    let f;
+    try { f = await Photo.readFile(file); } catch (e) { console.error(e); toast(T(e && /^ph/.test(e.message) ? e.message : 'phImg')); return; }
+    photoSheet({ f, hint: '', busy: false, err: null });
+  }
+  function photoSheet(st) {
+    const pv = st.f.preview ? `<img class="phpv" src="${st.f.preview}" alt="">` : `<div class="phpdf">📄 ${esc(st.f.name)}</div>`;
+    openSheet(T('phT'), `
+      ${pv}
+      ${st.busy ? `<div style="text-align:center;margin:18px 0"><div class="spin"></div><div class="hint">${T('phBusyT')}</div></div>` : `
+      <label class="field" style="margin-top:10px"><span>${T('phHintL')}</span>
+        <input class="txt" id="phHint" type="text" value="${esc(st.hint)}" placeholder="${T('phHintP')}"></label>
+      ${st.err ? `<div class="warn bad">⚠ ${T(st.err.error)}${st.err.msg ? ' — ' + esc(st.err.msg) : ''}</div>` : ''}
+      <div class="hint" style="margin-top:8px">${T('phCost')}</div>
+      <button class="btn primary big" style="width:100%;margin-top:12px" id="phGo">${T('phGo')} →</button>
+      <button class="btn ghost" style="width:100%;margin-top:8px" id="phKeyBtn">🔑 ${T(Photo.getKey() ? 'phKeyChange' : 'phKeyT')}</button>`}`, body => {
+      if (st.busy) return;
+      body.querySelector('#phKeyBtn').onclick = () => keySheet(() => photoSheet(st));
+      body.querySelector('#phGo').onclick = async () => {
+        st.hint = body.querySelector('#phHint').value.trim();
+        if (!Photo.getKey()) { keySheet(() => photoSheet(st)); return; }
+        st.busy = true; st.err = null; photoSheet(st);
+        const r = await Photo.ask(Photo.getKey(), st.f, st.hint);
+        st.busy = false;
+        if (r.error) { st.err = r; photoSheet(st); return; }
+        const out = Photo.toPart(r.json, { t: S.part.t, material: S.part.material, film: S.part.film });
+        if (out.error) { st.err = { error: out.error, msg: out.note || '' }; photoSheet(st); return; }
+        photoReview(st, out);
+      };
+    });
+  }
+  function photoReview(st, out) {
+    const p = out.part, W = [];
+    const conf = out.confidence;
+    W.push(`<div class="warn ${conf === 'high' ? 'ok' : conf === 'low' ? 'bad' : ''}">${conf === 'high' ? '✓' : '⚠'} ${T('phConf_' + conf)}</div>`);
+    for (const w of out.warns) if (w !== 'phLow') W.push(`<div class="warn">⚠ ${T(w)}</div>`);
+    if (out.note) W.push(`<div class="warn">💬 ${esc(out.note)}</div>`);
+    let D = null; try { D = Model.derive(p); } catch (e) { console.error(e); }
+    if (D && D.errors.length) W.push(`<div class="warn bad">⚠ ${T('phErrs', { n: D.errors.length })}</div>`);
+    const keys = Model.EDGES.concat(Model.angledKeys(p));
+    const rows = keys.filter(k => p.edges[k] && p.edges[k].fl.length).map(k => `<dt>${T('edge' + k)}</dt><dd>${esc(p.edges[k].fl.map(flSummary).join('  →  '))}</dd>`).join('');
+    const cs = Object.entries(p.corners || {}).map(([k, c]) => `${k} ${c.type === 'round' ? 'R' + fmt(c.size) : fmt(c.size) + (c.size2 ? '×' + fmt(c.size2) : '')}`).join(', ');
+    const TH = [0.88, 0.9, 0.95, 1, 1.2, 1.5, 2, 3];
+    if (!TH.includes(+p.t)) TH.push(+p.t);
+    openSheet(T('phReview'), `
+      ${st.f.preview ? `<img class="phpv" src="${st.f.preview}" alt="">` : ''}
+      <dl class="kv" style="margin-top:10px">
+        ${p.name ? `<dt>${T('name')}</dt><dd>${esc(p.name)}</dd>` : ''}
+        <dt>${T('base')}</dt><dd>${fmt(p.x)} × ${fmt(p.y)} (${T(p.dimMode === 'in' ? 'inside' : 'outside')})</dd>
+        <dt>${T('material')}</dt><dd>${T(p.material)}</dd>
+        ${rows || `<dt>${T('flanges')}</dt><dd>—</dd>`}
+        ${cs ? `<dt>${T('corners')}</dt><dd>${esc(cs)}</dd>` : ''}
+        ${p.holes ? `<dt>${T('cutTitle')}</dt><dd>${p.holes.length}</dd>` : ''}
+      </dl>
+      ${W.join('')}
+      <div class="lbl" style="margin-top:12px">${T('thickness')}</div>
+      <div class="chips scroll">${TH.sort((a, b) => a - b).map(v => `<button class="chip ${+p.t === v ? 'on' : ''}" data-t2="${v}">${v}</button>`).join('')}</div>
+      <div class="hint" style="margin-top:8px">${T('phCheck')}</div>
+      <button class="btn primary big" style="width:100%;margin-top:14px" id="phUse">${T('phUse')} →</button>
+      <button class="btn ghost" style="width:100%;margin-top:8px" id="phAgain">↻ ${T('phAgain')}</button>`, body => {
+      body.addEventListener('click', e => { const b = e.target.closest('[data-t2]'); if (!b) return; p.t = +b.dataset.t2; const sc = $('#sheetBody').scrollTop; photoReview(st, out); $('#sheetBody').scrollTop = sc; });
+      body.querySelector('#phUse').onclick = () => {
+        S.part = p; S.open = {}; S.lastBox = null; S.matched = false; S.plan = null;
+        closeSheet(); renderPartAll(); go('part'); toast(T('importedOk'));
+      };
+      body.querySelector('#phAgain').onclick = () => photoSheet(st);
     });
   }
   function drawDxfPreview(cv, A) {
@@ -1562,6 +1686,7 @@
     renderStatic(); renderPartAll(); partEvents(); checkEvents(); simEvents();
     $('#bkFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) restore(f); });
     $('#dxfFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importDXF(f); });
+    $('#photoFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importPhoto(f); });
     window.addEventListener('dragover', e => e.preventDefault());
     window.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && /\.dxf$/i.test(f.name)) importDXF(f); });
     $('#stepsNav').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) go(b.dataset.scr); });

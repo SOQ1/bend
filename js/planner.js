@@ -96,6 +96,20 @@ const Planner = (() => {
     });
   }
 
+  // cross-section of a piece cut to the tool length [xa, xb] (angled flanges only partly overlap a tool)
+  function clipYZ(e, xa, xb) {
+    if (e.x0 >= xa - 1e-9 && e.x1 <= xb + 1e-9) return e;
+    const c = e.c, pts = [];
+    for (const p of c) if (p[0] >= xa && p[0] <= xb) pts.push([p[1], p[2]]);
+    for (let i = 0; i < c.length; i++) for (let j = i + 1; j < c.length; j++) {
+      const p = c[i], q = c[j], dx = q[0] - p[0]; if (Math.abs(dx) < 1e-12) continue;
+      for (const xc of [xa, xb]) { const s = (xc - p[0]) / dx; if (s > 0 && s < 1) pts.push([p[1] + (q[1] - p[1]) * s, p[2] + (q[2] - p[2]) * s]); }
+    }
+    if (pts.length < 3) return null;
+    const yz = G.hull(pts);
+    return yz.length >= 3 ? { yz, bb: G.bbox2(yz) } : null;
+  }
+
   function hitDepth(yz, bb, polys, dy, dz) {
     let worst = 0;
     for (const poly of polys) {
@@ -211,7 +225,9 @@ const Planner = (() => {
     res.punchSegs = fit; res.punchX = [c0, c0 + fit.sum];
     const dsegs = Tools.parseSegs(die.segs);
     const dMax = Math.min(dsegs.reduce((s, x) => s + x.len, 0), stn ? +stn.len || 0 : Infinity);
-    const dfit = G.segFit(dsegs, Math.min(L, dMax), dMax, L) || { sum: Math.min(L, dMax), parts: [] };
+    // flanges on angled edges lie just past the bend ends: there the die must not stick out (die <= bend, ends within the corner zone)
+    const angled = (D.keys || []).some(k => k.length === 2);
+    const dfit = (angled && G.segFit(dsegs, Math.max(1, L - 2 * (b.r + t) - 2 * CLEAR - 1), Math.min(L, dMax), L)) || G.segFit(dsegs, Math.min(L, dMax), dMax, L) || { sum: Math.min(L, dMax), parts: [] };
     res.dieSegs = dfit; res.dieX = [-dfit.sum / 2, dfit.sum / 2];
     if (hard) { res.ok = false; res.issues.push({ code: 'hitPunch' }); }
     if (jog) {
@@ -237,10 +253,12 @@ const Planner = (() => {
         const inD = e.x1 > res.dieX[0] && e.x0 < res.dieX[1];
         const moving = isMoving(e.pc, b);
         if (inP && !(op.kind === 'close' && moving)) {
-          if (!jog && hitDepth(e.yz, e.bb, ps.convex, 0, zt) > TOL) addHit(res, 'hitPunch', e);
+          const cp = jog ? null : clipYZ(e, res.punchX[0], res.punchX[1]);
+          if (cp && hitDepth(cp.yz, cp.bb, ps.convex, 0, zt) > TOL) addHit(res, 'hitPunch', e);
           if (hitDepth(e.yz, e.bb, mb.upper, 0, zt + H) > TOL) addHit(res, 'hitRam', e);
         }
-        if (!jog && !(op.kind === 'close' && b.hem === 'roll') && inD && hitDepth(e.yz, e.bb, ds.convex, 0, 0) > TOL + (op.kind === 'close' ? 0.2 : 0)) addHit(res, 'hitDie', e);
+        const cd = !jog && !(op.kind === 'close' && b.hem === 'roll') && inD ? clipYZ(e, res.dieX[0], res.dieX[1]) : null;
+        if (cd && hitDepth(cd.yz, cd.bb, ds.convex, 0, 0) > TOL + (op.kind === 'close' ? 0.2 : 0)) addHit(res, 'hitDie', e);
         if (hitDepth(e.yz, e.bb, mb.lower, 0, 0) > TOL) addHit(res, 'hitTable', e);
       }
     }
@@ -276,8 +294,9 @@ const Planner = (() => {
     const out = { Zb, Xb, flip: false, turn: 0 };
     if (!prev) return out;
     if (G.dot(prev.Zb, Zb) < -0.5) out.flip = true;
-    const dx = G.dot(prev.Xb, Xb);
-    if (dx < -0.5) out.turn = 180; else if (Math.abs(dx) < 0.5) out.turn = 90;
+    // turn on the table: angle between the old and new base X axis (angled edges give e.g. 45°)
+    const dx = G.clamp(G.dot(prev.Xb, Xb), -1, 1), a = Math.round(G.deg(Math.acos(dx)) / 5) * 5;
+    out.turn = a <= 15 ? 0 : a >= 165 ? 180 : a >= 80 && a <= 100 ? 90 : a;
     if (out.flip && out.turn === 180) { out.turn = 0; out.endFlip = true; }
     return out;
   }

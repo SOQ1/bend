@@ -62,7 +62,7 @@ Value: ★★★ = changes the result on the shop floor, ★ = nice to have.
 
 ## Phase 4 — More part shapes ✅ done
 
-Done: tabs on an edge (same profile), holes on the base and flanges with the 2t + r warning, corner chamfers and rounds, joggle in one hit with an offset tool or in two bends, closed/open/teardrop/rolled hems, and DXF import of holes, corner cuts and tabs. **Not done:** flanges on angled edges and fully free-form base shapes; the base stays a rectangle with cut corners. Auto relief for box corners is not done yet either.
+Done: tabs on an edge (same profile), holes on the base and flanges with the 2t + r warning, corner chamfers and rounds, joggle in one hit with an offset tool or in two bends, closed/open/teardrop/rolled hems, and DXF import of holes, corner cuts and tabs. Later added: flanges on angled (chamfered) edges, chamfers with two sizes, and automatic round or square corner relief for boxes (also read from DXF). **Not done:** fully free-form base shapes (the base stays a rectangle with cut corners), and DXF import of angled-edge flanges.
 
 18. **Tabs and partial flanges** — M ★★
     Several flanges on one edge, each with a start position and width.
@@ -73,18 +73,18 @@ Done: tabs on an edge (same profile), holes on the base and flanges with the 2t 
 21. **More hem types** — S ★
     Open hem (gap), teardrop, and rolled.
 22. **DXF: non-rectangular blanks** — L ★★
-    Base shapes with angled edges, and flanges on angled edges.
+    Flanges on angled edges ✅ (in the editor). Still open: free-form base shapes, and reading angled-edge flanges from a DXF.
 
 ## Phase 5 — Machine and CAD integration (23 done, generic)
 
-Done: a generic controller program (Y depth or ram position, X, R, Z, program angle, speeds) to print, copy or download as CSV, plus Y on the step card and in operator mode. **Still needed:** the controller model, to write its native file format. 24 and 25 are skipped for now (low priority).
+Done: a generic controller program (Y depth or ram position, X, R, Z, program angle, speeds) to print, copy or download as CSV, plus Y on the step card and in operator mode. **Still needed:** the controller model, to write its native file format. 25 is done; 24 (STEP) is skipped for now (low priority).
 
 23. **Controller export** — M ★★★
     A step table (X, R, angle or Y, tool, speed) in the format your LEK controller can import, or a printable list for typing it in. First we need to know the controller model (for example Delem DA-53T or DA-66T, ESA, or Cybelec).
 24. **STEP / SolidWorks part import** — L ★
     Possible in the browser with a WebAssembly CAD kernel (about 10 MB download). DXF flat patterns already cover most cases, so this is low priority.
-25. **Photo or PDF drawing → part** — L ★
-    Needs an AI service, with an API key and internet. Only worth it if drawings come in many different formats.
+25. **Photo or PDF drawing → part** ✅
+    Claude reads the photo or PDF with the user's own API key and fills the part; a review sheet shows what it read and how sure it is.
 
 ## Suggested order
 

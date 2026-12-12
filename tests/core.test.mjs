@@ -425,3 +425,94 @@ test('controller program: hem close and joggle rows', async () => {
   near(close.stack, 4.5, 1e-9); near(close.y, -4.5, 1e-9); assert.equal(close.x, null);
   assert.ok(jog, 'one-hit joggle'); near(jog.y, -1.5, 1e-9);
 });
+
+// ---------------- angled edges, corner relief, photo import ----------------
+const box = (relief, t = 1.5) => mk({ x: 300, y: 200, t, edges: { F: [[40]], R: [[40]], B: [[40]], L: [[40]] } }, p => { p.relief = relief; });
+
+test('corner relief: old parts have none, auto size, area, DXF round trip', () => {
+  const none = Model.derive(mk({ x: 300, y: 200, t: 1.5, edges: { F: [[40]], R: [[40]] } }, p => { Reflect.deleteProperty(p, 'relief'); }));
+  assert.equal(none.reliefs.length, 0, 'a part without relief keeps square corners');
+  const off = Model.derive(box({ type: 'none', size: 0 }));
+  const rd = Model.derive(box({ type: 'round', size: 0 }));
+  const sq = Model.derive(box({ type: 'square', size: 5 }));
+  assert.equal(rd.reliefs.length, 4); assert.equal(sq.reliefs.length, 4);
+  const s = rd.reliefs[0].s;
+  assert.ok(s > 1.5, 'auto relief is at least t + r');
+  near(off.flat.area - rd.flat.area, 4 * 0.75 * Math.PI * s * s, 0.5, 'round relief area');
+  near(off.flat.area - sq.flat.area, 4 * 3 * 25, 0.5, 'square relief area');
+  for (const D of [off, rd, sq]) {
+    const r = DXF.toPart(DXF.analyze(DXF.parse(Views.flatDXF(D))), { t: 1.5, material: D.part.material, film: D.part.film });
+    assert.equal((r.part.relief || { type: 'none' }).type, (D.part.relief || { type: 'none' }).type);
+    near(Model.derive(r.part).flat.area, D.flat.area, 0.5, 'same blank after DXF round trip');
+  }
+  // a cut corner gets no relief
+  const cut = Model.derive(mk({ x: 300, y: 200, t: 1.5, edges: { F: [[40]], R: [[40]], B: [[40]], L: [[40]] } }, p => { p.corners = { FR: { type: 'chamfer', size: 20 } }; }));
+  assert.equal(cut.reliefs.length, 3);
+});
+
+test('two-size chamfer removes a x b / 2', () => {
+  const plain = Model.derive(mk({ x: 300, y: 200, t: 1.5, edges: {} }));
+  const D = Model.derive(mk({ x: 300, y: 200, t: 1.5, edges: {} }, p => { p.corners = { FR: { type: 'chamfer', size: 60, size2: 40 } }; }));
+  assert.equal(D.errors.length, 0);
+  near(plain.flat.area - D.flat.area, 60 * 40 / 2, 0.05);
+});
+
+test('angled edge: flange on a chamfer, closed flat pattern, plans with a turn', async () => {
+  for (const t of [0.9, 1.5]) {
+    const p = mk({ x: 400, y: 300, t, edges: { F: [[30]], R: [[30]], B: [[30]], L: [[30]] } }, q => { q.corners = { FR: { type: 'chamfer', size: 60, size2: 40 } }; q.edges.FR = { fl: [Model.newFlange(30)], ext0: 0, ext1: 0 }; });
+    const D = Model.derive(p);
+    assert.equal(D.errors.length, 0, JSON.stringify(D.errors));
+    assert.ok(D.keys.includes('FR'));
+    near(D.chains.FR.blen, Math.hypot(60, 40), 0.01, 'bend length = chamfer length');
+    const deg = new Map(), kk = q => q[0].toFixed(2) + ',' + q[1].toFixed(2);
+    for (const sg of D.flat.segs) for (const q of sg) deg.set(kk(q), (deg.get(kk(q)) || 0) + 1);
+    assert.ok([...deg.values()].every(n => n % 2 === 0), 'outline closed: no open ends');
+    const P = await Planner.plan(D);
+    assert.ok(P.ok, `t ${t}: ${sig(P)}`);
+    assert.ok(P.steps.some(s => s.op.id === 'FR0'));
+  }
+});
+
+test('photo import: request shape, answer to part, errors', async () => {
+  const X = load(['geom', 'tools', 'model', 'photo']);
+  const { Photo, Model: M } = X;
+  const body = Photo.buildRequest({ type: 'image/jpeg', data: 'AAA' }, '1.5 mm');
+  assert.equal(body.model, 'claude-opus-5-5');
+  assert.equal(body.output_config.format.type, 'json_schema');
+  assert.equal(body.messages[0].content[0].type, 'image');
+  assert.equal(Photo.buildRequest({ type: 'application/pdf', data: 'AAA' }).messages[0].content[0].type, 'document');
+  // every object in the schema is closed and lists all its keys as required
+  const walk = s => { if (s.type === 'object') { assert.equal(s.additionalProperties, false); assert.deepEqual([...s.required].sort(), Object.keys(s.properties).sort()); Object.values(s.properties).forEach(walk); } if (s.type === 'array') walk(s.items); };
+  walk(Photo.SCHEMA);
+  const H = Photo.headers('k');
+  assert.equal(H['anthropic-dangerous-direct-browser-access'], 'true');
+  assert.equal(H['x-api-key'], 'k');
+
+  const ans = { isPart: true, note: '', name: 'Tray', material: 'stainless', t: 1.2, dimMode: 'out', x: 400, y: 300,
+    edges: [{ edge: 'F', flanges: [{ len: 30, angle: 90, dir: 'up', hem: false }, { len: 10, angle: 0, dir: 'up', hem: true }] }, { edge: 'R', flanges: [{ len: 30, angle: 135, dir: 'down', hem: false }] }, { edge: 'FR', flanges: [{ len: 20, angle: 90, dir: 'up', hem: false }] }, { edge: 'BL', flanges: [{ len: 20, angle: 90, dir: 'up', hem: false }] }],
+    corners: [{ corner: 'FR', type: 'chamfer', a: 60, b: 40 }], holes: [{ shape: 'round', x: 200, y: 150, d: 10, w: 0, h: 0 }], confidence: 'medium' };
+  const reply = (status, json) => async (url, init) => { reply.last = { url, init }; return { ok: status < 300, status, json: async () => json }; };
+  let f = reply(200, { stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: JSON.stringify(ans) }] });
+  const r = await Photo.ask('k', { type: 'image/jpeg', data: 'AAA' }, '', f);
+  assert.ok(r.json, JSON.stringify(r));
+  assert.equal(reply.last.url, 'https://api.anthropic.com/v1/messages');
+  const out = Photo.toPart(r.json, { t: 0.9, material: 'galv', film: 'top' });
+  const p = out.part;
+  assert.equal(p.material, 'stainless'); assert.equal(p.t, 1.2);
+  assert.equal(p.edges.F.fl.length, 2); assert.equal(p.edges.F.fl[1].type, 'hem');
+  assert.equal(p.edges.R.fl[0].angle, 135); assert.equal(p.edges.R.fl[0].dir, 'down');
+  assert.equal(JSON.stringify(p.corners.FR), JSON.stringify({ type: 'chamfer', size: 60, size2: 40 }));
+  assert.equal(p.edges.FR.fl.length, 1); assert.ok(!p.edges.BL, 'BL flange without a chamfer is dropped');
+  assert.ok(out.warns.includes('phAngNoCham'));
+  assert.equal(p.holes.length, 1);
+  assert.equal(M.derive(p).errors.length, 0, JSON.stringify(M.derive(p).errors));
+
+  assert.equal(Photo.toPart({ ...ans, t: 0, material: 'unknown' }, { t: 0.9, material: 'galv' }).part.t, 0.9);
+  assert.equal(Photo.toPart({ ...ans, isPart: false, note: 'a cat' }).error, 'phNotPart');
+  assert.equal(Photo.toPart({ ...ans, x: 0 }).error, 'phNoSize');
+  assert.equal((await Photo.ask('k', { type: 'image/jpeg', data: 'A' }, '', reply(401, { error: { message: 'invalid x-api-key' } }))).error, 'phKey');
+  assert.equal((await Photo.ask('k', { type: 'image/jpeg', data: 'A' }, '', reply(529, null))).error, 'phBusy');
+  assert.equal((await Photo.ask('k', { type: 'image/jpeg', data: 'A' }, '', reply(200, { stop_reason: 'refusal', content: [] }))).error, 'phRefused');
+  assert.equal((await Photo.ask('k', { type: 'image/jpeg', data: 'A' }, '', reply(200, { stop_reason: 'max_tokens', content: [] }))).error, 'phCut');
+  assert.equal((await Photo.ask('k', { type: 'image/jpeg', data: 'A' }, '', async () => { throw new Error('offline'); })).error, 'phNet');
+});

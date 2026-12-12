@@ -31,9 +31,17 @@ A press brake bending simulator for phones. It runs in the browser with no serve
 - **Hem styles:** *Closed*, *Open* (closed onto a spacer of the gap thickness), *Teardrop* (round bulb, the edge touches the sheet) and *Rolled* (curl with a radius and an angle of 180–330°). The flat length follows the style, and each step tells you which spacer or tool to use.
 - **Joggle (Z offset)** (flange type *Joggle*): offset height, wall angle and the length after the offset. A small offset whose two bends sit closer than the die can hold is made in **one hit with the offset punch and die** (in the tool list, with a max offset height). A bigger offset becomes two normal bends.
 - **Holes and cutouts** (card *Holes and cutouts*): round or rectangular, on the base or on any flange. They are shown in 3D, in the flat pattern and in the DXF export. You get a warning when a hole is closer than **2t + r** to a bend (it will distort) or sits outside its face.
-- **Corner cuts:** a chamfer or a round on each base corner. Flanges next to a cut start after it.
+- **Corner cuts:** a chamfer or a round on each base corner. Flanges next to a cut start after it. A chamfer can have two sizes (a along X × b along Y), so its edge can sit at any angle.
+- **Flanges on angled edges:** a chamfered corner gets its own edge card (↗ *Angled edge front-right* and so on), where you add a flange just like on a straight edge. It shows in 3D, in the flat pattern and in the DXF export. The plan turns the part to the chamfer angle (for example *Turn 35°*) and picks a die no longer than the angled bend.
+- **Corner relief for boxes** (card *Holes and cutouts* → *Corner relief*): a round or square notch at every base corner where two flanges meet, so the bends don't tear or bulge. Leave the size empty for auto (t + r), or type your own. The app shows how many corners get one. New parts start with round auto relief; older saved parts and DXF imports keep their corners as they were. DXF import recognizes round and square reliefs.
 - **DXF import** now also reads holes (CIRCLE and rectangular cutouts), corner cuts and tabs.
-- **Limit:** the base is still a rectangle, apart from the corner cuts. Flanges on angled edges are **not** supported. A DXF with angled bend lines or odd cutouts is imported without them and tells you what it skipped.
+- **Limit:** the base is still a rectangle with cut corners; fully free-form base shapes are not supported. DXF import does not read flanges on angled edges yet (add them in the angled edge card after import). A DXF with diagonal bend lines or odd cutouts is imported without them and tells you what it skipped.
+
+### Photo or PDF of a drawing → part
+- Part screen → *Import drawing* → 📷 **Photo or PDF of a drawing**. Take a photo of the paper drawing or pick a PDF. Claude (Anthropic's AI, model Claude Opus 5.5) reads the dimensions and returns the part: base size, flanges per edge (length, angle, up/down, hem), corner cuts, angled-edge flanges, base holes, material and thickness.
+- A review sheet shows what it read, how sure it is, and anything it simplified. Set the thickness if the drawing has none, then *Use this part*. **Compare every size with the drawing before bending.**
+- Needs internet and **your own Anthropic API key** (create one at platform.claude.com → API keys). The key is saved only in this browser and sent only to api.anthropic.com; *Remove saved key* deletes it. Each reading is billed to your API account, roughly 5–15 US cents.
+- Photos are scaled down to 2000 px before sending. Works best with a sharp, straight photo of a drawing with written dimensions.
 - **Undo / redo** on the Part screen (↶ ↷ on the 3D preview, or Ctrl+Z / Ctrl+Y).
 - **Cancel** a long calculation from the busy screen. The sequence search runs in the background so the phone stays responsive.
 
@@ -74,15 +82,14 @@ The default library comes from your tool list. Please check these values against
 - **Die angle, height and width, and clamp width:** typical values are assumed (86°). Enter the real ones for exact collision results.
 - **Segments:** the default is `835*4, 300, 200, 100H, 100H, 50, 40, 20, 15, 10`, where H means a horn piece.
 
-## Later: import from a drawing (feasibility)
+## Import from a drawing
 
 The whole app runs on one JSON part model (`Model.newPart()`). Any importer only has to fill in that JSON, and the Check and Simulate screens work unchanged.
 
 | Source | Feasible? | How |
 |---|---|---|
 | DXF flat pattern from SolidWorks (with bend lines and notes) | **Done** (`js/dxf.js`) | Part screen → Import DXF flat pattern. See below. |
-| PDF drawing | Partly | pdf.js can extract vector lines and text. Fully automatic reading of dimensions is unreliable, so the practical design is semi-automatic: show the PDF and tap the dimensions into the form. |
-| Photo / image of a drawing | Yes, with AI | Send the image to a vision model (needs internet and an API key) and have it return the part JSON. The operator still confirms it on the Check screen. |
+| PDF drawing, photo of a drawing | **Done** (`js/photo.js`) | Read by Claude with your own API key, then checked in a review sheet. See *Photo or PDF of a drawing* above. |
 | SolidWorks .SLDPRT | Not directly | The format is closed. Export STEP or DXF from SolidWorks instead. STEP could be read in the browser with opencascade.js (WASM, about 30 MB). |
 
 ## DXF import (done)
@@ -113,6 +120,7 @@ Limits: diagonal bend lines, and bends on a flange that run across the flange (a
 - `js/render3d.js`: small WebGL renderer with touch controls
 - `js/views.js`: part, machine and tool meshes, dimensions, flat pattern, DXF export
 - `js/dxf.js`: DXF import (parser, bend-line detection, blank → part model)
+- `js/photo.js`: photo / PDF of a drawing → part, read by Claude through the Anthropic API with the user's own key
 - `js/app.js`: phone UI; `js/i18n.js`: English and Mongolian strings
 - `js/worker.js`: runs the planner in a background thread
 - `js/qr.js`: small QR code encoder for the job card

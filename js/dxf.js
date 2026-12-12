@@ -290,7 +290,7 @@ const DXF = (() => {
     if (dropped > 0) warns.push('secondary');
 
     const p = Model.newPart();
-    Object.assign(p, { material: base.material, t: base.t, film: base.film, dimMode: 'out', name: base.name || '' });
+    Object.assign(p, { material: base.material, t: base.t, film: base.film, dimMode: 'out', name: base.name || '', relief: { type: 'none', size: 0 } });
     for (const E of Model.EDGES) {
       const cd = chainsDef[E];
       p.edges[E] = {
@@ -356,6 +356,19 @@ const DXF = (() => {
       const pts = outl.flatMap(q => [q.a, q.b]);
       const onSeg = q => { const ab = [q.b[0] - q.a[0], q.b[1] - q.a[1]], L2 = ab[0] * ab[0] + ab[1] * ab[1] || 1; const tt = G.clamp(((V[0] - q.a[0]) * ab[0] + (V[1] - q.a[1]) * ab[1]) / L2, 0, 1); return Math.hypot(q.a[0] + ab[0] * tt - V[0], q.a[1] + ab[1] * tt - V[1]) < 0.05; };
       if (outl.some(onSeg)) continue; // the outline passes through the corner: not cut
+      // corner relief: two flanges meet here and the outline goes round the corner on both flange ends
+      if (p.edges[k[0]].fl.length && p.edges[k[1]].fl.length) {
+        const along = E => { const u = Model.FRAME[E].u; return pts.filter(q => Math.abs((q[0] - V[0]) * u[1] - (q[1] - V[1]) * u[0]) < 0.05 && (q[0] - V[0]) * u[0] + (q[1] - V[1]) * u[1] > 0.05).map(q => Math.hypot(q[0] - V[0], q[1] - V[1])); };
+        const d1 = along(k[0]), d2 = along(k[1]);
+        if (d1.length && d2.length) {
+          const s1 = Math.min(...d1), s2 = Math.min(...d2);
+          if (Math.abs(s1 - s2) < 0.3) {
+            const s = (s1 + s2) / 2, near = outl.filter(q => [q.a, q.b].every(r => Math.hypot(r[0] - V[0], r[1] - V[1]) < s * 1.6));
+            if (!p.relief || p.relief.type === 'none') p.relief = { type: near.length > 6 ? 'round' : 'square', size: G.r2(s) };
+            continue;
+          }
+        }
+      }
       const dx = Math.sign((xL + xR) / 2 - V[0]), dy = Math.sign((yF + yB) / 2 - V[1]);
       const onX = pts.filter(q => Math.abs(q[1] - V[1]) < 0.05 && (q[0] - V[0]) * dx > 0.05).map(q => Math.abs(q[0] - V[0]));
       const onY = pts.filter(q => Math.abs(q[0] - V[0]) < 0.05 && (q[1] - V[1]) * dy > 0.05).map(q => Math.abs(q[1] - V[1]));

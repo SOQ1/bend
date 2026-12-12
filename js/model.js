@@ -17,6 +17,7 @@ const Model = (() => {
       name: '', material: 'galv', t: 0.9, film: 'top', dimMode: 'out',
       x: 300, y: 1000,
       edges: { F: { fl: [], ext0: 0, ext1: 0 }, R: { fl: [newFlange(25)], ext0: 0, ext1: 0 }, B: { fl: [], ext0: 0, ext1: 0 }, L: { fl: [newFlange(25)], ext0: 0, ext1: 0 } },
+      relief: { type: 'round', size: 0 },
     };
   }
 
@@ -129,6 +130,11 @@ const Model = (() => {
   // corner of the flat base between two edges, e.g. 'FR'
   const cornerKey = (E, nb) => ('FB'.includes(E) ? E + nb : nb + E);
   const CORNERS = ['FL', 'FR', 'BR', 'BL'];
+  // angled edges: a chamfered base corner can carry its own flange chain (part.edges[corner])
+  const isChamfer = c => !!(c && c.type === 'chamfer' && +c.size > 0);
+  const angledKeys = part => CORNERS.filter(k => isChamfer((part.corners || {})[k]));
+  const chainKeys = part => EDGES.concat(angledKeys(part).filter(k => part.edges[k] && (part.edges[k].fl || []).length));
+  const isAngled = E => E.length === 2;
   // hem style of an old part: gap > 0 meant an open hem
   const hemStyle = fl => fl.hem || ((+fl.gap || 0) > 0 ? 'open' : 'closed');
   // teardrop: extra angle past 180 so the leg (straight s) touches the sheet. rho = mid radius
@@ -152,10 +158,10 @@ const Model = (() => {
       const p = Tools.punches().find(x => x.kind === 'offset'), d = p && Tools.dies().find(x => x.kind === 'offset');
       return p && d ? { punch: p, die: d } : null;
     };
-    const chains = {}, bends = [];
-    for (const E of EDGES) {
+    const chains = {}, bends = [], keys = chainKeys(part);
+    for (const E of keys) {
       const ed = part.edges[E], fls = ed.fl || [];
-      const ch = { E, ...FRAME[E], bends: [], straights: [], len: 0, O: null };
+      const ch = { E, ...(FRAME[E] || { angled: true }), bends: [], straights: [], len: 0, O: null };
       fls.forEach((fl, i) => {
         const L = +fl.len, sign = fl.dir === 'down' ? -1 : 1;
         if (fl.type === 'joggle') {
@@ -232,10 +238,15 @@ const Model = (() => {
     for (const k of CORNERS) {
       const c = (part.corners || {})[k];
       const size = c && c.type && c.type !== 'none' ? +c.size || 0 : 0;
-      if (size > 0) cuts[k] = { type: c.type === 'round' ? 'round' : 'chamfer', size };
+      if (size > 0) {
+        const round = c.type === 'round', s2 = !round && +c.size2 > 0 ? +c.size2 : size;
+        cuts[k] = { type: round ? 'round' : 'chamfer', size, sx: size, sy: s2 }; // sx along X (front/back edge), sy along Y
+      }
     }
+    const cutAlong = (cu, ux) => Math.abs(ux) > 0.5 ? cu.sx : cu.sy;
     const bw = base.xR - base.xL, bh = base.yB - base.yF;
-    for (const k in cuts) if (cuts[k].size > Math.min(bw, bh) / 2 - 0.1) errors.push({ edge: 'base', code: 'cutBig', v: k });
+    for (const k in cuts) if (cuts[k].sx > bw / 2 - 0.1 || cuts[k].sy > bh / 2 - 0.1) errors.push({ edge: 'base', code: 'cutBig', v: k });
+    const basePts = { FL: [base.xL, base.yF], FR: [base.xR, base.yF], BR: [base.xR, base.yB], BL: [base.xL, base.yB] };
     for (const E of EDGES) {
       const ch = chains[E], ed = part.edges[E];
       const e0 = +ed.ext0 || 0, e1 = +ed.ext1 || 0;
@@ -261,21 +272,41 @@ const Model = (() => {
       } else spans = [[0, ch.len]];
       // a cut base corner trims the flanges next to it
       const cs = cuts[cornerKey(E, ch.s)], ce = cuts[cornerKey(E, ch.e)];
-      const lo = cs ? e0 + cs.size : -Infinity, hi = ce ? e0 + side - ce.size : Infinity;
+      const lo = cs ? e0 + cutAlong(cs, ch.a[0]) : -Infinity, hi = ce ? e0 + side - cutAlong(ce, ch.a[0]) : Infinity;
       spans = spans.map(sp => [Math.max(sp[0], lo), Math.min(sp[1], hi)]).filter(sp => sp[1] - sp[0] > 0.05);
       if (!spans.length && ch.bends.length) { errors.push({ edge: E, code: 'widthSmall' }); spans = [[0, Math.max(ch.len, 1)]]; }
       ch.spans = spans; ch.w0 = spans[0][0]; ch.w1 = spans[spans.length - 1][1];
       ch.mlen = spans.reduce((s, sp) => s + sp[1] - sp[0], 0);
       ch.blen = ch.w1 - ch.w0; // length the punch has to cover
     }
+    // angled edges: the chamfer line of the base, from the next-side point (O) back to the previous-side point
+    const ORDER = ['FL', 'FR', 'BR', 'BL'];
+    const chamferEnds = k => {
+      const n = ORDER.indexOf(k), V = basePts[k], cu = cuts[k];
+      const Pv = basePts[ORDER[(n + 3) % 4]], Nx = basePts[ORDER[(n + 1) % 4]];
+      const uIn = [Math.sign(Pv[0] - V[0]), Math.sign(Pv[1] - V[1])], uOut = [Math.sign(Nx[0] - V[0]), Math.sign(Nx[1] - V[1])];
+      const cI = cutAlong(cu, uIn[0]), cO = cutAlong(cu, uOut[0]);
+      return { A: [V[0] + uIn[0] * cI, V[1] + uIn[1] * cI], Bq: [V[0] + uOut[0] * cO, V[1] + uOut[1] * cO], uIn, uOut, cI, cO };
+    };
+    for (const k of keys) {
+      if (!isAngled(k)) continue;
+      const ch = chains[k];
+      if (!cuts[k]) { errors.push({ edge: k, code: 'widthSmall' }); continue; }
+      const { A, Bq } = chamferEnds(k), L = Math.hypot(A[0] - Bq[0], A[1] - Bq[1]), d = [(Bq[0] - A[0]) / L, (Bq[1] - A[1]) / L];
+      ch.u = [d[1], -d[0], 0]; ch.a = [-d[0], -d[1], 0]; ch.O = [Bq[0], Bq[1], 0]; ch.len = L;
+      ch.angle = G.deg(Math.atan2(ch.u[1], ch.u[0]));
+      ch.dev = ch.bends.reduce((s, b, i) => s + b.Lb + ch.straights[i], 0);
+      ch.spans = [[0, L]]; ch.w0 = 0; ch.w1 = L; ch.mlen = L; ch.blen = L;
+      if (L < 1) errors.push({ edge: k, code: 'widthSmall' });
+    }
     // flat pattern rectangles in XY (flat state, base at center)
     const rects = [[base.xL, base.yF, base.xR, base.yB]];
     const bendLines = [];
-    for (const E of EDGES) {
-      const ch = chains[E]; if (!ch.bends.length) continue;
+    for (const E of keys) {
+      const ch = chains[E]; if (!ch.bends.length || !ch.spans) continue;
       for (const [w0, w1] of ch.spans) {
         const p0 = G.madd(ch.O, ch.a, w0), p1 = G.madd(ch.O, ch.a, w1), q0 = G.madd(p0, ch.u, ch.dev);
-        rects.push([Math.min(p0[0], p1[0], q0[0]), Math.min(p0[1], p1[1], q0[1]), Math.max(p0[0], p1[0], q0[0]), Math.max(p0[1], p1[1], q0[1])]);
+        if (!isAngled(E)) rects.push([Math.min(p0[0], p1[0], q0[0]), Math.min(p0[1], p1[1], q0[1]), Math.max(p0[0], p1[0], q0[0]), Math.max(p0[1], p1[1], q0[1])]);
         let s = 0;
         ch.bends.forEach((b, i) => {
           const c = s + b.Lb / 2;
@@ -286,18 +317,18 @@ const Model = (() => {
     }
     const flat = flatOutline(rects);
     // corner cuts: shorten the two outline edges at the base corner and join them
-    const basePts = { FL: [base.xL, base.yF], FR: [base.xR, base.yF], BR: [base.xR, base.yB], BL: [base.xL, base.yB] };
     for (const k in cuts) {
-      const V = basePts[k], c = cuts[k].size, ends = [];
+      const V = basePts[k], ends = [];
       for (const sg of flat.segs) for (let e = 0; e < 2; e++) {
         if (Math.hypot(sg[e][0] - V[0], sg[e][1] - V[1]) > 1e-4) continue;
         const Q = sg[1 - e], L = Math.hypot(Q[0] - V[0], Q[1] - V[1]);
+        const u = [(Q[0] - V[0]) / L, (Q[1] - V[1]) / L], c = cutAlong(cuts[k], u[0]);
         if (L < c - 1e-6) continue;
-        const u = [(Q[0] - V[0]) / L, (Q[1] - V[1]) / L];
         sg[e] = [V[0] + u[0] * c, V[1] + u[1] * c]; ends.push({ p: sg[e], u });
       }
       if (ends.length !== 2) { warns.push({ code: 'cutSkip', v: k }); continue; }
       if (cuts[k].type === 'round') {
+        const c = cuts[k].size;
         const C = [V[0] + (ends[0].u[0] + ends[1].u[0]) * c, V[1] + (ends[0].u[1] + ends[1].u[1]) * c];
         const a0 = Math.atan2(ends[0].p[1] - C[1], ends[0].p[0] - C[0]);
         let a1 = Math.atan2(ends[1].p[1] - C[1], ends[1].p[0] - C[0]), da = a1 - a0;
@@ -305,7 +336,62 @@ const Model = (() => {
         let prev = ends[0].p;
         for (let n = 1; n <= 8; n++) { const an = a0 + da * n / 8, q = [C[0] + c * Math.cos(an), C[1] + c * Math.sin(an)]; flat.segs.push([prev, q]); prev = q; }
         flat.area -= c * c * (1 - Math.PI / 4);
-      } else { flat.segs.push([ends[0].p, ends[1].p]); flat.area -= c * c / 2; }
+      } else {
+        flat.area -= cuts[k].sx * cuts[k].sy / 2;
+        const ch = chains[k];
+        if (ch && ch.bends.length && ch.u) { // flange on the angled edge: rectangle out from the chamfer line
+          const o = p => [p[0] + ch.u[0] * ch.dev, p[1] + ch.u[1] * ch.dev], P1 = ends[0].p, P2 = ends[1].p;
+          flat.segs.push([P1, o(P1)], [o(P1), o(P2)], [o(P2), P2]); flat.area += ch.len * ch.dev;
+          for (const q of [o(P1), o(P2)]) { flat.box[0] = Math.min(flat.box[0], q[0]); flat.box[1] = Math.min(flat.box[1], q[1]); flat.box[2] = Math.max(flat.box[2], q[0]); flat.box[3] = Math.max(flat.box[3], q[1]); }
+          flat.w = flat.box[2] - flat.box[0]; flat.h = flat.box[3] - flat.box[1];
+        } else flat.segs.push([ends[0].p, ends[1].p]);
+      }
+    }
+    // corner relief: where two flanges meet at a base corner, cut a round / square notch so the bends don't tear
+    const rel = part.relief && part.relief.type && part.relief.type !== 'none' ? part.relief : null, reliefs = [];
+    if (rel) for (const k of CORNERS) {
+      if (cuts[k]) continue;
+      const c1 = chains[k[0]], c2 = chains[k[1]];
+      if (!c1.bends.length || !c2.bends.length) continue;
+      const atCorner = ch => {
+        const ed = part.edges[ch.E];
+        return cornerKey(ch.E, ch.s) === k ? !(+ed.ext0) && ch.spans[0][0] < 1e-6 : !(+ed.ext1) && ch.spans[ch.spans.length - 1][1] > ch.len - 1e-6;
+      };
+      if (!atCorner(c1) || !atCorner(c2)) continue;
+      let s = +rel.size > 0 ? +rel.size : t + Math.max(c1.bends[0].r, c2.bends[0].r);
+      s = Math.min(s, 0.9 * Math.min(c1.dev, c2.dev), Math.min(bw, bh) / 2 - 0.1);
+      if (!(s > 0.05)) continue;
+      const V = basePts[k], ends = [];
+      for (const sg of flat.segs) for (let e = 0; e < 2; e++) {
+        if (Math.hypot(sg[e][0] - V[0], sg[e][1] - V[1]) > 1e-4) continue;
+        const Q = sg[1 - e], L = Math.hypot(Q[0] - V[0], Q[1] - V[1]);
+        if (L < s - 1e-6) continue;
+        const u = [(Q[0] - V[0]) / L, (Q[1] - V[1]) / L];
+        ends.push({ sg, e, u });
+      }
+      if (ends.length !== 2) continue;
+      for (const x of ends) x.sg[x.e] = [V[0] + x.u[0] * s, V[1] + x.u[1] * s];
+      const [u0, u1] = [ends[0].u, ends[1].u], at = (a, b) => [V[0] + (a[0] + b[0]) * s, V[1] + (a[1] + b[1]) * s];
+      const path = [ends[0].sg[ends[0].e]];
+      let patch;
+      if (rel.type === 'square') {
+        const m0 = [-u0[0], -u0[1]], m1 = [-u1[0], -u1[1]];
+        path.push(at(u0, m1), at(m0, m1), at(m0, u1));
+        flat.area -= 3 * s * s;
+        patch = [V, [V[0] - u0[0] * s, V[1] - u0[1] * s], at([-u0[0], -u0[1]], [-u1[0], -u1[1]]), [V[0] - u1[0] * s, V[1] - u1[1] * s]];
+      } else {
+        const a0 = Math.atan2(u0[1], u0[0]); let da = Math.atan2(u1[1], u1[0]) - a0;
+        while (da > Math.PI) da -= 2 * Math.PI; while (da <= -Math.PI) da += 2 * Math.PI;
+        const long = da > 0 ? da - 2 * Math.PI : da + 2 * Math.PI; // the long way round goes through the base
+        for (let q = 1; q < 18; q++) path.push([V[0] + s * Math.cos(a0 + long * q / 18), V[1] + s * Math.sin(a0 + long * q / 18)]);
+        flat.area -= 0.75 * Math.PI * s * s;
+        const b0 = Math.atan2(-u0[1], -u0[0]); let db = Math.atan2(-u1[1], -u1[0]) - b0;
+        while (db > Math.PI) db -= 2 * Math.PI; while (db <= -Math.PI) db += 2 * Math.PI;
+        patch = [V]; for (let q = 0; q <= 6; q++) patch.push([V[0] + s * Math.cos(b0 + db * q / 6), V[1] + s * Math.sin(b0 + db * q / 6)]);
+      }
+      path.push(ends[1].sg[ends[1].e]);
+      for (let q = 1; q < path.length; q++) flat.segs.push([path[q - 1], path[q]]);
+      reliefs.push({ k, type: rel.type === 'square' ? 'square' : 'round', s, V, patch });
     }
     // base outline (CCW) with the cuts, for the 3D base
     let basePoly = null;
@@ -317,7 +403,7 @@ const Model = (() => {
         if (!cu) { basePoly.push(V); return; }
         const P = basePts[order[(n + 3) % 4]], Nx = basePts[order[(n + 1) % 4]], c = cu.size;
         const uIn = [Math.sign(P[0] - V[0]), Math.sign(P[1] - V[1])], uOut = [Math.sign(Nx[0] - V[0]), Math.sign(Nx[1] - V[1])];
-        const A = [V[0] + uIn[0] * c, V[1] + uIn[1] * c], Bq = [V[0] + uOut[0] * c, V[1] + uOut[1] * c];
+        const A = [V[0] + uIn[0] * cutAlong(cu, uIn[0]), V[1] + uIn[1] * cutAlong(cu, uIn[0])], Bq = [V[0] + uOut[0] * cutAlong(cu, uOut[0]), V[1] + uOut[1] * cutAlong(cu, uOut[0])];
         if (cu.type === 'round') {
           const C = [V[0] + (uIn[0] + uOut[0]) * c, V[1] + (uIn[1] + uOut[1]) * c];
           const a0 = Math.atan2(A[1] - C[1], A[0] - C[0]); let da = Math.atan2(Bq[1] - C[1], Bq[0] - C[0]) - a0;
@@ -336,15 +422,17 @@ const Model = (() => {
     if (Math.max(flat.w, flat.h) > 2000 && Math.min(flat.w, flat.h) > 600) warns.push({ code: 'bigSheet' });
     flat.bendLines = bendLines;
     flat.holes = holes;
-    return { part, t, chains, bends, base, errors, warns, flat, holes, cuts, basePoly };
+    flat.segs = flat.segs.filter(sg => Math.hypot(sg[1][0] - sg[0][0], sg[1][1] - sg[0][1]) > 1e-6);
+    flat.reliefs = reliefs;
+    return { part, t, chains, keys, bends, base, errors, warns, flat, holes, cuts, basePoly, reliefs };
   }
 
   // a point of the flat blank -> { face, x, y } in hole coordinates (null if on a bend zone or off the part)
   function locateFlat(D, P) {
     const B = D.base, X = +D.part.x, Y = +D.part.y;
     if (P[0] >= B.xL - 1e-6 && P[0] <= B.xR + 1e-6 && P[1] >= B.yF - 1e-6 && P[1] <= B.yB + 1e-6) return { face: 'base', x: P[0] + X / 2, y: P[1] + Y / 2 };
-    for (const E of EDGES) {
-      const ch = D.chains[E]; if (!ch.bends.length) continue;
+    for (const E of D.keys || EDGES) {
+      const ch = D.chains[E]; if (!ch.bends.length || !ch.O) continue;
       const r = [P[0] - ch.O[0], P[1] - ch.O[1]], s = r[0] * ch.u[0] + r[1] * ch.u[1], w = r[0] * ch.a[0] + r[1] * ch.a[1];
       if (s < 0 || !ch.spans.some(sp => w >= sp[0] - 1e-6 && w <= sp[1] + 1e-6)) continue;
       let pos = 0;
@@ -492,8 +580,8 @@ const Model = (() => {
       c: [[B.xL, B.yF, h], [B.xR, B.yF, h], [B.xR, B.yF, -h], [B.xL, B.yF, -h], [B.xL, B.yB, h], [B.xR, B.yB, h], [B.xR, B.yB, -h], [B.xL, B.yB, -h]],
     });
     const prof = {};
-    for (const E of EDGES) {
-      const ch = D.chains[E]; if (!ch.bends.length) continue;
+    for (const E of D.keys || EDGES) {
+      const ch = D.chains[E]; if (!ch.bends.length || !ch.O) continue;
       const pr = chainProfile(D, ch, ang); prof[E] = pr;
       for (let k = 1; k < pr.pts.length; k++) {
         const A = pr.pts[k - 1], Bp = pr.pts[k];
@@ -520,6 +608,10 @@ const Model = (() => {
       const at = (u, v, nn) => { const s2 = o.s + v; const q = [inf.E[0] + d[0] * s2 + n[0] * nn, inf.E[1] + d[1] * s2 + n[1] * nn]; return to3(ch, q[0], q[1], o.w + u); };
       return { o, top: o.local.map(([u, v]) => at(u, v, off)), bot: o.local.map(([u, v]) => at(u, v, -off)) };
     }).filter(Boolean);
+    for (const r of D.reliefs || []) {
+      const off = h + Math.max(0.04, t * 0.05);
+      holes.push({ relief: r, top: r.patch.map(p => [p[0], p[1], off]), bot: r.patch.map(p => [p[0], p[1], -off]) });
+    }
     return { pieces, prof, holes };
   }
 
@@ -548,5 +640,5 @@ const Model = (() => {
     return { P, aB, uj, m0, g, S3, len: ch.blen };
   }
 
-  return { locateFlat, EDGES, FRAME, CORNERS, cornerKey, hemStyle, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor, toolPref, availTools, isChoice, stationsOf, stationLayout, airRadius, solveCal, springback };
+  return { locateFlat, EDGES, FRAME, CORNERS, cornerKey, angledKeys, chainKeys, isAngled, hemStyle, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor, toolPref, availTools, isChoice, stationsOf, stationLayout, airRadius, solveCal, springback };
 })();

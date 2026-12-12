@@ -397,6 +397,17 @@ textarea.txtin { height: auto; padding: 10px 12px; font-family: inherit; resize:
 @page wide { size: A4 landscape; margin: 8mm; }
 @media print { .jc-wide { page: wide; max-width: none; } .noprint { display: none !important; } .cnc-tab { min-width: 0; } }
 
+/* ---------- angled edges, corner relief ---------- */
+.edge-h .ico.ang { font-size: 20px; }
+.cut2 { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.cut2 .num { min-width: 0; width: 100%; }
+.cut2 i { font-style: normal; color: #64748b; }
+.corner-row:has(.cut2) { grid-template-columns: 96px 1fr 130px; }
+.relief-row { grid-template-columns: 1fr 76px; }
+.relief-row .seg button { font-size: 14px; }
+.phpv { display: block; width: 100%; max-height: 260px; object-fit: contain; background: #f3f4f6; border-radius: 12px; }
+.phpdf { padding: 18px; text-align: center; background: #f3f4f6; border-radius: 12px; font-weight: 600; word-break: break-all; }
+
 </style>
 </head>
 <body>
@@ -433,7 +444,8 @@ textarea.txtin { height: auto; padding: 10px 12px; font-family: inherit; resize:
       <div class="lbl" data-t="importT"></div>
       <label class="btn ghost import-btn">📐 <span data-t="importDxf"></span><input type="file" id="dxfFile" accept=".dxf,.DXF,application/dxf,image/vnd.dxf" hidden><input type="file" id="bkFile" accept=".json,application/json" hidden></label>
       <div class="hint" style="margin-top:8px" data-t="importHint"></div>
-      <div class="hint future" style="margin-top:6px"><span data-t="future"></span> <span class="pill" data-t="soon"></span></div>
+      <label class="btn ghost import-btn" style="margin-top:10px">📷 <span data-t="importPhoto"></span><input type="file" id="photoFile" accept="image/*,application/pdf,.pdf" hidden></label>
+      <div class="hint" style="margin-top:8px" data-t="photoHint"></div>
     </div>
     <div class="spacer"></div>
     <div class="bar"><div id="partErr" class="bar-msg"></div><button class="btn primary big" id="btnToCheck"><span data-t="toCheck"></span> →</button></div>
@@ -638,7 +650,7 @@ const I18N = {
     from_F: 'from the right end', from_R: 'from the back end', from_B: 'from the left end', from_L: 'from the front end',
     cutTitle: 'Holes and cutouts', hole: 'Hole', holeAdd: 'Add hole', faceBase: 'Base', round: 'Round', rect: 'Rectangle', wid: 'Width', hgt: 'Height',
     holeBaseHint: 'X from the left edge, Y from the front edge (outside of the part).', holeFlHint: 'X along the edge {from}, Y from the outside of the bend. Width is along the edge.',
-    corners: 'Corner cuts (base corners)', c_FL: 'Front-left', c_FR: 'Front-right', c_BR: 'Back-right', c_BL: 'Back-left', cornerHint: 'Chamfer or round a corner of the base. Flanges next to it are shortened to start after the cut.',
+    corners: 'Corner cuts (base corners)', c_FL: 'Front-left', c_FR: 'Front-right', c_BR: 'Back-right', c_BL: 'Back-left', cornerHint: 'Chamfer (a along X × b along Y, empty b = same as a) or round a base corner. Flanges next to it start after the cut. A chamfered corner gets its own angled edge card above, where you can add a flange.',
     jogOp: 'Joggle (one hit)', jogBend: 'Joggle bend', offMaxH: 'Max offset height',
     cutoutSkipW: 'Some inner cutouts are not round or rectangular and were skipped', holeOnBendW: 'Some holes sit on a bend line and were skipped', cornerOddW: 'A cut corner could not be read (uneven sizes)',
     cornersW: '{n} cut corner(s) found', tabsW: 'Tabs (partial flanges) found',
@@ -653,6 +665,13 @@ const I18N = {
     cncDepthHint: 'Y depth = how far the punch tip goes below the top of the die. Negative = it stays above the die (hem flattening on the spacer). Slow-down and Open are heights above the die top (shown negative).',
     cncAbsHint: 'Ram position = your reading with the punch touching the die top (no sheet) + depth. Measure it once with a tool set of the height given; other tool sets are corrected by their punch + die height.',
     cncNote: 'Y is worked out from the V opening, the radius and the program angle (springback included). Check the first part and correct the angle with “Learn” — the Y follows. X = backgauge from the bend line, R = finger height, Z = finger positions from the bend centre, L = bend length, t = force.',
+    eFL: 'Front-left', eFR: 'Front-right', eBR: 'Back-right', eBL: 'Back-left',
+    edgeFL: 'Angled edge front-left', edgeFR: 'Angled edge front-right', edgeBR: 'Angled edge back-right', edgeBL: 'Angled edge back-left',
+    from_FL: 'from the front end', from_FR: 'from the right end', from_BR: 'from the back end', from_BL: 'from the left end',
+    angHint: 'Flange on the chamfered corner ({L} mm long). Change the chamfer size a × b under Corner cuts to set the angle of this edge.',
+    relief: 'Corner relief (box corners)', rl_none: 'None', rl_square: 'Square',
+    reliefHint: 'Cut at a base corner where two flanges meet, so the bends don\'t tear or bulge. Empty size = auto (t + r).',
+    reliefOn: '{n} corner(s), {v} mm', turnA: 'Turn part {v}°', reliefW: 'Corner relief found',
     tStd: 'Normal', tHem: 'Hem', tRadius: 'Radius', gap: 'Hem gap (0 = closed)', radius: 'Radius',
     hemLen: 'Hem length (mm)', ext: 'Flange width adjust (mm)', ext0: 'Start', ext1: 'End', extHint: '+ longer, − shorter (corner relief / overlap)',
     dirHint: 'Up = bends toward the top (film) side of the previous face',
@@ -724,7 +743,20 @@ const I18N = {
     kfac: 'K-factor (empty = auto)', punchPref: 'Preferred punch', diePref: 'Preferred die', auto: 'Auto',
     soon: 'planned',
     importT: 'Import drawing', importDxf: 'Import DXF flat pattern', importHint: 'SolidWorks: Sheet metal → Export DXF/DWG → Flat pattern, tick “Bend lines” and “Sketches/Bend notes”.',
-    future: 'PDF / image / STEP import', dxfReview: 'Check imported flat pattern', blankSize: 'Blank', bendsFound: 'Bend lines found', bendLayer: 'Bend line layer',
+    future: 'PDF / image / STEP import',
+    importPhoto: 'Photo or PDF of a drawing', photoHint: 'Claude reads the drawing and fills in the part. Needs internet and your own Anthropic API key; check the result before bending.',
+    phKeyT: 'Anthropic API key', phKeyInfo: 'Create a key at platform.claude.com → API keys. It is saved only in this browser and sent only to api.anthropic.com.',
+    phKeyL: 'API key', phKeyWarn: 'Anyone who uses this phone or browser can use the key. Remove it when you are done on a shared device.',
+    phKeySave: 'Save key', phKeyDel: 'Remove saved key', phKeyNeed: 'Enter a key first', phKeyGone: 'Key removed', phKeyChange: 'Change API key',
+    phT: 'Read drawing', phBusyT: 'Claude is reading the drawing… (up to a minute)', phHintL: 'Note for Claude (optional)', phHintP: 'e.g. 1.5 mm stainless, front view is the bottom one',
+    phCost: 'Each reading is billed to your API account, about 5–15 US cents.', phGo: 'Read with Claude', phReview: 'Check the part from the drawing',
+    phConf_high: 'Claude is confident about the numbers', phConf_medium: 'Claude is fairly sure. Check the numbers against the drawing', phConf_low: 'Claude is unsure. Check every number against the drawing',
+    phErrs: '{n} problem(s) in this part. Fix them in the editor', phCheck: 'After import, compare every size with the drawing before you bend.',
+    phUse: 'Use this part', phAgain: 'Read again',
+    phNet: 'No connection to Anthropic', phKey: 'The API key was not accepted', phRate: 'Too many requests. Wait a minute', phBusy: 'Anthropic is busy. Try again',
+    phBig: 'File is too large', phApi: 'Could not read the answer', phRefused: 'Claude declined this request', phCut: 'The answer was cut off. Try again',
+    phNotPart: 'This does not look like a sheet-metal drawing', phNoSize: 'No base size found on the drawing', phImg: 'Could not open this image',
+    phNoT: 'No thickness on the drawing. Set it below', phAngNoCham: 'An angled-edge flange had no chamfered corner and was left out', phNoFl: 'No flanges found', dxfReview: 'Check imported flat pattern', blankSize: 'Blank', bendsFound: 'Bend lines found', bendLayer: 'Bend line layer',
     noNotes: 'No bend notes found: direction and angle set to UP 90°. Check every bend.', someNotes: 'Bend direction/angle read from notes',
     holesW: '{n} hole(s)/cutout(s) found and added', diagW: 'Diagonal bend lines are not supported and were skipped', secW: 'Some bend lines are on a flange of a flange (not supported) and were skipped',
     noOutline: 'No outline found in this DXF', noBends: 'No bend lines found. Pick the layer that holds the bend lines.', doImport: 'Use this part', dxfThick: 'Thickness (DXF has none)',
@@ -755,7 +787,7 @@ const I18N = {
     from_F: 'баруун үзүүрээс', from_R: 'арын үзүүрээс', from_B: 'зүүн үзүүрээс', from_L: 'урд үзүүрээс',
     cutTitle: 'Нүх ба зүсэлт', hole: 'Нүх', holeAdd: 'Нүх нэмэх', faceBase: 'Суурь', round: 'Дугуй', rect: 'Тэгш өнцөгт', wid: 'Өргөн', hgt: 'Өндөр',
     holeBaseHint: 'X зүүн ирмэгээс, Y урд ирмэгээс (эдийн гадна).', holeFlHint: 'X ирмэгийн дагуу {from}, Y нугалааны гаднаас. Өргөн нь ирмэгийн дагуу.',
-    corners: 'Булан тайрах (суурийн булан)', c_FL: 'Урд-зүүн', c_FR: 'Урд-баруун', c_BR: 'Ар-баруун', c_BL: 'Ар-зүүн', cornerHint: 'Суурийн буланг ташуу эсвэл дугуй тайрна. Хажуугийн нугалаа тайрсны дараа эхэлнэ.',
+    corners: 'Булан тайрах (суурийн булан)', c_FL: 'Урд-зүүн', c_FR: 'Урд-баруун', c_BR: 'Ар-баруун', c_BL: 'Ар-зүүн', cornerHint: 'Суурийн буланг ташуу (X дагуу a × Y дагуу b, b хоосон = a) эсвэл дугуй тайрна. Хажуугийн нугалаа тайрсны дараа эхэлнэ. Ташуу булан дээр дээд хэсэгт тусдаа ирмэгийн карт гарч, нугалаа нэмж болно.',
     jogOp: 'Шилжүүлэг (нэг цохилт)', jogBend: 'Шилжүүлгийн нугалаа', offMaxH: 'Хамгийн их шилжилт',
     cutoutSkipW: 'Зарим дотор зүсэлт дугуй/тэгш өнцөгт биш тул алгассан', holeOnBendW: 'Зарим нүх нугалах шугам дээр байгаа тул алгассан', cornerOddW: 'Тайрсан буланг уншиж чадсангүй',
     cornersW: '{n} тайрсан булан олдлоо', tabsW: 'Хэлтэрхий (хэсэгчилсэн нугалаа) олдлоо',
@@ -770,6 +802,13 @@ const I18N = {
     cncDepthHint: 'Y гүн = пуансоны үзүүр матрицын дээд талаас хэр доош орох. Хасах = матрицаас дээш үлдэнэ (жийргэвч дээр дугтуй дарах). Удаашрах ба Нээлт нь матрицаас дээших өндөр (хасахаар).',
     cncAbsHint: 'Рамын байрлал = пуансон матрицад хүрэх үеийн (хавтангүй) заалт + гүн. Нэг удаа заасан өндөртэй хутгаар хэмж; бусад хутганы өндрийн зөрүүг автоматаар засна.',
     cncNote: 'Y-г V нээлт, радиус, программын өнцгөөс (буцалт орсон) тооцов. Эхний эдийг шалгаж, өнцгийг «Сурга»-аар засна — Y дагаж өөрчлөгдөнө. X = нугалааны шугамаас арын зогсоол, R = хурууны өндөр, Z = нугалааны төвөөс хурууны байрлал, L = нугалах урт, t = хүч.',
+    eFL: 'Урд-зүүн', eFR: 'Урд-баруун', eBR: 'Ар-баруун', eBL: 'Ар-зүүн',
+    edgeFL: 'Ташуу ирмэг урд-зүүн', edgeFR: 'Ташуу ирмэг урд-баруун', edgeBR: 'Ташуу ирмэг ар-баруун', edgeBL: 'Ташуу ирмэг ар-зүүн',
+    from_FL: 'урд үзүүрээс', from_FR: 'баруун үзүүрээс', from_BR: 'арын үзүүрээс', from_BL: 'зүүн үзүүрээс',
+    angHint: 'Ташуу тайрсан булан дээрх нугалаа ({L} мм урт). Ирмэгийн өнцгийг «Булан тайрах» доорх a × b хэмжээгээр тохируул.',
+    relief: 'Булангийн чөлөө (хайрцгийн булан)', rl_none: 'Үгүй', rl_square: 'Дөрвөлжин',
+    reliefHint: 'Хоёр нугалаа нийлэх суурийн буланг тайрна — нугалаа урагдах, товойхоос сэргийлнэ. Хоосон = автомат (t + r).',
+    reliefOn: '{n} булан, {v} мм', turnA: 'Эдийг {v}° эргүүл', reliefW: 'Булангийн чөлөө олдлоо',
     tStd: 'Энгийн', tHem: 'Дугтуй', tRadius: 'Радиус', gap: 'Дугтуйн зай (0 = битүү)', radius: 'Радиус',
     hemLen: 'Дугтуйн урт (мм)', ext: 'Нугалааны өргөн засвар (мм)', ext0: 'Эхлэл', ext1: 'Төгсгөл', extHint: '+ урт, − богино (булан)',
     dirHint: 'Дээш = өмнөх хавтгайн дээд (хальстай) тал руу',
@@ -841,7 +880,20 @@ const I18N = {
     kfac: 'K-коэф (хоосон = авто)', punchPref: 'Дээд хутга', diePref: 'Доод хутга', auto: 'Авто',
     soon: 'дараа',
     importT: 'Зураг оруулах', importDxf: 'DXF задлал оруулах', importHint: 'SolidWorks: Sheet metal → Export DXF/DWG → Flat pattern, “Bend lines” ба “Bend notes”-ийг сонго.',
-    future: 'PDF / зураг / STEP оруулах', dxfReview: 'Оруулсан задлалыг шалгах', blankSize: 'Хавтгай', bendsFound: 'Нугалах шугам', bendLayer: 'Нугалах шугамын давхарга',
+    future: 'PDF / зураг / STEP оруулах',
+    importPhoto: 'Зургийн фото эсвэл PDF', photoHint: 'Claude зургийг уншиж эдлэхүүнийг бөглөнө. Интернэт болон өөрийн Anthropic API түлхүүр хэрэгтэй; нугалахаас өмнө шалга.',
+    phKeyT: 'Anthropic API түлхүүр', phKeyInfo: 'platform.claude.com → API keys хэсэгт түлхүүр үүсгэ. Зөвхөн энэ хөтөчид хадгалагдаж, зөвхөн api.anthropic.com руу илгээгдэнэ.',
+    phKeyL: 'API түлхүүр', phKeyWarn: 'Энэ утас эсвэл хөтчийг хэрэглэсэн хүн бүр түлхүүрийг ашиглаж чадна. Хамтын төхөөрөмж дээр дууссаны дараа устга.',
+    phKeySave: 'Түлхүүр хадгалах', phKeyDel: 'Хадгалсан түлхүүрийг устгах', phKeyNeed: 'Эхлээд түлхүүр оруул', phKeyGone: 'Түлхүүр устлаа', phKeyChange: 'API түлхүүр солих',
+    phT: 'Зураг унших', phBusyT: 'Claude зургийг уншиж байна… (нэг минут хүртэл)', phHintL: 'Claude-д тэмдэглэл (заавал биш)', phHintP: 'ж: 1.5 мм зэвэрдэггүй, урд харагдац доод зураг',
+    phCost: 'Уншилт бүр таны API данснаас ойролцоогоор 5–15 цент (USD) төлнө.', phGo: 'Claude-аар унших', phReview: 'Зургаас авсан эдлэхүүнийг шалгах',
+    phConf_high: 'Claude хэмжээсүүдэд итгэлтэй байна', phConf_medium: 'Claude нилээд итгэлтэй. Хэмжээсийг зурагтай тулга', phConf_low: 'Claude итгэлгүй байна. Бүх хэмжээсийг зурагтай тулга',
+    phErrs: 'Энэ эдлэхүүнд {n} алдаа байна. Засварлагч дээр зас', phCheck: 'Оруулсны дараа хэмжээс бүрийг зурагтай тулгаад нугал.',
+    phUse: 'Энэ эдлэхүүнийг ашиглах', phAgain: 'Дахин унших',
+    phNet: 'Anthropic-тэй холбогдсонгүй', phKey: 'API түлхүүр хүлээн зөвшөөрөгдсөнгүй', phRate: 'Хүсэлт хэт олон. Нэг минут хүлээ', phBusy: 'Anthropic завгүй байна. Дахин оролд',
+    phBig: 'Файл хэт том', phApi: 'Хариуг уншиж чадсангүй', phRefused: 'Claude энэ хүсэлтээс татгалзлаа', phCut: 'Хариу тасарсан. Дахин оролд',
+    phNotPart: 'Энэ нь төмөр хуудасны зураг биш бололтой', phNoSize: 'Зураг дээр суурийн хэмжээ олдсонгүй', phImg: 'Энэ зургийг нээж чадсангүй',
+    phNoT: 'Зураг дээр зузаан алга. Доороос сонго', phAngNoCham: 'Налуу ирмэгийн хавтас ташуу булангүй байсан тул орхигдлоо', phNoFl: 'Хавтас олдсонгүй', dxfReview: 'Оруулсан задлалыг шалгах', blankSize: 'Хавтгай', bendsFound: 'Нугалах шугам', bendLayer: 'Нугалах шугамын давхарга',
     noNotes: 'Нугалааны тэмдэглэл алга: ДЭЭШ 90° гэж тавьсан. Нугалаа бүрийг шалга.', someNotes: 'Чиглэл/өнцгийг тэмдэглэлээс уншсан',
     holesW: '{n} нүх/зүсэлт олдож нэмэгдлээ', diagW: 'Ташуу нугалах шугам дэмжихгүй, алгассан', secW: 'Зарим шугам нугалаан дээрх нугалаа тул алгассан',
     noOutline: 'DXF-д контур олдсонгүй', noBends: 'Нугалах шугам олдсонгүй. Давхаргаа сонго.', doImport: 'Энэ эдийг ашиглах', dxfThick: 'Зузаан (DXF-д байхгүй)',
@@ -1075,6 +1127,7 @@ const Model = (() => {
       name: '', material: 'galv', t: 0.9, film: 'top', dimMode: 'out',
       x: 300, y: 1000,
       edges: { F: { fl: [], ext0: 0, ext1: 0 }, R: { fl: [newFlange(25)], ext0: 0, ext1: 0 }, B: { fl: [], ext0: 0, ext1: 0 }, L: { fl: [newFlange(25)], ext0: 0, ext1: 0 } },
+      relief: { type: 'round', size: 0 },
     };
   }
 
@@ -1187,6 +1240,11 @@ const Model = (() => {
   // corner of the flat base between two edges, e.g. 'FR'
   const cornerKey = (E, nb) => ('FB'.includes(E) ? E + nb : nb + E);
   const CORNERS = ['FL', 'FR', 'BR', 'BL'];
+  // angled edges: a chamfered base corner can carry its own flange chain (part.edges[corner])
+  const isChamfer = c => !!(c && c.type === 'chamfer' && +c.size > 0);
+  const angledKeys = part => CORNERS.filter(k => isChamfer((part.corners || {})[k]));
+  const chainKeys = part => EDGES.concat(angledKeys(part).filter(k => part.edges[k] && (part.edges[k].fl || []).length));
+  const isAngled = E => E.length === 2;
   // hem style of an old part: gap > 0 meant an open hem
   const hemStyle = fl => fl.hem || ((+fl.gap || 0) > 0 ? 'open' : 'closed');
   // teardrop: extra angle past 180 so the leg (straight s) touches the sheet. rho = mid radius
@@ -1210,10 +1268,10 @@ const Model = (() => {
       const p = Tools.punches().find(x => x.kind === 'offset'), d = p && Tools.dies().find(x => x.kind === 'offset');
       return p && d ? { punch: p, die: d } : null;
     };
-    const chains = {}, bends = [];
-    for (const E of EDGES) {
+    const chains = {}, bends = [], keys = chainKeys(part);
+    for (const E of keys) {
       const ed = part.edges[E], fls = ed.fl || [];
-      const ch = { E, ...FRAME[E], bends: [], straights: [], len: 0, O: null };
+      const ch = { E, ...(FRAME[E] || { angled: true }), bends: [], straights: [], len: 0, O: null };
       fls.forEach((fl, i) => {
         const L = +fl.len, sign = fl.dir === 'down' ? -1 : 1;
         if (fl.type === 'joggle') {
@@ -1290,10 +1348,15 @@ const Model = (() => {
     for (const k of CORNERS) {
       const c = (part.corners || {})[k];
       const size = c && c.type && c.type !== 'none' ? +c.size || 0 : 0;
-      if (size > 0) cuts[k] = { type: c.type === 'round' ? 'round' : 'chamfer', size };
+      if (size > 0) {
+        const round = c.type === 'round', s2 = !round && +c.size2 > 0 ? +c.size2 : size;
+        cuts[k] = { type: round ? 'round' : 'chamfer', size, sx: size, sy: s2 }; // sx along X (front/back edge), sy along Y
+      }
     }
+    const cutAlong = (cu, ux) => Math.abs(ux) > 0.5 ? cu.sx : cu.sy;
     const bw = base.xR - base.xL, bh = base.yB - base.yF;
-    for (const k in cuts) if (cuts[k].size > Math.min(bw, bh) / 2 - 0.1) errors.push({ edge: 'base', code: 'cutBig', v: k });
+    for (const k in cuts) if (cuts[k].sx > bw / 2 - 0.1 || cuts[k].sy > bh / 2 - 0.1) errors.push({ edge: 'base', code: 'cutBig', v: k });
+    const basePts = { FL: [base.xL, base.yF], FR: [base.xR, base.yF], BR: [base.xR, base.yB], BL: [base.xL, base.yB] };
     for (const E of EDGES) {
       const ch = chains[E], ed = part.edges[E];
       const e0 = +ed.ext0 || 0, e1 = +ed.ext1 || 0;
@@ -1319,21 +1382,41 @@ const Model = (() => {
       } else spans = [[0, ch.len]];
       // a cut base corner trims the flanges next to it
       const cs = cuts[cornerKey(E, ch.s)], ce = cuts[cornerKey(E, ch.e)];
-      const lo = cs ? e0 + cs.size : -Infinity, hi = ce ? e0 + side - ce.size : Infinity;
+      const lo = cs ? e0 + cutAlong(cs, ch.a[0]) : -Infinity, hi = ce ? e0 + side - cutAlong(ce, ch.a[0]) : Infinity;
       spans = spans.map(sp => [Math.max(sp[0], lo), Math.min(sp[1], hi)]).filter(sp => sp[1] - sp[0] > 0.05);
       if (!spans.length && ch.bends.length) { errors.push({ edge: E, code: 'widthSmall' }); spans = [[0, Math.max(ch.len, 1)]]; }
       ch.spans = spans; ch.w0 = spans[0][0]; ch.w1 = spans[spans.length - 1][1];
       ch.mlen = spans.reduce((s, sp) => s + sp[1] - sp[0], 0);
       ch.blen = ch.w1 - ch.w0; // length the punch has to cover
     }
+    // angled edges: the chamfer line of the base, from the next-side point (O) back to the previous-side point
+    const ORDER = ['FL', 'FR', 'BR', 'BL'];
+    const chamferEnds = k => {
+      const n = ORDER.indexOf(k), V = basePts[k], cu = cuts[k];
+      const Pv = basePts[ORDER[(n + 3) % 4]], Nx = basePts[ORDER[(n + 1) % 4]];
+      const uIn = [Math.sign(Pv[0] - V[0]), Math.sign(Pv[1] - V[1])], uOut = [Math.sign(Nx[0] - V[0]), Math.sign(Nx[1] - V[1])];
+      const cI = cutAlong(cu, uIn[0]), cO = cutAlong(cu, uOut[0]);
+      return { A: [V[0] + uIn[0] * cI, V[1] + uIn[1] * cI], Bq: [V[0] + uOut[0] * cO, V[1] + uOut[1] * cO], uIn, uOut, cI, cO };
+    };
+    for (const k of keys) {
+      if (!isAngled(k)) continue;
+      const ch = chains[k];
+      if (!cuts[k]) { errors.push({ edge: k, code: 'widthSmall' }); continue; }
+      const { A, Bq } = chamferEnds(k), L = Math.hypot(A[0] - Bq[0], A[1] - Bq[1]), d = [(Bq[0] - A[0]) / L, (Bq[1] - A[1]) / L];
+      ch.u = [d[1], -d[0], 0]; ch.a = [-d[0], -d[1], 0]; ch.O = [Bq[0], Bq[1], 0]; ch.len = L;
+      ch.angle = G.deg(Math.atan2(ch.u[1], ch.u[0]));
+      ch.dev = ch.bends.reduce((s, b, i) => s + b.Lb + ch.straights[i], 0);
+      ch.spans = [[0, L]]; ch.w0 = 0; ch.w1 = L; ch.mlen = L; ch.blen = L;
+      if (L < 1) errors.push({ edge: k, code: 'widthSmall' });
+    }
     // flat pattern rectangles in XY (flat state, base at center)
     const rects = [[base.xL, base.yF, base.xR, base.yB]];
     const bendLines = [];
-    for (const E of EDGES) {
-      const ch = chains[E]; if (!ch.bends.length) continue;
+    for (const E of keys) {
+      const ch = chains[E]; if (!ch.bends.length || !ch.spans) continue;
       for (const [w0, w1] of ch.spans) {
         const p0 = G.madd(ch.O, ch.a, w0), p1 = G.madd(ch.O, ch.a, w1), q0 = G.madd(p0, ch.u, ch.dev);
-        rects.push([Math.min(p0[0], p1[0], q0[0]), Math.min(p0[1], p1[1], q0[1]), Math.max(p0[0], p1[0], q0[0]), Math.max(p0[1], p1[1], q0[1])]);
+        if (!isAngled(E)) rects.push([Math.min(p0[0], p1[0], q0[0]), Math.min(p0[1], p1[1], q0[1]), Math.max(p0[0], p1[0], q0[0]), Math.max(p0[1], p1[1], q0[1])]);
         let s = 0;
         ch.bends.forEach((b, i) => {
           const c = s + b.Lb / 2;
@@ -1344,18 +1427,18 @@ const Model = (() => {
     }
     const flat = flatOutline(rects);
     // corner cuts: shorten the two outline edges at the base corner and join them
-    const basePts = { FL: [base.xL, base.yF], FR: [base.xR, base.yF], BR: [base.xR, base.yB], BL: [base.xL, base.yB] };
     for (const k in cuts) {
-      const V = basePts[k], c = cuts[k].size, ends = [];
+      const V = basePts[k], ends = [];
       for (const sg of flat.segs) for (let e = 0; e < 2; e++) {
         if (Math.hypot(sg[e][0] - V[0], sg[e][1] - V[1]) > 1e-4) continue;
         const Q = sg[1 - e], L = Math.hypot(Q[0] - V[0], Q[1] - V[1]);
+        const u = [(Q[0] - V[0]) / L, (Q[1] - V[1]) / L], c = cutAlong(cuts[k], u[0]);
         if (L < c - 1e-6) continue;
-        const u = [(Q[0] - V[0]) / L, (Q[1] - V[1]) / L];
         sg[e] = [V[0] + u[0] * c, V[1] + u[1] * c]; ends.push({ p: sg[e], u });
       }
       if (ends.length !== 2) { warns.push({ code: 'cutSkip', v: k }); continue; }
       if (cuts[k].type === 'round') {
+        const c = cuts[k].size;
         const C = [V[0] + (ends[0].u[0] + ends[1].u[0]) * c, V[1] + (ends[0].u[1] + ends[1].u[1]) * c];
         const a0 = Math.atan2(ends[0].p[1] - C[1], ends[0].p[0] - C[0]);
         let a1 = Math.atan2(ends[1].p[1] - C[1], ends[1].p[0] - C[0]), da = a1 - a0;
@@ -1363,7 +1446,62 @@ const Model = (() => {
         let prev = ends[0].p;
         for (let n = 1; n <= 8; n++) { const an = a0 + da * n / 8, q = [C[0] + c * Math.cos(an), C[1] + c * Math.sin(an)]; flat.segs.push([prev, q]); prev = q; }
         flat.area -= c * c * (1 - Math.PI / 4);
-      } else { flat.segs.push([ends[0].p, ends[1].p]); flat.area -= c * c / 2; }
+      } else {
+        flat.area -= cuts[k].sx * cuts[k].sy / 2;
+        const ch = chains[k];
+        if (ch && ch.bends.length && ch.u) { // flange on the angled edge: rectangle out from the chamfer line
+          const o = p => [p[0] + ch.u[0] * ch.dev, p[1] + ch.u[1] * ch.dev], P1 = ends[0].p, P2 = ends[1].p;
+          flat.segs.push([P1, o(P1)], [o(P1), o(P2)], [o(P2), P2]); flat.area += ch.len * ch.dev;
+          for (const q of [o(P1), o(P2)]) { flat.box[0] = Math.min(flat.box[0], q[0]); flat.box[1] = Math.min(flat.box[1], q[1]); flat.box[2] = Math.max(flat.box[2], q[0]); flat.box[3] = Math.max(flat.box[3], q[1]); }
+          flat.w = flat.box[2] - flat.box[0]; flat.h = flat.box[3] - flat.box[1];
+        } else flat.segs.push([ends[0].p, ends[1].p]);
+      }
+    }
+    // corner relief: where two flanges meet at a base corner, cut a round / square notch so the bends don't tear
+    const rel = part.relief && part.relief.type && part.relief.type !== 'none' ? part.relief : null, reliefs = [];
+    if (rel) for (const k of CORNERS) {
+      if (cuts[k]) continue;
+      const c1 = chains[k[0]], c2 = chains[k[1]];
+      if (!c1.bends.length || !c2.bends.length) continue;
+      const atCorner = ch => {
+        const ed = part.edges[ch.E];
+        return cornerKey(ch.E, ch.s) === k ? !(+ed.ext0) && ch.spans[0][0] < 1e-6 : !(+ed.ext1) && ch.spans[ch.spans.length - 1][1] > ch.len - 1e-6;
+      };
+      if (!atCorner(c1) || !atCorner(c2)) continue;
+      let s = +rel.size > 0 ? +rel.size : t + Math.max(c1.bends[0].r, c2.bends[0].r);
+      s = Math.min(s, 0.9 * Math.min(c1.dev, c2.dev), Math.min(bw, bh) / 2 - 0.1);
+      if (!(s > 0.05)) continue;
+      const V = basePts[k], ends = [];
+      for (const sg of flat.segs) for (let e = 0; e < 2; e++) {
+        if (Math.hypot(sg[e][0] - V[0], sg[e][1] - V[1]) > 1e-4) continue;
+        const Q = sg[1 - e], L = Math.hypot(Q[0] - V[0], Q[1] - V[1]);
+        if (L < s - 1e-6) continue;
+        const u = [(Q[0] - V[0]) / L, (Q[1] - V[1]) / L];
+        ends.push({ sg, e, u });
+      }
+      if (ends.length !== 2) continue;
+      for (const x of ends) x.sg[x.e] = [V[0] + x.u[0] * s, V[1] + x.u[1] * s];
+      const [u0, u1] = [ends[0].u, ends[1].u], at = (a, b) => [V[0] + (a[0] + b[0]) * s, V[1] + (a[1] + b[1]) * s];
+      const path = [ends[0].sg[ends[0].e]];
+      let patch;
+      if (rel.type === 'square') {
+        const m0 = [-u0[0], -u0[1]], m1 = [-u1[0], -u1[1]];
+        path.push(at(u0, m1), at(m0, m1), at(m0, u1));
+        flat.area -= 3 * s * s;
+        patch = [V, [V[0] - u0[0] * s, V[1] - u0[1] * s], at([-u0[0], -u0[1]], [-u1[0], -u1[1]]), [V[0] - u1[0] * s, V[1] - u1[1] * s]];
+      } else {
+        const a0 = Math.atan2(u0[1], u0[0]); let da = Math.atan2(u1[1], u1[0]) - a0;
+        while (da > Math.PI) da -= 2 * Math.PI; while (da <= -Math.PI) da += 2 * Math.PI;
+        const long = da > 0 ? da - 2 * Math.PI : da + 2 * Math.PI; // the long way round goes through the base
+        for (let q = 1; q < 18; q++) path.push([V[0] + s * Math.cos(a0 + long * q / 18), V[1] + s * Math.sin(a0 + long * q / 18)]);
+        flat.area -= 0.75 * Math.PI * s * s;
+        const b0 = Math.atan2(-u0[1], -u0[0]); let db = Math.atan2(-u1[1], -u1[0]) - b0;
+        while (db > Math.PI) db -= 2 * Math.PI; while (db <= -Math.PI) db += 2 * Math.PI;
+        patch = [V]; for (let q = 0; q <= 6; q++) patch.push([V[0] + s * Math.cos(b0 + db * q / 6), V[1] + s * Math.sin(b0 + db * q / 6)]);
+      }
+      path.push(ends[1].sg[ends[1].e]);
+      for (let q = 1; q < path.length; q++) flat.segs.push([path[q - 1], path[q]]);
+      reliefs.push({ k, type: rel.type === 'square' ? 'square' : 'round', s, V, patch });
     }
     // base outline (CCW) with the cuts, for the 3D base
     let basePoly = null;
@@ -1375,7 +1513,7 @@ const Model = (() => {
         if (!cu) { basePoly.push(V); return; }
         const P = basePts[order[(n + 3) % 4]], Nx = basePts[order[(n + 1) % 4]], c = cu.size;
         const uIn = [Math.sign(P[0] - V[0]), Math.sign(P[1] - V[1])], uOut = [Math.sign(Nx[0] - V[0]), Math.sign(Nx[1] - V[1])];
-        const A = [V[0] + uIn[0] * c, V[1] + uIn[1] * c], Bq = [V[0] + uOut[0] * c, V[1] + uOut[1] * c];
+        const A = [V[0] + uIn[0] * cutAlong(cu, uIn[0]), V[1] + uIn[1] * cutAlong(cu, uIn[0])], Bq = [V[0] + uOut[0] * cutAlong(cu, uOut[0]), V[1] + uOut[1] * cutAlong(cu, uOut[0])];
         if (cu.type === 'round') {
           const C = [V[0] + (uIn[0] + uOut[0]) * c, V[1] + (uIn[1] + uOut[1]) * c];
           const a0 = Math.atan2(A[1] - C[1], A[0] - C[0]); let da = Math.atan2(Bq[1] - C[1], Bq[0] - C[0]) - a0;
@@ -1394,15 +1532,17 @@ const Model = (() => {
     if (Math.max(flat.w, flat.h) > 2000 && Math.min(flat.w, flat.h) > 600) warns.push({ code: 'bigSheet' });
     flat.bendLines = bendLines;
     flat.holes = holes;
-    return { part, t, chains, bends, base, errors, warns, flat, holes, cuts, basePoly };
+    flat.segs = flat.segs.filter(sg => Math.hypot(sg[1][0] - sg[0][0], sg[1][1] - sg[0][1]) > 1e-6);
+    flat.reliefs = reliefs;
+    return { part, t, chains, keys, bends, base, errors, warns, flat, holes, cuts, basePoly, reliefs };
   }
 
   // a point of the flat blank -> { face, x, y } in hole coordinates (null if on a bend zone or off the part)
   function locateFlat(D, P) {
     const B = D.base, X = +D.part.x, Y = +D.part.y;
     if (P[0] >= B.xL - 1e-6 && P[0] <= B.xR + 1e-6 && P[1] >= B.yF - 1e-6 && P[1] <= B.yB + 1e-6) return { face: 'base', x: P[0] + X / 2, y: P[1] + Y / 2 };
-    for (const E of EDGES) {
-      const ch = D.chains[E]; if (!ch.bends.length) continue;
+    for (const E of D.keys || EDGES) {
+      const ch = D.chains[E]; if (!ch.bends.length || !ch.O) continue;
       const r = [P[0] - ch.O[0], P[1] - ch.O[1]], s = r[0] * ch.u[0] + r[1] * ch.u[1], w = r[0] * ch.a[0] + r[1] * ch.a[1];
       if (s < 0 || !ch.spans.some(sp => w >= sp[0] - 1e-6 && w <= sp[1] + 1e-6)) continue;
       let pos = 0;
@@ -1550,8 +1690,8 @@ const Model = (() => {
       c: [[B.xL, B.yF, h], [B.xR, B.yF, h], [B.xR, B.yF, -h], [B.xL, B.yF, -h], [B.xL, B.yB, h], [B.xR, B.yB, h], [B.xR, B.yB, -h], [B.xL, B.yB, -h]],
     });
     const prof = {};
-    for (const E of EDGES) {
-      const ch = D.chains[E]; if (!ch.bends.length) continue;
+    for (const E of D.keys || EDGES) {
+      const ch = D.chains[E]; if (!ch.bends.length || !ch.O) continue;
       const pr = chainProfile(D, ch, ang); prof[E] = pr;
       for (let k = 1; k < pr.pts.length; k++) {
         const A = pr.pts[k - 1], Bp = pr.pts[k];
@@ -1578,6 +1718,10 @@ const Model = (() => {
       const at = (u, v, nn) => { const s2 = o.s + v; const q = [inf.E[0] + d[0] * s2 + n[0] * nn, inf.E[1] + d[1] * s2 + n[1] * nn]; return to3(ch, q[0], q[1], o.w + u); };
       return { o, top: o.local.map(([u, v]) => at(u, v, off)), bot: o.local.map(([u, v]) => at(u, v, -off)) };
     }).filter(Boolean);
+    for (const r of D.reliefs || []) {
+      const off = h + Math.max(0.04, t * 0.05);
+      holes.push({ relief: r, top: r.patch.map(p => [p[0], p[1], off]), bot: r.patch.map(p => [p[0], p[1], -off]) });
+    }
     return { pieces, prof, holes };
   }
 
@@ -1606,7 +1750,7 @@ const Model = (() => {
     return { P, aB, uj, m0, g, S3, len: ch.blen };
   }
 
-  return { locateFlat, EDGES, FRAME, CORNERS, cornerKey, hemStyle, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor, toolPref, availTools, isChoice, stationsOf, stationLayout, airRadius, solveCal, springback };
+  return { locateFlat, EDGES, FRAME, CORNERS, cornerKey, angledKeys, chainKeys, isAngled, hemStyle, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor, toolPref, availTools, isChoice, stationsOf, stationLayout, airRadius, solveCal, springback };
 })();
 
 </script>
@@ -1707,6 +1851,20 @@ const Planner = (() => {
       const yz = G.hull(c.map(p => [p[1], p[2]]));
       return { pc, c, x0, x1, yz, bb: G.bbox2(yz) };
     });
+  }
+
+  // cross-section of a piece cut to the tool length [xa, xb] (angled flanges only partly overlap a tool)
+  function clipYZ(e, xa, xb) {
+    if (e.x0 >= xa - 1e-9 && e.x1 <= xb + 1e-9) return e;
+    const c = e.c, pts = [];
+    for (const p of c) if (p[0] >= xa && p[0] <= xb) pts.push([p[1], p[2]]);
+    for (let i = 0; i < c.length; i++) for (let j = i + 1; j < c.length; j++) {
+      const p = c[i], q = c[j], dx = q[0] - p[0]; if (Math.abs(dx) < 1e-12) continue;
+      for (const xc of [xa, xb]) { const s = (xc - p[0]) / dx; if (s > 0 && s < 1) pts.push([p[1] + (q[1] - p[1]) * s, p[2] + (q[2] - p[2]) * s]); }
+    }
+    if (pts.length < 3) return null;
+    const yz = G.hull(pts);
+    return yz.length >= 3 ? { yz, bb: G.bbox2(yz) } : null;
   }
 
   function hitDepth(yz, bb, polys, dy, dz) {
@@ -1824,7 +1982,9 @@ const Planner = (() => {
     res.punchSegs = fit; res.punchX = [c0, c0 + fit.sum];
     const dsegs = Tools.parseSegs(die.segs);
     const dMax = Math.min(dsegs.reduce((s, x) => s + x.len, 0), stn ? +stn.len || 0 : Infinity);
-    const dfit = G.segFit(dsegs, Math.min(L, dMax), dMax, L) || { sum: Math.min(L, dMax), parts: [] };
+    // flanges on angled edges lie just past the bend ends: there the die must not stick out (die <= bend, ends within the corner zone)
+    const angled = (D.keys || []).some(k => k.length === 2);
+    const dfit = (angled && G.segFit(dsegs, Math.max(1, L - 2 * (b.r + t) - 2 * CLEAR - 1), Math.min(L, dMax), L)) || G.segFit(dsegs, Math.min(L, dMax), dMax, L) || { sum: Math.min(L, dMax), parts: [] };
     res.dieSegs = dfit; res.dieX = [-dfit.sum / 2, dfit.sum / 2];
     if (hard) { res.ok = false; res.issues.push({ code: 'hitPunch' }); }
     if (jog) {
@@ -1850,10 +2010,12 @@ const Planner = (() => {
         const inD = e.x1 > res.dieX[0] && e.x0 < res.dieX[1];
         const moving = isMoving(e.pc, b);
         if (inP && !(op.kind === 'close' && moving)) {
-          if (!jog && hitDepth(e.yz, e.bb, ps.convex, 0, zt) > TOL) addHit(res, 'hitPunch', e);
+          const cp = jog ? null : clipYZ(e, res.punchX[0], res.punchX[1]);
+          if (cp && hitDepth(cp.yz, cp.bb, ps.convex, 0, zt) > TOL) addHit(res, 'hitPunch', e);
           if (hitDepth(e.yz, e.bb, mb.upper, 0, zt + H) > TOL) addHit(res, 'hitRam', e);
         }
-        if (!jog && !(op.kind === 'close' && b.hem === 'roll') && inD && hitDepth(e.yz, e.bb, ds.convex, 0, 0) > TOL + (op.kind === 'close' ? 0.2 : 0)) addHit(res, 'hitDie', e);
+        const cd = !jog && !(op.kind === 'close' && b.hem === 'roll') && inD ? clipYZ(e, res.dieX[0], res.dieX[1]) : null;
+        if (cd && hitDepth(cd.yz, cd.bb, ds.convex, 0, 0) > TOL + (op.kind === 'close' ? 0.2 : 0)) addHit(res, 'hitDie', e);
         if (hitDepth(e.yz, e.bb, mb.lower, 0, 0) > TOL) addHit(res, 'hitTable', e);
       }
     }
@@ -1889,8 +2051,9 @@ const Planner = (() => {
     const out = { Zb, Xb, flip: false, turn: 0 };
     if (!prev) return out;
     if (G.dot(prev.Zb, Zb) < -0.5) out.flip = true;
-    const dx = G.dot(prev.Xb, Xb);
-    if (dx < -0.5) out.turn = 180; else if (Math.abs(dx) < 0.5) out.turn = 90;
+    // turn on the table: angle between the old and new base X axis (angled edges give e.g. 45°)
+    const dx = G.clamp(G.dot(prev.Xb, Xb), -1, 1), a = Math.round(G.deg(Math.acos(dx)) / 5) * 5;
+    out.turn = a <= 15 ? 0 : a >= 165 ? 180 : a >= 80 && a <= 100 ? 90 : a;
     if (out.flip && out.turn === 180) { out.turn = 0; out.endFlip = true; }
     return out;
   }
@@ -2534,7 +2697,7 @@ const DXF = (() => {
     if (dropped > 0) warns.push('secondary');
 
     const p = Model.newPart();
-    Object.assign(p, { material: base.material, t: base.t, film: base.film, dimMode: 'out', name: base.name || '' });
+    Object.assign(p, { material: base.material, t: base.t, film: base.film, dimMode: 'out', name: base.name || '', relief: { type: 'none', size: 0 } });
     for (const E of Model.EDGES) {
       const cd = chainsDef[E];
       p.edges[E] = {
@@ -2600,6 +2763,19 @@ const DXF = (() => {
       const pts = outl.flatMap(q => [q.a, q.b]);
       const onSeg = q => { const ab = [q.b[0] - q.a[0], q.b[1] - q.a[1]], L2 = ab[0] * ab[0] + ab[1] * ab[1] || 1; const tt = G.clamp(((V[0] - q.a[0]) * ab[0] + (V[1] - q.a[1]) * ab[1]) / L2, 0, 1); return Math.hypot(q.a[0] + ab[0] * tt - V[0], q.a[1] + ab[1] * tt - V[1]) < 0.05; };
       if (outl.some(onSeg)) continue; // the outline passes through the corner: not cut
+      // corner relief: two flanges meet here and the outline goes round the corner on both flange ends
+      if (p.edges[k[0]].fl.length && p.edges[k[1]].fl.length) {
+        const along = E => { const u = Model.FRAME[E].u; return pts.filter(q => Math.abs((q[0] - V[0]) * u[1] - (q[1] - V[1]) * u[0]) < 0.05 && (q[0] - V[0]) * u[0] + (q[1] - V[1]) * u[1] > 0.05).map(q => Math.hypot(q[0] - V[0], q[1] - V[1])); };
+        const d1 = along(k[0]), d2 = along(k[1]);
+        if (d1.length && d2.length) {
+          const s1 = Math.min(...d1), s2 = Math.min(...d2);
+          if (Math.abs(s1 - s2) < 0.3) {
+            const s = (s1 + s2) / 2, near = outl.filter(q => [q.a, q.b].every(r => Math.hypot(r[0] - V[0], r[1] - V[1]) < s * 1.6));
+            if (!p.relief || p.relief.type === 'none') p.relief = { type: near.length > 6 ? 'round' : 'square', size: G.r2(s) };
+            continue;
+          }
+        }
+      }
       const dx = Math.sign((xL + xR) / 2 - V[0]), dy = Math.sign((yF + yB) / 2 - V[1]);
       const onX = pts.filter(q => Math.abs(q[1] - V[1]) < 0.05 && (q[0] - V[0]) * dx > 0.05).map(q => Math.abs(q[0] - V[0]));
       const onY = pts.filter(q => Math.abs(q[0] - V[0]) < 0.05 && (q[1] - V[1]) * dy > 0.05).map(q => Math.abs(q[1] - V[1]));
@@ -3127,6 +3303,174 @@ if (typeof module !== 'undefined') module.exports = CNC;
 
 </script>
 <script>
+// Photo / PDF of a drawing -> part, read by Claude through the Anthropic Messages API.
+// Runs in the browser with the user's own API key (kept only in this browser's localStorage).
+const Photo = (() => {
+  const API = 'https://api.anthropic.com/v1/messages';
+  const MODEL = 'claude-opus-5-5';
+  const KEY = 'bend.apiKey';
+  const SIDES = ['F', 'R', 'B', 'L'], CORNERS = ['FL', 'FR', 'BR', 'BL'];
+
+  const num = { type: 'number' };
+  const obj = (props, extra = {}) => ({ type: 'object', additionalProperties: false, required: Object.keys(props), properties: props, ...extra });
+  const SCHEMA = obj({
+    isPart: { type: 'boolean' },
+    note: { type: 'string' },
+    name: { type: 'string' },
+    material: { type: 'string', enum: ['steel', 'galv', 'stainless', 'aluminum', 'unknown'] },
+    t: num,
+    dimMode: { type: 'string', enum: ['out', 'in'] },
+    x: num, y: num,
+    edges: { type: 'array', items: obj({ edge: { type: 'string', enum: SIDES.concat(CORNERS) }, flanges: { type: 'array', items: obj({ len: num, angle: num, dir: { type: 'string', enum: ['up', 'down'] }, hem: { type: 'boolean' } }) } }) },
+    corners: { type: 'array', items: obj({ corner: { type: 'string', enum: CORNERS }, type: { type: 'string', enum: ['chamfer', 'round'] }, a: num, b: num }) },
+    holes: { type: 'array', items: obj({ shape: { type: 'string', enum: ['round', 'rect'] }, x: num, y: num, d: num, w: num, h: num }) },
+    confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
+  });
+
+  const SYSTEM = `You read technical drawings of sheet-metal parts (photos, scans or PDFs) for a press-brake bending app, and describe the part as JSON.
+
+The app's part model:
+- A flat rectangular base of x by y mm, seen from above. x runs left to right, y runs front to back.
+- Edges of the base: F (front, along x at y=0), B (back), L (left, along y at x=0), R (right).
+- Each edge carries a list of flanges, from the base outwards (flange 1 is bent on the base edge, flange 2 on the far edge of flange 1, and so on).
+- A flange: len = its length in mm, angle = included angle between this flange and the face before it in degrees (90 = square bend, 135 = opened 45 deg, 45 = closed tighter), dir = "up" or "down" relative to the base top face, hem = true for a flattened hem (then angle is ignored).
+- dimMode: "out" if flange lengths are dimensioned to the outside of the material (most common), "in" if to the inside.
+- Corners of the base: FL, FR, BR, BL. A corner may be cut: chamfer with a = cut length along x and b = cut length along y, or round with radius a (b = a).
+- An angled edge: when a corner is chamfered and that chamfer edge itself carries a flange, list it under edges with edge = the corner name (FL, FR, BR, BL).
+- Holes are only on the base: x from the left edge, y from the front edge, to the hole centre. Round holes use d; rectangular holes use w (along x) and h (along y). Unused size fields are 0.
+
+Rules:
+- Take numbers only from dimensions written on the drawing. Do not guess sizes from the picture scale. If the drawing gives total outside sizes, subtract nothing: the app handles outside dimensions with dimMode "out".
+- Choose the view so the largest flat face is the base. Pick the front edge so the drawing's front view looks at F if one is marked; otherwise any consistent choice is fine.
+- Unknown thickness: t = 0. Unknown material: "unknown". Leave out what is not shown: empty arrays.
+- If the image is not a sheet-metal part drawing, or it is too unclear to read, set isPart false and explain in note.
+- note: one or two short sentences about anything you were unsure of or simplified (for example a non-rectangular base, bends not on the base edges, missing dimensions). Empty if nothing.
+- confidence: how sure you are that the numbers are right.`;
+
+  // ---- request ----
+  function contentBlock(file) {
+    if (file.type === 'application/pdf') return { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: file.data } };
+    return { type: 'image', source: { type: 'base64', media_type: file.type, data: file.data } };
+  }
+  function buildRequest(file, hint = '') {
+    return {
+      model: MODEL,
+      max_tokens: 16000,
+      thinking: { type: 'adaptive' },
+      output_config: { effort: 'high', format: { type: 'json_schema', schema: SCHEMA } },
+      fallbacks: 'default',
+      system: SYSTEM,
+      messages: [{ role: 'user', content: [contentBlock(file), { type: 'text', text: 'Describe this part as JSON.' + (hint ? '\nNotes from the operator: ' + hint : '') }] }],
+    };
+  }
+  function headers(key) {
+    return {
+      'content-type': 'application/json',
+      'x-api-key': key,
+      'anthropic-version': '2026-10-21',
+      'anthropic-beta': 'server-side-fallback-2026-07-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    };
+  }
+  // returns { json } or { error: i18n code, msg }
+  async function ask(key, file, hint, fetchImpl = fetch) {
+    let res, body;
+    try { res = await fetchImpl(API, { method: 'POST', headers: headers(key), body: JSON.stringify(buildRequest(file, hint)) }); }
+    catch (e) { return { error: 'phNet', msg: String(e && e.message || e) }; }
+    try { body = await res.json(); } catch (e) { body = null; }
+    if (!res.ok) {
+      const msg = (body && body.error && body.error.message) || ('HTTP ' + res.status);
+      const code = res.status === 401 || res.status === 403 ? 'phKey' : res.status === 429 ? 'phRate' : res.status === 529 || res.status >= 500 ? 'phBusy' : res.status === 413 ? 'phBig' : 'phApi';
+      return { error: code, msg };
+    }
+    if (!body) return { error: 'phApi', msg: 'empty response' };
+    if (body.stop_reason === 'refusal') return { error: 'phRefused', msg: (body.stop_details && body.stop_details.explanation) || '' };
+    if (body.stop_reason === 'max_tokens') return { error: 'phCut', msg: '' };
+    const text = (body.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+    try { return { json: JSON.parse(text), usage: body.usage || null }; }
+    catch (e) { return { error: 'phApi', msg: 'bad JSON' }; }
+  }
+
+  // ---- answer -> part ----
+  const pos = v => (typeof v === 'number' && isFinite(v) && v > 0) ? v : 0;
+  const r2 = v => Math.round(v * 100) / 100;
+  function toPart(j, base = {}) {
+    if (!j || typeof j !== 'object') return { error: 'phApi' };
+    if (!j.isPart) return { error: 'phNotPart', note: j.note || '' };
+    const warns = [];
+    const p = Model.newPart();
+    const t = pos(j.t) && j.t <= 6 ? r2(j.t) : (base.t || p.t);
+    if (!pos(j.t)) warns.push('phNoT');
+    const mat = j.material && j.material !== 'unknown' ? j.material : (base.material || p.material);
+    Object.assign(p, { name: String(j.name || '').slice(0, 60), material: mat, t, film: base.film || p.film, dimMode: j.dimMode === 'in' ? 'in' : 'out' });
+    if (!(pos(j.x) && pos(j.y))) return { error: 'phNoSize', note: j.note || '' };
+    p.x = r2(j.x); p.y = r2(j.y);
+    for (const E of SIDES) p.edges[E] = { fl: [], ext0: 0, ext1: 0 };
+    // corners first: angled-edge flanges need a chamfer
+    const corners = {};
+    for (const c of j.corners || []) {
+      if (!CORNERS.includes(c.corner) || !pos(c.a)) continue;
+      const o = { type: c.type === 'round' ? 'round' : 'chamfer', size: r2(c.a) };
+      if (o.type === 'chamfer' && pos(c.b) && Math.abs(c.b - c.a) > 0.01) o.size2 = r2(c.b);
+      corners[c.corner] = o;
+    }
+    if (Object.keys(corners).length) p.corners = corners;
+    for (const e of j.edges || []) {
+      const k = e.edge;
+      if (!SIDES.includes(k) && !CORNERS.includes(k)) continue;
+      const fl = (e.flanges || []).filter(f => pos(f.len)).map(f => {
+        const o = Model.newFlange(r2(f.len));
+        o.dir = f.dir === 'down' ? 'down' : 'up';
+        if (f.hem) { o.type = 'hem'; o.angle = 0; }
+        else { const a = +f.angle; o.angle = a > 0 && a < 180 ? r2(a) : 90; }
+        return o;
+      });
+      if (!fl.length) continue;
+      if (CORNERS.includes(k)) {
+        if (!corners[k] || corners[k].type !== 'chamfer') { warns.push('phAngNoCham'); continue; }
+        p.edges[k] = { fl, ext0: 0, ext1: 0 };
+      } else p.edges[k] = { fl, ext0: 0, ext1: 0 };
+    }
+    const holes = [];
+    for (const h of j.holes || []) {
+      if (!(pos(h.x) || h.x === 0) || !(pos(h.y) || h.y === 0)) continue;
+      if (h.shape === 'rect') { if (pos(h.w) && pos(h.h)) holes.push({ face: 'base', shape: 'rect', x: r2(h.x), y: r2(h.y), w: r2(h.w), h: r2(h.h) }); }
+      else if (pos(h.d)) holes.push({ face: 'base', shape: 'round', x: r2(h.x), y: r2(h.y), d: r2(h.d) });
+    }
+    if (holes.length) p.holes = holes;
+    if (j.confidence === 'low') warns.push('phLow');
+    const nfl = Object.values(p.edges).reduce((s, e) => s + e.fl.length, 0);
+    if (!nfl) warns.push('phNoFl');
+    return { part: p, warns, note: String(j.note || ''), confidence: j.confidence || 'medium' };
+  }
+
+  // ---- files (browser only) ----
+  const getKey = () => { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
+  const setKey = k => { try { if (k) localStorage.setItem(KEY, k); else localStorage.removeItem(KEY); } catch (e) { } };
+  const b64 = buf => { let s = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+  // images are scaled to 2000 px on the long side and sent as JPEG; PDFs as they are
+  async function readFile(file) {
+    if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+      if (file.size > 30 * 1024 * 1024) throw new Error('phBig');
+      return { type: 'application/pdf', data: b64(await file.arrayBuffer()), name: file.name };
+    }
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('phImg')); i.src = url; });
+      const s = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(img.naturalWidth * s); cv.height = Math.round(img.naturalHeight * s);
+      const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+      const data = cv.toDataURL('image/jpeg', 0.9).split(',')[1];
+      return { type: 'image/jpeg', data, name: file.name, preview: cv.toDataURL('image/jpeg', 0.6) };
+    } finally { URL.revokeObjectURL(url); }
+  }
+
+  return { SCHEMA, MODEL, buildRequest, headers, ask, toPart, getKey, setKey, readFile };
+})();
+
+</script>
+<script>
 /* UI controller: hand input -> check (3 views + dims) -> simulate (sequence animation) */
 'use strict';
 (() => {
@@ -3255,18 +3599,44 @@ if (typeof module !== 'undefined') module.exports = CNC;
         ${n ? `<text x="${lx}" y="${nx ? (ay + by) / 2 + 17 : my + 16}" text-anchor="${anchor}" font-size="10" fill="#4b5563">${esc(lab.length > 26 ? lab.slice(0, 25) + '…' : lab)}</text>` : ''}
       </g>`);
     }
+    // cut corners (scaled) and flanges on the angled edges
+    const co = p.corners || {}, sxk = w / X, syk = h / Y;
+    const cut = k => { const c = co[k]; if (!c || !c.type || c.type === 'none' || !(+c.size > 0)) return null; const a = +c.size, b = c.type === 'chamfer' && +c.size2 > 0 ? +c.size2 : a; return { ax: Math.min(a * sxk, w / 2 - 2), by: Math.min(b * syk, h / 2 - 2) }; };
+    const SV = { FL: [x0, y1, 1, -1], FR: [x1, y1, -1, -1], BR: [x1, y0, -1, 1], BL: [x0, y0, 1, 1] };
+    const poly = [];
+    for (const k of ['FL', 'FR', 'BR', 'BL']) {
+      const [vx, vy, dx, dy] = SV[k], c = cut(k), horizFirst = k === 'FR' || k === 'BL';
+      if (!c) { poly.push(`${vx},${vy}`); continue; }
+      const P1 = horizFirst ? [vx + dx * c.ax, vy] : [vx, vy + dy * c.by], P2 = horizFirst ? [vx, vy + dy * c.by] : [vx + dx * c.ax, vy];
+      poly.push(`${P1[0]},${P1[1]}`, `${P2[0]},${P2[1]}`);
+      if (co[k].type === 'chamfer') {
+        const fls = (p.edges[k] && p.edges[k].fl) || [], n = fls.length, L = Math.hypot(P2[0] - P1[0], P2[1] - P1[1]) || 1;
+        let nx = (P2[1] - P1[1]) / L, ny = -(P2[0] - P1[0]) / L; if (nx * (vx - cx) + ny * (vy - cy) < 0) { nx = -nx; ny = -ny; }
+        for (let i = 0; i < n; i++) {
+          const o0 = 3 + i * 9, o1 = o0 + 7, col = fls[i].dir === 'down' ? '#fca5a5' : '#93c5fd';
+          strips.push(`<polygon points="${P1[0] + nx * o0},${P1[1] + ny * o0} ${P2[0] + nx * o0},${P2[1] + ny * o0} ${P2[0] + nx * o1},${P2[1] + ny * o1} ${P1[0] + nx * o1},${P1[1] + ny * o1}" fill="${col}" stroke="#1f2937" stroke-width="0.6"/>`);
+        }
+        const mx = (P1[0] + P2[0]) / 2 + nx * (n * 9 + 12), my = (P1[1] + P2[1]) / 2 + ny * (n * 9 + 12), err = S.D && S.D.errors.some(e => e.edge === k);
+        strips.push(`<g class="edge-hit" data-act="edge:${k}"><line x1="${P1[0]}" y1="${P1[1]}" x2="${P2[0]}" y2="${P2[1]}" stroke="${err ? '#dc2626' : S.open[k] ? '#b91c1c' : '#374151'}" stroke-width="${S.open[k] ? 4 : 2.5}"/>
+          <line x1="${P1[0] + nx * 12}" y1="${P1[1] + ny * 12}" x2="${P2[0] + nx * 12}" y2="${P2[1] + ny * 12}" stroke="transparent" stroke-width="28"/>
+          <text x="${mx}" y="${my + 4}" text-anchor="${nx > 0.3 ? 'start' : nx < -0.3 ? 'end' : 'middle'}" font-size="10" font-weight="700" fill="${n ? '#111827' : '#2563eb'}">${n ? esc(fls.map(flSummary).join(' · ').slice(0, 18)) : '+'}</text></g>`);
+      }
+    }
     el.innerHTML = `<svg class="topview" viewBox="0 0 ${W} ${H}">
-      <rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="${p.film === 'top' ? '#dbeafe' : '#e5e7eb'}" stroke="#374151" stroke-width="1"/>
+      <polygon points="${poly.join(' ')}" fill="${p.film === 'top' ? '#dbeafe' : '#e5e7eb'}" stroke="#374151" stroke-width="1"/>
       <text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="13" font-weight="800" fill="#1f2937">${fmt(p.x) || '?'} × ${fmt(p.y) || '?'}</text>
       <text x="${cx}" y="${cy + 12}" text-anchor="middle" font-size="10" fill="#4b5563">X × Y</text>
       ${strips.join('')}
     </svg>`;
   }
+  // the 4 base edges plus the angled (chamfered) corner edges
+  const edgeList = p => { const A = Model.angledKeys(p); A.forEach(k => { if (!p.edges[k]) p.edges[k] = { fl: [], ext0: 0, ext1: 0 }; }); return Model.EDGES.concat(A); };
+  const EICO = { F: '⬇', B: '⬆', L: '⬅', R: '➡', FL: '↙', FR: '↘', BR: '↗', BL: '↖' };
   function renderEdges() {
     const p = S.part;
     const radOpts = Tools.punches().filter(x => x.kind === 'radius').map(x => x.tipR);
-    $('#edgeCards').innerHTML = Model.EDGES.map(E => {
-      const ed = p.edges[E], fls = ed.fl || [];
+    $('#edgeCards').innerHTML = edgeList(p).map(E => {
+      const ed = p.edges[E], fls = ed.fl || [], ang = Model.isAngled(E);
       const open = !!S.open[E];
       const body = fls.map((f, i) => {
         const b = `edges.${E}.fl.${i}`;
@@ -3299,20 +3669,21 @@ if (typeof module !== 'undefined') module.exports = CNC;
         </div>`;
       }).join('');
       return `<div class="edge ${open ? 'open' : ''} ${fls.length ? 'has' : ''}" data-edge="${E}">
-        <button class="edge-h" data-act="edge:${E}"><span class="ico">${E === 'F' ? '⬇' : E === 'B' ? '⬆' : E === 'L' ? '⬅' : '➡'}</span>
+        <button class="edge-h" data-act="edge:${E}"><span class="ico ${ang ? 'ang' : ''}">${EICO[E]}</span>
           <span class="tt"><b>${T('edge' + E)}</b><small data-sum="${E}">${fls.length ? esc(fls.map(flSummary).join('  →  ')) : T('noFlange')}</small></span><span class="car">▾</span></button>
         <div class="edge-b">
           ${body}
           <button class="btn ghost" data-act="add:${E}">${fls.length ? T('addNext') : T('addFlange')}</button>
           <div class="hint" style="margin-top:8px">${T('dirHint')}</div>
-          ${fls.length ? `<details class="adv" ${(ed.tabs || []).length ? 'open' : ''}><summary>${T('tabs')}${(ed.tabs || []).length ? ' (' + ed.tabs.length + ')' : ''}</summary>
+          ${ang ? `<div class="hint">${T('angHint', { L: S.D && S.D.chains[E] && S.D.chains[E].len ? f1(S.D.chains[E].len) : '?' })}</div>` : ''}
+          ${fls.length && !ang ? `<details class="adv" ${(ed.tabs || []).length ? 'open' : ''}><summary>${T('tabs')}${(ed.tabs || []).length ? ' (' + ed.tabs.length + ')' : ''}</summary>
             ${(ed.tabs || []).map((tb, k) => `<div class="tab-row"><span class="no">${k + 1}</span>
               <label class="field"><span>${T('tabS')}</span>${numIn(`edges.${E}.tabs.${k}.s`, tb.s)}</label>
               <label class="field"><span>${T('tabW')}</span>${numIn(`edges.${E}.tabs.${k}.w`, tb.w)}</label>
               <button class="del" data-act="tabdel:${E}:${k}" aria-label="delete">🗑</button></div>`).join('')}
             <button class="btn ghost" data-act="tabadd:${E}">＋ ${T('tabAdd')}</button>
             <div class="hint">${T('tabHint', { from: T('from_' + E), L: S.D && S.D.chains[E] ? f1(S.D.chains[E].len) : '?' })}</div></details>` : ''}
-          ${fls.length ? `<details class="adv"><summary>${T('ext')}</summary><div class="row">
+          ${fls.length && !ang ? `<details class="adv"><summary>${T('ext')}</summary><div class="row">
             <label class="field"><span>${T('ext0')}</span>${numIn(`edges.${E}.ext0`, ed.ext0, 'small')}</label>
             <label class="field"><span>${T('ext1')}</span>${numIn(`edges.${E}.ext1`, ed.ext1, 'small')}</label></div><div class="hint">${T('extHint')}</div></details>` : ''}
         </div></div>`;
@@ -3322,7 +3693,7 @@ if (typeof module !== 'undefined') module.exports = CNC;
   // ---- holes, cutouts and corner cuts ----
   function faceList() {
     const out = [['base', T('faceBase')]];
-    for (const E of Model.EDGES) (S.part.edges[E].fl || []).forEach((f, i) => out.push([E + ':' + i, `${T('e' + E)} ${i + 1}`]));
+    for (const E of edgeList(S.part)) (S.part.edges[E].fl || []).forEach((f, i) => out.push([E + ':' + i, `${T('e' + E)} ${i + 1}`]));
     return out;
   }
   function renderCuts() {
@@ -3336,7 +3707,7 @@ if (typeof module !== 'undefined') module.exports = CNC;
         <div class="seg">${segBtns(`hshape:${k}`, round ? 'round' : 'rect', [['round', '◯ ' + T('round')], ['rect', '▭ ' + T('rect')]])}</div>
         <div class="row3"><label class="field"><span>X</span>${numIn(b + '.x', h.x)}</label><label class="field"><span>Y</span>${numIn(b + '.y', h.y)}</label>
           ${round ? `<label class="field"><span>Ø</span>${numIn(b + '.d', h.d)}</label>` : `<label class="field"><span>${T('wid')}</span>${numIn(b + '.w', h.w)}</label><label class="field"><span>${T('hgt')}</span>${numIn(b + '.h', h.h)}</label>`}</div>
-        <div class="hint">${fc === 'base' ? T('holeBaseHint') : T('holeFlHint', { from: T('from_' + fc[0]) })}</div>
+        <div class="hint">${fc === 'base' ? T('holeBaseHint') : T('holeFlHint', { from: T('from_' + fc.split(':')[0]) })}</div>
         <div class="ferr" data-herr="${k + 1}"></div></div>`;
     };
     $('#cutCard').innerHTML = `<div class="lbl">${T('cutTitle')}</div>
@@ -3345,8 +3716,13 @@ if (typeof module !== 'undefined') module.exports = CNC;
       <div class="lbl" style="margin-top:14px">${T('corners')}</div>
       ${Model.CORNERS.map(k => { const c = co[k] || {}, ty = c.type || 'none'; return `<div class="corner-row"><b>${T('c_' + k)}</b>
         <div class="seg">${segBtns(`corner:${k}`, ty, [['none', '—'], ['chamfer', '◸'], ['round', '◜']])}</div>
-        ${ty !== 'none' ? numIn(`corners.${k}.size`, c.size, 'small') : '<span></span>'}</div>`; }).join('')}
-      <div class="hint">${T('cornerHint')}</div>`;
+        ${ty === 'chamfer' ? `<span class="cut2">${numIn(`corners.${k}.size`, c.size, 'small', 'a')}<i>×</i>${numIn(`corners.${k}.size2`, c.size2, 'small', fmt(c.size) || 'b')}</span>` : ty !== 'none' ? numIn(`corners.${k}.size`, c.size, 'small') : '<span></span>'}</div>`; }).join('')}
+      <div class="hint">${T('cornerHint')}</div>
+      ${(() => { const rl = p.relief || { type: 'none' }, ty = rl.type || 'none';
+        return `<div class="lbl" style="margin-top:14px">${T('relief')}</div>
+        <div class="corner-row relief-row"><div class="seg">${segBtns('relief', ty, [['none', T('rl_none')], ['round', '◯ ' + T('round')], ['square', '▢ ' + T('rl_square')]])}</div>
+        ${ty !== 'none' ? numIn('relief.size', +rl.size > 0 ? rl.size : '', 'small', T('auto')) : '<span></span>'}</div>
+        <div class="hint">${T('reliefHint')} <b data-relief-info></b></div>`; })()}`;
   }
 
   function setPath(path, raw) {
@@ -3400,11 +3776,12 @@ if (typeof module !== 'undefined') module.exports = CNC;
       }
     }
     $$('#cutCard [data-herr]').forEach(el => { el.textContent = ''; });
+    const ri = $('[data-relief-info]'); if (ri) ri.textContent = D && D.reliefs && D.reliefs.length ? T('reliefOn', { n: D.reliefs.length, v: f1(D.reliefs[0].s) }) : '';
     if (D) for (const w of D.warns) if (w.hole) { const el = $(`[data-herr="${w.hole}"]`); if (el) el.textContent = warnText(w); }
     const pe = $('#partErr'); pe.textContent = msgs.slice(0, 2).join(' · '); pe.classList.toggle('on', msgs.length > 0);
     $('#btnToCheck').disabled = msgs.length > 0;
     // summaries
-    for (const E of Model.EDGES) {
+    for (const E of edgeList(S.part)) {
       const sm = $(`[data-sum="${E}"]`), fls = S.part.edges[E].fl;
       if (sm) sm.textContent = fls.length ? fls.map(flSummary).join('  →  ') : T('noFlange');
     }
@@ -3435,7 +3812,7 @@ if (typeof module !== 'undefined') module.exports = CNC;
       const el = e.target; if (!el.dataset.bind) return;
       setPath(el.dataset.bind, el.value);
       if (el.dataset.bind === 't') $$('#matCard .chips .chip').forEach(c => c.classList.toggle('on', c.textContent === String(S.part.t)));
-      if (/^(holes|corners)\./.test(el.dataset.bind) || /\.tabs\./.test(el.dataset.bind)) { afterChange(); return; }
+      if (/^(holes|corners|relief)\./.test(el.dataset.bind) || /\.tabs\./.test(el.dataset.bind)) { afterChange(); return; }
       if (/\.angle$/.test(el.dataset.bind)) { const fe = el.closest('.fl'); fe && fe.querySelectorAll('[data-act^="ang:"]').forEach(c => c.classList.toggle('on', c.dataset.act.split(':')[3] === String(+el.value))); }
       afterChange();
     });
@@ -3496,7 +3873,9 @@ if (typeof module !== 'undefined') module.exports = CNC;
           p.holes.push(last ? Object.assign({}, last, { x: Math.round((+last.x || 0) + 20) }) : { face: 'base', shape: 'round', x: Math.round((+p.x || 100) / 2), y: Math.round((+p.y || 100) / 2), d: 8 }); renderCuts(); break; }
         case 'hdel': p.holes.splice(+a[0], 1); renderCuts(); break;
         case 'hshape': { const h = p.holes[+a[0]]; h.shape = a[1]; if (a[1] === 'rect') { h.w = h.w || h.d || 10; h.h = h.h || h.d || 10; } else h.d = h.d || h.w || 8; renderCuts(); break; }
-        case 'corner': { p.corners = p.corners || {}; const c = p.corners[a[0]] = p.corners[a[0]] || {}; c.type = a[1]; if (a[1] !== 'none' && !(+c.size)) c.size = 10; renderCuts(); break; }
+        case 'corner': { p.corners = p.corners || {}; const c = p.corners[a[0]] = p.corners[a[0]] || {}; c.type = a[1]; if (a[1] !== 'none' && !(+c.size)) c.size = 10;
+          if (a[1] !== 'chamfer') Reflect.deleteProperty(c, 'size2'); renderCuts(); renderEdges(); break; }
+        case 'relief': { p.relief = Object.assign(p.relief || { size: 0 }, { type: a[0] }); renderCuts(); break; }
         case 'rad': F(a[0], a[1]).radius = +a[2]; renderEdges(); break;
         default: return;
       }
@@ -3753,7 +4132,7 @@ if (typeof module !== 'undefined') module.exports = CNC;
   function handText(st) {
     const h = st.handling, hand = [];
     if (st.idx === 0) hand.push(T('keep'));
-    else { if (h.flip) hand.push(T('flip')); if (h.endFlip) hand.push(T('flipTurn')); if (h.turn === 90) hand.push(T('turn90')); if (h.turn === 180) hand.push(T('turn180')); if (!hand.length) hand.push(T('keep')); }
+    else { if (h.flip) hand.push(T('flip')); if (h.endFlip) hand.push(T('flipTurn')); if (h.turn === 90) hand.push(T('turn90')); else if (h.turn === 180) hand.push(T('turn180')); else if (h.turn) hand.push(T('turnA', { v: h.turn })); if (!hand.length) hand.push(T('keep')); }
     return hand;
   }
   // ---- operator mode: one big step at a time ----
@@ -4559,6 +4938,7 @@ if (typeof module !== 'undefined') module.exports = CNC;
     if (pre && pre.warns.includes('cornerOdd')) W.push(`<div class="warn">⚠ ${T('cornerOddW')}</div>`);
     if (pre && pre.part.corners) W.push(`<div class="warn ok">✓ ${T('cornersW', { n: Object.keys(pre.part.corners).length })}</div>`);
     if (pre && Model.EDGES.some(E => pre.part.edges[E].tabs)) W.push(`<div class="warn ok">✓ ${T('tabsW')}</div>`);
+    if (pre && pre.part.relief && pre.part.relief.type !== 'none') W.push(`<div class="warn ok">✓ ${T('reliefW')} (${f1(pre.part.relief.size)} mm)</div>`);
     const TH = [0.88, 0.9, 0.95, 1, 1.2, 1.5, 2, 3];
     const rows = A.lines.map((l, i) => {
       const incl = l.bendAngle >= 179 ? 'HEM' : f1(180 - l.bendAngle);
@@ -4600,6 +4980,94 @@ if (typeof module !== 'undefined') module.exports = CNC;
         S.part = out.part; S.open = {}; S.lastBox = null; S.matched = false; S.plan = null;
         closeSheet(); renderPartAll(); go('part'); toast(T('importedOk'));
       };
+    });
+  }
+  // ================= PHOTO / PDF -> PART (Claude) =================
+  function keySheet(then) {
+    const has = !!Photo.getKey();
+    openSheet(T('phKeyT'), `
+      <div class="hint">${T('phKeyInfo')}</div>
+      <label class="field" style="margin-top:10px"><span>${T('phKeyL')}</span>
+        <input class="txt" id="phKey" type="password" autocomplete="off" spellcheck="false" placeholder="${has ? '••••••••' : 'sk-ant-…'}"></label>
+      <div class="warn" style="margin-top:10px">⚠ ${T('phKeyWarn')}</div>
+      <button class="btn primary big" style="width:100%;margin-top:14px" id="phKeySave">${T('phKeySave')}</button>
+      ${has ? `<button class="btn ghost" style="width:100%;margin-top:8px" id="phKeyDel">${T('phKeyDel')}</button>` : ''}`, body => {
+      body.querySelector('#phKeySave').onclick = () => {
+        const v = body.querySelector('#phKey').value.trim();
+        if (v) Photo.setKey(v);
+        if (!Photo.getKey()) { toast(T('phKeyNeed')); return; }
+        closeSheet(); then && then();
+      };
+      const del = body.querySelector('#phKeyDel');
+      if (del) del.onclick = () => { Photo.setKey(''); closeSheet(); toast(T('phKeyGone')); };
+    });
+  }
+  async function importPhoto(file) {
+    let f;
+    try { f = await Photo.readFile(file); } catch (e) { console.error(e); toast(T(e && /^ph/.test(e.message) ? e.message : 'phImg')); return; }
+    photoSheet({ f, hint: '', busy: false, err: null });
+  }
+  function photoSheet(st) {
+    const pv = st.f.preview ? `<img class="phpv" src="${st.f.preview}" alt="">` : `<div class="phpdf">📄 ${esc(st.f.name)}</div>`;
+    openSheet(T('phT'), `
+      ${pv}
+      ${st.busy ? `<div style="text-align:center;margin:18px 0"><div class="spin"></div><div class="hint">${T('phBusyT')}</div></div>` : `
+      <label class="field" style="margin-top:10px"><span>${T('phHintL')}</span>
+        <input class="txt" id="phHint" type="text" value="${esc(st.hint)}" placeholder="${T('phHintP')}"></label>
+      ${st.err ? `<div class="warn bad">⚠ ${T(st.err.error)}${st.err.msg ? ' — ' + esc(st.err.msg) : ''}</div>` : ''}
+      <div class="hint" style="margin-top:8px">${T('phCost')}</div>
+      <button class="btn primary big" style="width:100%;margin-top:12px" id="phGo">${T('phGo')} →</button>
+      <button class="btn ghost" style="width:100%;margin-top:8px" id="phKeyBtn">🔑 ${T(Photo.getKey() ? 'phKeyChange' : 'phKeyT')}</button>`}`, body => {
+      if (st.busy) return;
+      body.querySelector('#phKeyBtn').onclick = () => keySheet(() => photoSheet(st));
+      body.querySelector('#phGo').onclick = async () => {
+        st.hint = body.querySelector('#phHint').value.trim();
+        if (!Photo.getKey()) { keySheet(() => photoSheet(st)); return; }
+        st.busy = true; st.err = null; photoSheet(st);
+        const r = await Photo.ask(Photo.getKey(), st.f, st.hint);
+        st.busy = false;
+        if (r.error) { st.err = r; photoSheet(st); return; }
+        const out = Photo.toPart(r.json, { t: S.part.t, material: S.part.material, film: S.part.film });
+        if (out.error) { st.err = { error: out.error, msg: out.note || '' }; photoSheet(st); return; }
+        photoReview(st, out);
+      };
+    });
+  }
+  function photoReview(st, out) {
+    const p = out.part, W = [];
+    const conf = out.confidence;
+    W.push(`<div class="warn ${conf === 'high' ? 'ok' : conf === 'low' ? 'bad' : ''}">${conf === 'high' ? '✓' : '⚠'} ${T('phConf_' + conf)}</div>`);
+    for (const w of out.warns) if (w !== 'phLow') W.push(`<div class="warn">⚠ ${T(w)}</div>`);
+    if (out.note) W.push(`<div class="warn">💬 ${esc(out.note)}</div>`);
+    let D = null; try { D = Model.derive(p); } catch (e) { console.error(e); }
+    if (D && D.errors.length) W.push(`<div class="warn bad">⚠ ${T('phErrs', { n: D.errors.length })}</div>`);
+    const keys = Model.EDGES.concat(Model.angledKeys(p));
+    const rows = keys.filter(k => p.edges[k] && p.edges[k].fl.length).map(k => `<dt>${T('edge' + k)}</dt><dd>${esc(p.edges[k].fl.map(flSummary).join('  →  '))}</dd>`).join('');
+    const cs = Object.entries(p.corners || {}).map(([k, c]) => `${k} ${c.type === 'round' ? 'R' + fmt(c.size) : fmt(c.size) + (c.size2 ? '×' + fmt(c.size2) : '')}`).join(', ');
+    const TH = [0.88, 0.9, 0.95, 1, 1.2, 1.5, 2, 3];
+    if (!TH.includes(+p.t)) TH.push(+p.t);
+    openSheet(T('phReview'), `
+      ${st.f.preview ? `<img class="phpv" src="${st.f.preview}" alt="">` : ''}
+      <dl class="kv" style="margin-top:10px">
+        ${p.name ? `<dt>${T('name')}</dt><dd>${esc(p.name)}</dd>` : ''}
+        <dt>${T('base')}</dt><dd>${fmt(p.x)} × ${fmt(p.y)} (${T(p.dimMode === 'in' ? 'inside' : 'outside')})</dd>
+        <dt>${T('material')}</dt><dd>${T(p.material)}</dd>
+        ${rows || `<dt>${T('flanges')}</dt><dd>—</dd>`}
+        ${cs ? `<dt>${T('corners')}</dt><dd>${esc(cs)}</dd>` : ''}
+        ${p.holes ? `<dt>${T('cutTitle')}</dt><dd>${p.holes.length}</dd>` : ''}
+      </dl>
+      ${W.join('')}
+      <div class="lbl" style="margin-top:12px">${T('thickness')}</div>
+      <div class="chips scroll">${TH.sort((a, b) => a - b).map(v => `<button class="chip ${+p.t === v ? 'on' : ''}" data-t2="${v}">${v}</button>`).join('')}</div>
+      <div class="hint" style="margin-top:8px">${T('phCheck')}</div>
+      <button class="btn primary big" style="width:100%;margin-top:14px" id="phUse">${T('phUse')} →</button>
+      <button class="btn ghost" style="width:100%;margin-top:8px" id="phAgain">↻ ${T('phAgain')}</button>`, body => {
+      body.addEventListener('click', e => { const b = e.target.closest('[data-t2]'); if (!b) return; p.t = +b.dataset.t2; const sc = $('#sheetBody').scrollTop; photoReview(st, out); $('#sheetBody').scrollTop = sc; });
+      body.querySelector('#phUse').onclick = () => {
+        S.part = p; S.open = {}; S.lastBox = null; S.matched = false; S.plan = null;
+        closeSheet(); renderPartAll(); go('part'); toast(T('importedOk'));
+      };
+      body.querySelector('#phAgain').onclick = () => photoSheet(st);
     });
   }
   function drawDxfPreview(cv, A) {
@@ -4691,6 +5159,7 @@ if (typeof module !== 'undefined') module.exports = CNC;
     renderStatic(); renderPartAll(); partEvents(); checkEvents(); simEvents();
     $('#bkFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) restore(f); });
     $('#dxfFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importDXF(f); });
+    $('#photoFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importPhoto(f); });
     window.addEventListener('dragover', e => e.preventDefault());
     window.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && /\.dxf$/i.test(f.name)) importDXF(f); });
     $('#stepsNav').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) go(b.dataset.scr); });
@@ -5063,6 +5532,7 @@ const Model = (() => {
       name: '', material: 'galv', t: 0.9, film: 'top', dimMode: 'out',
       x: 300, y: 1000,
       edges: { F: { fl: [], ext0: 0, ext1: 0 }, R: { fl: [newFlange(25)], ext0: 0, ext1: 0 }, B: { fl: [], ext0: 0, ext1: 0 }, L: { fl: [newFlange(25)], ext0: 0, ext1: 0 } },
+      relief: { type: 'round', size: 0 },
     };
   }
 
@@ -5175,6 +5645,11 @@ const Model = (() => {
   // corner of the flat base between two edges, e.g. 'FR'
   const cornerKey = (E, nb) => ('FB'.includes(E) ? E + nb : nb + E);
   const CORNERS = ['FL', 'FR', 'BR', 'BL'];
+  // angled edges: a chamfered base corner can carry its own flange chain (part.edges[corner])
+  const isChamfer = c => !!(c && c.type === 'chamfer' && +c.size > 0);
+  const angledKeys = part => CORNERS.filter(k => isChamfer((part.corners || {})[k]));
+  const chainKeys = part => EDGES.concat(angledKeys(part).filter(k => part.edges[k] && (part.edges[k].fl || []).length));
+  const isAngled = E => E.length === 2;
   // hem style of an old part: gap > 0 meant an open hem
   const hemStyle = fl => fl.hem || ((+fl.gap || 0) > 0 ? 'open' : 'closed');
   // teardrop: extra angle past 180 so the leg (straight s) touches the sheet. rho = mid radius
@@ -5198,10 +5673,10 @@ const Model = (() => {
       const p = Tools.punches().find(x => x.kind === 'offset'), d = p && Tools.dies().find(x => x.kind === 'offset');
       return p && d ? { punch: p, die: d } : null;
     };
-    const chains = {}, bends = [];
-    for (const E of EDGES) {
+    const chains = {}, bends = [], keys = chainKeys(part);
+    for (const E of keys) {
       const ed = part.edges[E], fls = ed.fl || [];
-      const ch = { E, ...FRAME[E], bends: [], straights: [], len: 0, O: null };
+      const ch = { E, ...(FRAME[E] || { angled: true }), bends: [], straights: [], len: 0, O: null };
       fls.forEach((fl, i) => {
         const L = +fl.len, sign = fl.dir === 'down' ? -1 : 1;
         if (fl.type === 'joggle') {
@@ -5278,10 +5753,15 @@ const Model = (() => {
     for (const k of CORNERS) {
       const c = (part.corners || {})[k];
       const size = c && c.type && c.type !== 'none' ? +c.size || 0 : 0;
-      if (size > 0) cuts[k] = { type: c.type === 'round' ? 'round' : 'chamfer', size };
+      if (size > 0) {
+        const round = c.type === 'round', s2 = !round && +c.size2 > 0 ? +c.size2 : size;
+        cuts[k] = { type: round ? 'round' : 'chamfer', size, sx: size, sy: s2 }; // sx along X (front/back edge), sy along Y
+      }
     }
+    const cutAlong = (cu, ux) => Math.abs(ux) > 0.5 ? cu.sx : cu.sy;
     const bw = base.xR - base.xL, bh = base.yB - base.yF;
-    for (const k in cuts) if (cuts[k].size > Math.min(bw, bh) / 2 - 0.1) errors.push({ edge: 'base', code: 'cutBig', v: k });
+    for (const k in cuts) if (cuts[k].sx > bw / 2 - 0.1 || cuts[k].sy > bh / 2 - 0.1) errors.push({ edge: 'base', code: 'cutBig', v: k });
+    const basePts = { FL: [base.xL, base.yF], FR: [base.xR, base.yF], BR: [base.xR, base.yB], BL: [base.xL, base.yB] };
     for (const E of EDGES) {
       const ch = chains[E], ed = part.edges[E];
       const e0 = +ed.ext0 || 0, e1 = +ed.ext1 || 0;
@@ -5307,21 +5787,41 @@ const Model = (() => {
       } else spans = [[0, ch.len]];
       // a cut base corner trims the flanges next to it
       const cs = cuts[cornerKey(E, ch.s)], ce = cuts[cornerKey(E, ch.e)];
-      const lo = cs ? e0 + cs.size : -Infinity, hi = ce ? e0 + side - ce.size : Infinity;
+      const lo = cs ? e0 + cutAlong(cs, ch.a[0]) : -Infinity, hi = ce ? e0 + side - cutAlong(ce, ch.a[0]) : Infinity;
       spans = spans.map(sp => [Math.max(sp[0], lo), Math.min(sp[1], hi)]).filter(sp => sp[1] - sp[0] > 0.05);
       if (!spans.length && ch.bends.length) { errors.push({ edge: E, code: 'widthSmall' }); spans = [[0, Math.max(ch.len, 1)]]; }
       ch.spans = spans; ch.w0 = spans[0][0]; ch.w1 = spans[spans.length - 1][1];
       ch.mlen = spans.reduce((s, sp) => s + sp[1] - sp[0], 0);
       ch.blen = ch.w1 - ch.w0; // length the punch has to cover
     }
+    // angled edges: the chamfer line of the base, from the next-side point (O) back to the previous-side point
+    const ORDER = ['FL', 'FR', 'BR', 'BL'];
+    const chamferEnds = k => {
+      const n = ORDER.indexOf(k), V = basePts[k], cu = cuts[k];
+      const Pv = basePts[ORDER[(n + 3) % 4]], Nx = basePts[ORDER[(n + 1) % 4]];
+      const uIn = [Math.sign(Pv[0] - V[0]), Math.sign(Pv[1] - V[1])], uOut = [Math.sign(Nx[0] - V[0]), Math.sign(Nx[1] - V[1])];
+      const cI = cutAlong(cu, uIn[0]), cO = cutAlong(cu, uOut[0]);
+      return { A: [V[0] + uIn[0] * cI, V[1] + uIn[1] * cI], Bq: [V[0] + uOut[0] * cO, V[1] + uOut[1] * cO], uIn, uOut, cI, cO };
+    };
+    for (const k of keys) {
+      if (!isAngled(k)) continue;
+      const ch = chains[k];
+      if (!cuts[k]) { errors.push({ edge: k, code: 'widthSmall' }); continue; }
+      const { A, Bq } = chamferEnds(k), L = Math.hypot(A[0] - Bq[0], A[1] - Bq[1]), d = [(Bq[0] - A[0]) / L, (Bq[1] - A[1]) / L];
+      ch.u = [d[1], -d[0], 0]; ch.a = [-d[0], -d[1], 0]; ch.O = [Bq[0], Bq[1], 0]; ch.len = L;
+      ch.angle = G.deg(Math.atan2(ch.u[1], ch.u[0]));
+      ch.dev = ch.bends.reduce((s, b, i) => s + b.Lb + ch.straights[i], 0);
+      ch.spans = [[0, L]]; ch.w0 = 0; ch.w1 = L; ch.mlen = L; ch.blen = L;
+      if (L < 1) errors.push({ edge: k, code: 'widthSmall' });
+    }
     // flat pattern rectangles in XY (flat state, base at center)
     const rects = [[base.xL, base.yF, base.xR, base.yB]];
     const bendLines = [];
-    for (const E of EDGES) {
-      const ch = chains[E]; if (!ch.bends.length) continue;
+    for (const E of keys) {
+      const ch = chains[E]; if (!ch.bends.length || !ch.spans) continue;
       for (const [w0, w1] of ch.spans) {
         const p0 = G.madd(ch.O, ch.a, w0), p1 = G.madd(ch.O, ch.a, w1), q0 = G.madd(p0, ch.u, ch.dev);
-        rects.push([Math.min(p0[0], p1[0], q0[0]), Math.min(p0[1], p1[1], q0[1]), Math.max(p0[0], p1[0], q0[0]), Math.max(p0[1], p1[1], q0[1])]);
+        if (!isAngled(E)) rects.push([Math.min(p0[0], p1[0], q0[0]), Math.min(p0[1], p1[1], q0[1]), Math.max(p0[0], p1[0], q0[0]), Math.max(p0[1], p1[1], q0[1])]);
         let s = 0;
         ch.bends.forEach((b, i) => {
           const c = s + b.Lb / 2;
@@ -5332,18 +5832,18 @@ const Model = (() => {
     }
     const flat = flatOutline(rects);
     // corner cuts: shorten the two outline edges at the base corner and join them
-    const basePts = { FL: [base.xL, base.yF], FR: [base.xR, base.yF], BR: [base.xR, base.yB], BL: [base.xL, base.yB] };
     for (const k in cuts) {
-      const V = basePts[k], c = cuts[k].size, ends = [];
+      const V = basePts[k], ends = [];
       for (const sg of flat.segs) for (let e = 0; e < 2; e++) {
         if (Math.hypot(sg[e][0] - V[0], sg[e][1] - V[1]) > 1e-4) continue;
         const Q = sg[1 - e], L = Math.hypot(Q[0] - V[0], Q[1] - V[1]);
+        const u = [(Q[0] - V[0]) / L, (Q[1] - V[1]) / L], c = cutAlong(cuts[k], u[0]);
         if (L < c - 1e-6) continue;
-        const u = [(Q[0] - V[0]) / L, (Q[1] - V[1]) / L];
         sg[e] = [V[0] + u[0] * c, V[1] + u[1] * c]; ends.push({ p: sg[e], u });
       }
       if (ends.length !== 2) { warns.push({ code: 'cutSkip', v: k }); continue; }
       if (cuts[k].type === 'round') {
+        const c = cuts[k].size;
         const C = [V[0] + (ends[0].u[0] + ends[1].u[0]) * c, V[1] + (ends[0].u[1] + ends[1].u[1]) * c];
         const a0 = Math.atan2(ends[0].p[1] - C[1], ends[0].p[0] - C[0]);
         let a1 = Math.atan2(ends[1].p[1] - C[1], ends[1].p[0] - C[0]), da = a1 - a0;
@@ -5351,7 +5851,62 @@ const Model = (() => {
         let prev = ends[0].p;
         for (let n = 1; n <= 8; n++) { const an = a0 + da * n / 8, q = [C[0] + c * Math.cos(an), C[1] + c * Math.sin(an)]; flat.segs.push([prev, q]); prev = q; }
         flat.area -= c * c * (1 - Math.PI / 4);
-      } else { flat.segs.push([ends[0].p, ends[1].p]); flat.area -= c * c / 2; }
+      } else {
+        flat.area -= cuts[k].sx * cuts[k].sy / 2;
+        const ch = chains[k];
+        if (ch && ch.bends.length && ch.u) { // flange on the angled edge: rectangle out from the chamfer line
+          const o = p => [p[0] + ch.u[0] * ch.dev, p[1] + ch.u[1] * ch.dev], P1 = ends[0].p, P2 = ends[1].p;
+          flat.segs.push([P1, o(P1)], [o(P1), o(P2)], [o(P2), P2]); flat.area += ch.len * ch.dev;
+          for (const q of [o(P1), o(P2)]) { flat.box[0] = Math.min(flat.box[0], q[0]); flat.box[1] = Math.min(flat.box[1], q[1]); flat.box[2] = Math.max(flat.box[2], q[0]); flat.box[3] = Math.max(flat.box[3], q[1]); }
+          flat.w = flat.box[2] - flat.box[0]; flat.h = flat.box[3] - flat.box[1];
+        } else flat.segs.push([ends[0].p, ends[1].p]);
+      }
+    }
+    // corner relief: where two flanges meet at a base corner, cut a round / square notch so the bends don't tear
+    const rel = part.relief && part.relief.type && part.relief.type !== 'none' ? part.relief : null, reliefs = [];
+    if (rel) for (const k of CORNERS) {
+      if (cuts[k]) continue;
+      const c1 = chains[k[0]], c2 = chains[k[1]];
+      if (!c1.bends.length || !c2.bends.length) continue;
+      const atCorner = ch => {
+        const ed = part.edges[ch.E];
+        return cornerKey(ch.E, ch.s) === k ? !(+ed.ext0) && ch.spans[0][0] < 1e-6 : !(+ed.ext1) && ch.spans[ch.spans.length - 1][1] > ch.len - 1e-6;
+      };
+      if (!atCorner(c1) || !atCorner(c2)) continue;
+      let s = +rel.size > 0 ? +rel.size : t + Math.max(c1.bends[0].r, c2.bends[0].r);
+      s = Math.min(s, 0.9 * Math.min(c1.dev, c2.dev), Math.min(bw, bh) / 2 - 0.1);
+      if (!(s > 0.05)) continue;
+      const V = basePts[k], ends = [];
+      for (const sg of flat.segs) for (let e = 0; e < 2; e++) {
+        if (Math.hypot(sg[e][0] - V[0], sg[e][1] - V[1]) > 1e-4) continue;
+        const Q = sg[1 - e], L = Math.hypot(Q[0] - V[0], Q[1] - V[1]);
+        if (L < s - 1e-6) continue;
+        const u = [(Q[0] - V[0]) / L, (Q[1] - V[1]) / L];
+        ends.push({ sg, e, u });
+      }
+      if (ends.length !== 2) continue;
+      for (const x of ends) x.sg[x.e] = [V[0] + x.u[0] * s, V[1] + x.u[1] * s];
+      const [u0, u1] = [ends[0].u, ends[1].u], at = (a, b) => [V[0] + (a[0] + b[0]) * s, V[1] + (a[1] + b[1]) * s];
+      const path = [ends[0].sg[ends[0].e]];
+      let patch;
+      if (rel.type === 'square') {
+        const m0 = [-u0[0], -u0[1]], m1 = [-u1[0], -u1[1]];
+        path.push(at(u0, m1), at(m0, m1), at(m0, u1));
+        flat.area -= 3 * s * s;
+        patch = [V, [V[0] - u0[0] * s, V[1] - u0[1] * s], at([-u0[0], -u0[1]], [-u1[0], -u1[1]]), [V[0] - u1[0] * s, V[1] - u1[1] * s]];
+      } else {
+        const a0 = Math.atan2(u0[1], u0[0]); let da = Math.atan2(u1[1], u1[0]) - a0;
+        while (da > Math.PI) da -= 2 * Math.PI; while (da <= -Math.PI) da += 2 * Math.PI;
+        const long = da > 0 ? da - 2 * Math.PI : da + 2 * Math.PI; // the long way round goes through the base
+        for (let q = 1; q < 18; q++) path.push([V[0] + s * Math.cos(a0 + long * q / 18), V[1] + s * Math.sin(a0 + long * q / 18)]);
+        flat.area -= 0.75 * Math.PI * s * s;
+        const b0 = Math.atan2(-u0[1], -u0[0]); let db = Math.atan2(-u1[1], -u1[0]) - b0;
+        while (db > Math.PI) db -= 2 * Math.PI; while (db <= -Math.PI) db += 2 * Math.PI;
+        patch = [V]; for (let q = 0; q <= 6; q++) patch.push([V[0] + s * Math.cos(b0 + db * q / 6), V[1] + s * Math.sin(b0 + db * q / 6)]);
+      }
+      path.push(ends[1].sg[ends[1].e]);
+      for (let q = 1; q < path.length; q++) flat.segs.push([path[q - 1], path[q]]);
+      reliefs.push({ k, type: rel.type === 'square' ? 'square' : 'round', s, V, patch });
     }
     // base outline (CCW) with the cuts, for the 3D base
     let basePoly = null;
@@ -5363,7 +5918,7 @@ const Model = (() => {
         if (!cu) { basePoly.push(V); return; }
         const P = basePts[order[(n + 3) % 4]], Nx = basePts[order[(n + 1) % 4]], c = cu.size;
         const uIn = [Math.sign(P[0] - V[0]), Math.sign(P[1] - V[1])], uOut = [Math.sign(Nx[0] - V[0]), Math.sign(Nx[1] - V[1])];
-        const A = [V[0] + uIn[0] * c, V[1] + uIn[1] * c], Bq = [V[0] + uOut[0] * c, V[1] + uOut[1] * c];
+        const A = [V[0] + uIn[0] * cutAlong(cu, uIn[0]), V[1] + uIn[1] * cutAlong(cu, uIn[0])], Bq = [V[0] + uOut[0] * cutAlong(cu, uOut[0]), V[1] + uOut[1] * cutAlong(cu, uOut[0])];
         if (cu.type === 'round') {
           const C = [V[0] + (uIn[0] + uOut[0]) * c, V[1] + (uIn[1] + uOut[1]) * c];
           const a0 = Math.atan2(A[1] - C[1], A[0] - C[0]); let da = Math.atan2(Bq[1] - C[1], Bq[0] - C[0]) - a0;
@@ -5382,15 +5937,17 @@ const Model = (() => {
     if (Math.max(flat.w, flat.h) > 2000 && Math.min(flat.w, flat.h) > 600) warns.push({ code: 'bigSheet' });
     flat.bendLines = bendLines;
     flat.holes = holes;
-    return { part, t, chains, bends, base, errors, warns, flat, holes, cuts, basePoly };
+    flat.segs = flat.segs.filter(sg => Math.hypot(sg[1][0] - sg[0][0], sg[1][1] - sg[0][1]) > 1e-6);
+    flat.reliefs = reliefs;
+    return { part, t, chains, keys, bends, base, errors, warns, flat, holes, cuts, basePoly, reliefs };
   }
 
   // a point of the flat blank -> { face, x, y } in hole coordinates (null if on a bend zone or off the part)
   function locateFlat(D, P) {
     const B = D.base, X = +D.part.x, Y = +D.part.y;
     if (P[0] >= B.xL - 1e-6 && P[0] <= B.xR + 1e-6 && P[1] >= B.yF - 1e-6 && P[1] <= B.yB + 1e-6) return { face: 'base', x: P[0] + X / 2, y: P[1] + Y / 2 };
-    for (const E of EDGES) {
-      const ch = D.chains[E]; if (!ch.bends.length) continue;
+    for (const E of D.keys || EDGES) {
+      const ch = D.chains[E]; if (!ch.bends.length || !ch.O) continue;
       const r = [P[0] - ch.O[0], P[1] - ch.O[1]], s = r[0] * ch.u[0] + r[1] * ch.u[1], w = r[0] * ch.a[0] + r[1] * ch.a[1];
       if (s < 0 || !ch.spans.some(sp => w >= sp[0] - 1e-6 && w <= sp[1] + 1e-6)) continue;
       let pos = 0;
@@ -5538,8 +6095,8 @@ const Model = (() => {
       c: [[B.xL, B.yF, h], [B.xR, B.yF, h], [B.xR, B.yF, -h], [B.xL, B.yF, -h], [B.xL, B.yB, h], [B.xR, B.yB, h], [B.xR, B.yB, -h], [B.xL, B.yB, -h]],
     });
     const prof = {};
-    for (const E of EDGES) {
-      const ch = D.chains[E]; if (!ch.bends.length) continue;
+    for (const E of D.keys || EDGES) {
+      const ch = D.chains[E]; if (!ch.bends.length || !ch.O) continue;
       const pr = chainProfile(D, ch, ang); prof[E] = pr;
       for (let k = 1; k < pr.pts.length; k++) {
         const A = pr.pts[k - 1], Bp = pr.pts[k];
@@ -5566,6 +6123,10 @@ const Model = (() => {
       const at = (u, v, nn) => { const s2 = o.s + v; const q = [inf.E[0] + d[0] * s2 + n[0] * nn, inf.E[1] + d[1] * s2 + n[1] * nn]; return to3(ch, q[0], q[1], o.w + u); };
       return { o, top: o.local.map(([u, v]) => at(u, v, off)), bot: o.local.map(([u, v]) => at(u, v, -off)) };
     }).filter(Boolean);
+    for (const r of D.reliefs || []) {
+      const off = h + Math.max(0.04, t * 0.05);
+      holes.push({ relief: r, top: r.patch.map(p => [p[0], p[1], off]), bot: r.patch.map(p => [p[0], p[1], -off]) });
+    }
     return { pieces, prof, holes };
   }
 
@@ -5594,7 +6155,7 @@ const Model = (() => {
     return { P, aB, uj, m0, g, S3, len: ch.blen };
   }
 
-  return { locateFlat, EDGES, FRAME, CORNERS, cornerKey, hemStyle, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor, toolPref, availTools, isChoice, stationsOf, stationLayout, airRadius, solveCal, springback };
+  return { locateFlat, EDGES, FRAME, CORNERS, cornerKey, angledKeys, chainKeys, isAngled, hemStyle, newPart, newFlange, derive, geometry, chainProfile, bendFrame, to3, chooseTooling, kFactor, toolPref, availTools, isChoice, stationsOf, stationLayout, airRadius, solveCal, springback };
 })();
 
 ;
@@ -5694,6 +6255,20 @@ const Planner = (() => {
       const yz = G.hull(c.map(p => [p[1], p[2]]));
       return { pc, c, x0, x1, yz, bb: G.bbox2(yz) };
     });
+  }
+
+  // cross-section of a piece cut to the tool length [xa, xb] (angled flanges only partly overlap a tool)
+  function clipYZ(e, xa, xb) {
+    if (e.x0 >= xa - 1e-9 && e.x1 <= xb + 1e-9) return e;
+    const c = e.c, pts = [];
+    for (const p of c) if (p[0] >= xa && p[0] <= xb) pts.push([p[1], p[2]]);
+    for (let i = 0; i < c.length; i++) for (let j = i + 1; j < c.length; j++) {
+      const p = c[i], q = c[j], dx = q[0] - p[0]; if (Math.abs(dx) < 1e-12) continue;
+      for (const xc of [xa, xb]) { const s = (xc - p[0]) / dx; if (s > 0 && s < 1) pts.push([p[1] + (q[1] - p[1]) * s, p[2] + (q[2] - p[2]) * s]); }
+    }
+    if (pts.length < 3) return null;
+    const yz = G.hull(pts);
+    return yz.length >= 3 ? { yz, bb: G.bbox2(yz) } : null;
   }
 
   function hitDepth(yz, bb, polys, dy, dz) {
@@ -5811,7 +6386,9 @@ const Planner = (() => {
     res.punchSegs = fit; res.punchX = [c0, c0 + fit.sum];
     const dsegs = Tools.parseSegs(die.segs);
     const dMax = Math.min(dsegs.reduce((s, x) => s + x.len, 0), stn ? +stn.len || 0 : Infinity);
-    const dfit = G.segFit(dsegs, Math.min(L, dMax), dMax, L) || { sum: Math.min(L, dMax), parts: [] };
+    // flanges on angled edges lie just past the bend ends: there the die must not stick out (die <= bend, ends within the corner zone)
+    const angled = (D.keys || []).some(k => k.length === 2);
+    const dfit = (angled && G.segFit(dsegs, Math.max(1, L - 2 * (b.r + t) - 2 * CLEAR - 1), Math.min(L, dMax), L)) || G.segFit(dsegs, Math.min(L, dMax), dMax, L) || { sum: Math.min(L, dMax), parts: [] };
     res.dieSegs = dfit; res.dieX = [-dfit.sum / 2, dfit.sum / 2];
     if (hard) { res.ok = false; res.issues.push({ code: 'hitPunch' }); }
     if (jog) {
@@ -5837,10 +6414,12 @@ const Planner = (() => {
         const inD = e.x1 > res.dieX[0] && e.x0 < res.dieX[1];
         const moving = isMoving(e.pc, b);
         if (inP && !(op.kind === 'close' && moving)) {
-          if (!jog && hitDepth(e.yz, e.bb, ps.convex, 0, zt) > TOL) addHit(res, 'hitPunch', e);
+          const cp = jog ? null : clipYZ(e, res.punchX[0], res.punchX[1]);
+          if (cp && hitDepth(cp.yz, cp.bb, ps.convex, 0, zt) > TOL) addHit(res, 'hitPunch', e);
           if (hitDepth(e.yz, e.bb, mb.upper, 0, zt + H) > TOL) addHit(res, 'hitRam', e);
         }
-        if (!jog && !(op.kind === 'close' && b.hem === 'roll') && inD && hitDepth(e.yz, e.bb, ds.convex, 0, 0) > TOL + (op.kind === 'close' ? 0.2 : 0)) addHit(res, 'hitDie', e);
+        const cd = !jog && !(op.kind === 'close' && b.hem === 'roll') && inD ? clipYZ(e, res.dieX[0], res.dieX[1]) : null;
+        if (cd && hitDepth(cd.yz, cd.bb, ds.convex, 0, 0) > TOL + (op.kind === 'close' ? 0.2 : 0)) addHit(res, 'hitDie', e);
         if (hitDepth(e.yz, e.bb, mb.lower, 0, 0) > TOL) addHit(res, 'hitTable', e);
       }
     }
@@ -5876,8 +6455,9 @@ const Planner = (() => {
     const out = { Zb, Xb, flip: false, turn: 0 };
     if (!prev) return out;
     if (G.dot(prev.Zb, Zb) < -0.5) out.flip = true;
-    const dx = G.dot(prev.Xb, Xb);
-    if (dx < -0.5) out.turn = 180; else if (Math.abs(dx) < 0.5) out.turn = 90;
+    // turn on the table: angle between the old and new base X axis (angled edges give e.g. 45°)
+    const dx = G.clamp(G.dot(prev.Xb, Xb), -1, 1), a = Math.round(G.deg(Math.acos(dx)) / 5) * 5;
+    out.turn = a <= 15 ? 0 : a >= 165 ? 180 : a >= 80 && a <= 100 ? 90 : a;
     if (out.flip && out.turn === 180) { out.turn = 0; out.endFlip = true; }
     return out;
   }
