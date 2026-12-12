@@ -121,6 +121,8 @@ Limits: diagonal bend lines, and bends on a flange that run across the flange (a
 - `js/views.js`: part, machine and tool meshes, dimensions, flat pattern, DXF export
 - `js/dxf.js`: DXF import (parser, bend-line detection, blank → part model)
 - `js/photo.js`: photo / PDF of a drawing → part, read by Claude through the Anthropic API with the user's own key
+- `js/art.js`: launch and menu artwork (made locally with ComfyUI), inlined so the app works offline
+- `MOTION.md`: the look and motion rules (colours, type, timing, where things move)
 - `js/app.js`: phone UI; `js/i18n.js`: English and Mongolian strings
 - `js/worker.js`: runs the planner in a background thread
 - `js/qr.js`: small QR code encoder for the job card

@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#b91c1c">
+<meta name="theme-color" content="#F3F1EC">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Bend Simulator</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/app.css?v=1ab90b4657">
+<link rel="stylesheet" href="css/app.css?v=eba4a98938">
 </head>
 <body>
 <header class="top">
-  <div class="brand"><span class="logo">⌐</span><span id="appTitle">Bend Simulator</span></div>
+  <div class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path class="m-base" d="M4 24H18"/><path class="m-fl" d="M18 24H30"/><circle class="m-crease" cx="18" cy="24" r="2.2"/></svg><span id="appTitle">Bend Simulator</span></div>
   <div class="top-act">
     <button class="icon-btn" id="btnLang" aria-label="Language">EN</button>
     <button class="icon-btn" id="btnMenu" aria-label="Menu">☰</button>
@@ -24,6 +24,7 @@
   <button data-scr="part" class="on"><b>1</b><span data-t="part"></span></button>
   <button data-scr="check"><b>2</b><span data-t="check"></span></button>
   <button data-scr="sim"><b>3</b><span data-t="sim"></span></button>
+  <i class="steps-ind" aria-hidden="true"></i>
 </nav>
 
 <main>
@@ -107,18 +108,19 @@
 <div class="busy" id="busy"><div class="busy-box"><div class="spin"></div><div data-t="planning"></div><div class="prog"><i id="busyBar"></i></div><button class="btn small" id="busyCancel" data-t="cancel"></button></div></div>
 <div class="toast" id="toast"></div>
 
-<script src="js/geom.js?v=1ab90b4657"></script>
-<script src="js/i18n.js?v=1ab90b4657"></script>
-<script src="js/tools.js?v=1ab90b4657"></script>
-<script src="js/model.js?v=1ab90b4657"></script>
-<script src="js/planner.js?v=1ab90b4657"></script>
-<script src="js/render3d.js?v=1ab90b4657"></script>
-<script src="js/dxf.js?v=1ab90b4657"></script>
-<script src="js/views.js?v=1ab90b4657"></script>
-<script src="js/qr.js?v=1ab90b4657"></script>
-<script src="js/cnc.js?v=1ab90b4657"></script>
-<script src="js/photo.js?v=1ab90b4657"></script>
-<script src="js/app.js?v=1ab90b4657"></script>
+<script src="js/art.js?v=eba4a98938"></script>
+<script src="js/geom.js?v=eba4a98938"></script>
+<script src="js/i18n.js?v=eba4a98938"></script>
+<script src="js/tools.js?v=eba4a98938"></script>
+<script src="js/model.js?v=eba4a98938"></script>
+<script src="js/planner.js?v=eba4a98938"></script>
+<script src="js/render3d.js?v=eba4a98938"></script>
+<script src="js/dxf.js?v=eba4a98938"></script>
+<script src="js/views.js?v=eba4a98938"></script>
+<script src="js/qr.js?v=eba4a98938"></script>
+<script src="js/cnc.js?v=eba4a98938"></script>
+<script src="js/photo.js?v=eba4a98938"></script>
+<script src="js/app.js?v=eba4a98938"></script>
 <script>
 if ('serviceWorker' in navigator && /^https:|^http:\/\/(localhost|127\.0\.0\.1)/.test(location.href) && !document.getElementById('workerSrc')) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e));

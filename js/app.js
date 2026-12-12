@@ -667,6 +667,7 @@
     if (!S.op || !S.plan) return;
     const N = S.plan.steps.length, done = S.step >= N - 1 && S.prog >= 1 && S.opDone;
     const st = curStep(), el = $('#opPanel');
+    el.classList.toggle('roll', el._st !== undefined && el._st !== S.step); el._st = S.step;
     const nav = `<div class="op-nav"><button class="btn big" data-op="prev">◀ ${T('opBack')}</button>
       <button class="btn big" data-op="replay">↻</button>
       <button class="btn big primary" data-op="next">${done ? T('opAgain') : T('opNext') + ' ▶'}</button></div>`;
@@ -757,6 +758,7 @@
   function renderStepCard() {
     if (S.op) renderOp();
     const st = curStep(), el = $('#stepCard');
+    el.classList.toggle('roll', el._st !== undefined && el._st !== S.step); el._st = S.step;
     if (!st) { el.innerHTML = `<div class="warn ok">✓ ${T('allOk')}</div>`; return; }
     const b = st.op.bend, mat = Tools.mat(S.part.material);
     const incl = st.op.kind === 'close' ? 0 : 180 - st.op.target;
@@ -1079,6 +1081,7 @@
     updateWake();
     $$('.scr').forEach(s => s.classList.toggle('on', s.id === 'scr-' + scr));
     $$('#stepsNav button').forEach(b => b.classList.toggle('on', b.dataset.scr === scr));
+    $('#stepsNav').dataset.i = ['part', 'check', 'sim'].indexOf(scr);
     if (!noPush) history.pushState({ scr }, '', '#' + scr);
     window.scrollTo(0, 0);
     if (scr === 'part') { updatePreview(); }
@@ -1087,16 +1090,26 @@
   }
 
   // ================= MENU / SHEETS =================
+  let sheetT = 0;
   function openSheet(title, html, onBind) {
+    clearTimeout(sheetT); $('#sheet').classList.remove('out'); $('#sheetBg').classList.remove('out');
     // fresh body element each time, so click handlers of an earlier sheet never pile up
     const old = $('#sheetBody'), nb = old.cloneNode(false); old.replaceWith(nb);
     $('#sheetTitle').textContent = title; nb.innerHTML = html;
     $('#sheet').classList.add('on'); $('#sheetBg').classList.add('on');
     onBind && onBind($('#sheetBody'));
   }
-  function closeSheet() { $('#sheet').classList.remove('on'); $('#sheetBg').classList.remove('on'); }
+  function closeSheet() {
+    const sh = $('#sheet'), bg = $('#sheetBg');
+    if (!sh.classList.contains('on')) return;
+    clearTimeout(sheetT);
+    if (reduced()) { sh.classList.remove('on'); bg.classList.remove('on'); return; }
+    sh.classList.add('out'); bg.classList.add('out');
+    sheetT = setTimeout(() => { sh.classList.remove('on', 'out'); bg.classList.remove('on', 'out'); }, 200);
+  }
+  const reduced = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   function menu() {
-    openSheet('☰', `
+    openSheet('☰', `${typeof Art !== 'undefined' ? `<img class="menu-art" src="${Art.sheetWide}" alt="">` : ''}
       <button class="menu-item" data-m="new">＋ ${T('newPart')}</button>
       <button class="menu-item" data-m="save">💾 ${T('save')}</button>
       <button class="menu-item" data-m="saved">📂 ${T('saved')}</button>
@@ -1680,10 +1693,23 @@
   }
 
   // ================= INIT =================
+  // launch splash: artwork + folding mark, once per session, tap to skip (MOTION.md 9)
+  function splash() {
+    $('#stepsNav').dataset.i = 0;
+    try { if (sessionStorage.getItem('bend.splash') || reduced() || typeof Art === 'undefined' || /[#&]p=/.test(location.hash)) return; sessionStorage.setItem('bend.splash', 1); } catch (e) { return; }
+    const el = document.createElement('div');
+    el.className = 'splash';
+    el.innerHTML = `<img src="${Art.sheet}" alt=""><div class="splash-t">${document.querySelector('.brand .mark').outerHTML}<b>${esc(T('app'))}</b><small>LEK NCP175-40</small></div>`;
+    document.body.appendChild(el);
+    const end = () => { if (el.classList.contains('gone')) return; el.classList.add('gone'); setTimeout(() => el.remove(), 420); };
+    el.addEventListener('pointerdown', end);
+    setTimeout(end, 1100);
+  }
   function init() {
     S.part = loadPart();
     Model.EDGES.forEach(E => { if (!S.part.edges[E]) S.part.edges[E] = { fl: [], ext0: 0, ext1: 0 }; });
     renderStatic(); renderPartAll(); partEvents(); checkEvents(); simEvents();
+    splash();
     $('#bkFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) restore(f); });
     $('#dxfFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importDXF(f); });
     $('#photoFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importPhoto(f); });

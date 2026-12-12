@@ -53,7 +53,7 @@ const R3D = (() => {
       this.pr = pr; this.loc = { p: gl.getAttribLocation(pr, 'p'), n: gl.getAttribLocation(pr, 'n'), c: gl.getAttribLocation(pr, 'c'), mvp: gl.getUniformLocation(pr, 'mvp'), lit: gl.getUniformLocation(pr, 'lit'), alpha: gl.getUniformLocation(pr, 'alpha') };
       this.bufs = {}; this.meshes = [];
       this.cam = { theta: -0.75, phi: 0.95, dist: 1000, target: [0, 0, 0], ortho: false, up: [0, 0, 1] };
-      this.bg = [0.95, 0.96, 0.97];
+      this.bg = [0.957, 0.949, 0.929];
       this.onChange = null;
       this._controls();
     }
