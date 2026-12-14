@@ -18,6 +18,7 @@ A press brake bending simulator for phones. It runs in the browser with no serve
 - **Tool stations** (Simulate → *Tool stations*): set up several punch + die pairs side by side on the bed, e.g. R0.5 + V3 at one end and the hem tool next to it. Each station has a length; *Suggest from plan* fills them in. The plan then walks between stations instead of changing tools, each step says which station to use, and a bed drawing shows where they sit. Warns when a bend is longer than its station or the stations don't fit on the 4 m bed.
 - **Production time** (Simulate): time per part and for the whole batch (quantity) including tool setups. Change the seconds for load, stroke, flip, setup… in Menu → Tools.
 - **Job card** (Menu → 🖨 Job card): one A4 sheet with 3D/front/top/side views with sizes, the flat blank, the step table (angle, program angle, X, R, tools/station, handling), tool setups, production time, notes, the part photo and a QR code that opens the part on another phone. *Print / PDF* uses the phone's print dialog (save as PDF there).
+- **Resume after reload:** if the phone reloads the page or kills the tab, the app reopens on the same screen and step of the same part (this tab only; a changed part starts at Part).
 - **Part library** (Menu → Save / Saved parts): customer, job number, quantity, notes and a photo of the real part. Search by any of them, *Copy* a part to make a variant, and tap *✓ Made* to record the last-made date.
 ### Controller program
 - **Controller program** (Simulate → 🖥 *Controller program*, or Menu): one row per step with the **Y** ram depth, **X** backgauge, **R** finger height, **Z** finger positions, the target angle and the program angle (springback included), bend length, force, bend speed, slow-down point and opening, tools/station and handling.
@@ -68,6 +69,9 @@ A press brake bending simulator for phones. It runs in the browser with no serve
 - **Inner radius:** air bending gives r = 0.16·V for steel/galv, 0.21·V for stainless and 0.14·V for aluminium, but never less than the punch tip radius. Radius bends use the R20/R25 set.
 - **Die choice:** only ticked dies are considered; a per-step pick wins. Otherwise it aims for V ≈ 8·t, needs the flange to be at least 0.72·V, and penalizes V below 4·t. The punch tip radius is matched to t and must fit the V.
 - **Force:** 68·t²/V·(UTS/450) t/m. Hem flattening is about 5× that.
+- **Springback (estimate):** the material value is for a 90° bend and scales with the bend angle (a 45° bend gets half). Measured test bends replace it.
+- **Machine length:** a bend longer than the 4 m machine fails the plan, even if the punch segments add up to more.
+- **Angles:** an empty angle means 90°; anything outside 1–179° is an error.
 - **Hem:** pre-bend in the V die to the die angle, then close with the hemming punch.
 - **Sequence:** beam search. Each candidate step is checked for collisions at 50% and 100% of the bend against your tool shapes, the clamp, the die holder and the backgauge range.
   The search scores fewer tool changes, fewer flips and turns, and outer bends first. Segmented punch lengths are fitted between existing walls by subset-sum over the 835 mm sectional set.

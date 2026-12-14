@@ -2,6 +2,7 @@
 'use strict';
 const I18N = {
   en: {
+    aLang: 'Language', aMenu: 'Menu', aUndo: 'Undo', aRedo: 'Redo', aPrev: 'Previous step', aPlay: 'Play or pause', aNext: 'Next step', aProg: 'Bend progress', aReplay: 'Replay this step', menuT: 'Menu', kg: 'kg', errorT: 'Error', partN: 'Part', link: 'Link', xy: 'X × Y',
     app: 'Bend Simulator', part: 'Part', check: 'Check', sim: 'Simulate',
     templates: 'Quick start', material: 'Material', thickness: 'Thickness (mm)', film: 'Laser film', dims: 'Dimensions are',
     outside: 'Outside', inside: 'Inside', top: 'Top', bottom: 'Bottom', none: 'None',
@@ -131,14 +132,15 @@ const I18N = {
     importedOk: 'Imported — check dimensions', dxfErr: 'Could not read DXF', srcNote: 'note', srcLayer: 'layer', srcDefault: 'default — check!',
     newPart: 'New part', sure: 'Discard current part?', mm: 'mm', t: 't',
     speed: 'Speed', fixFirst: 'Fix the red items first',
-    e_lenMissing: 'Enter a length', e_tooShort: 'Too short for this bend (flat part {v} mm)', e_baseMissing: 'Enter base size', e_baseSmall: 'Base is too small for these bends', e_widthSmall: 'Flange width is too small',
+    e_angleRange: 'Angle must be 1–179°', e_thick: 'Enter a thickness above 0', e_lenMissing: 'Enter a length', e_tooShort: 'Too short for this bend (flat part {v} mm)', e_baseMissing: 'Enter base size', e_baseSmall: 'Base is too small for these bends', e_widthSmall: 'Flange width is too small',
     w_radiusSub: 'Closest radius tool used', w_noTool: 'No suitable tool in library', w_shortFlange: 'Flange shorter than die allows (min ≈0.72·V)',
-    i_gaugeFar: 'Backgauge out of range ({v} mm)', i_flangeShort: 'Flange may fall into die (X={v} mm)', i_punchShort: 'Punch {v} mm shorter than bend {L} mm', i_punchNoFit: 'Punch does not fit between flanges (space {v} mm)',
+    i_gaugeFar: 'Backgauge out of range ({v} mm)', i_flangeShort: 'Flange may fall into die (X={v} mm)', i_punchShort: 'Punch {v} mm shorter than bend {L} mm', i_bedLong: 'Bend {v} mm is longer than the {m} mm machine', i_punchNoFit: 'Punch does not fit between flanges (space {v} mm)',
     i_hitPunch: 'Part hits the punch', i_hitRam: 'Part hits the ram / clamp', i_hitDie: 'Part hits the die', i_hitTable: 'Part hits the lower table', i_overForce: 'Force {v} t exceeds machine',
     tplL: 'L angle', tplU: 'U channel', tplZ: 'Z profile', tplHat: 'Hat', tplC: 'C + returns', tplTray: 'Tray', tplBox: 'Box + returns', tplHem: 'Hem trim',
     segs: 'segments', horn: 'horn', lenShort: 'L', total: 'Total',
   },
   mn: {
+    aLang: 'Хэл', aMenu: 'Цэс', aUndo: 'Буцаах', aRedo: 'Дахин хийх', aPrev: 'Өмнөх алхам', aPlay: 'Тоглуулах эсвэл зогсоох', aNext: 'Дараагийн алхам', aProg: 'Нугалалтын явц', aReplay: 'Энэ алхмыг дахин үзүүлэх', menuT: 'Цэс', kg: 'кг', errorT: 'Алдаа', partN: 'Эд анги', link: 'Холбоос', xy: 'X × Y',
     app: 'Нугалах симулятор', part: 'Эд анги', check: 'Шалгах', sim: 'Симуляц',
     templates: 'Загвар', material: 'Материал', thickness: 'Зузаан (мм)', film: 'Хальс', dims: 'Хэмжээ',
     outside: 'Гадна', inside: 'Дотор', top: 'Дээд', bottom: 'Доод', none: 'Үгүй',
@@ -268,9 +270,9 @@ const I18N = {
     importedOk: 'Оруулсан — хэмжээг шалга', dxfErr: 'DXF уншиж чадсангүй', srcNote: 'тэмдэглэл', srcLayer: 'давхарга', srcDefault: 'анхдагч — шалга!',
     newPart: 'Шинэ эд', sure: 'Одоогийн эдийг устгах уу?', mm: 'мм', t: 'т',
     speed: 'Хурд', fixFirst: 'Эхлээд улаан алдааг засна уу',
-    e_lenMissing: 'Урт оруул', e_tooShort: 'Энэ нугалаанд хэт богино (хавтгай {v} мм)', e_baseMissing: 'Суурийн хэмжээ оруул', e_baseSmall: 'Суурь хэт жижиг', e_widthSmall: 'Нугалааны өргөн хэт бага',
+    e_angleRange: 'Өнцөг 1–179° байх ёстой', e_thick: '0-ээс их зузаан оруул', e_lenMissing: 'Урт оруул', e_tooShort: 'Энэ нугалаанд хэт богино (хавтгай {v} мм)', e_baseMissing: 'Суурийн хэмжээ оруул', e_baseSmall: 'Суурь хэт жижиг', e_widthSmall: 'Нугалааны өргөн хэт бага',
     w_radiusSub: 'Ойрын радиус хутга сонгосон', w_noTool: 'Тохирох хутга алга', w_shortFlange: 'Нугалаа доод хутганд хэт богино (≈0.72·V)',
-    i_gaugeFar: 'Арын зогсоол хүрэхгүй ({v} мм)', i_flangeShort: 'Нугалаа V-д унаж магадгүй (X={v} мм)', i_punchShort: 'Хутга {v} мм < нугалаа {L} мм', i_punchNoFit: 'Хутга ханануудын хооронд багтахгүй ({v} мм)',
+    i_gaugeFar: 'Арын зогсоол хүрэхгүй ({v} мм)', i_flangeShort: 'Нугалаа V-д унаж магадгүй (X={v} мм)', i_punchShort: 'Хутга {v} мм < нугалаа {L} мм', i_bedLong: 'Нугалаа {v} мм машинаас ({m} мм) урт', i_punchNoFit: 'Хутга ханануудын хооронд багтахгүй ({v} мм)',
     i_hitPunch: 'Эд дээд хутгад тулна', i_hitRam: 'Эд дээд биед тулна', i_hitDie: 'Эд доод хутгад тулна', i_hitTable: 'Эд доод ширээнд тулна', i_overForce: 'Хүч {v} т машинаас их',
     tplL: 'L өнцөг', tplU: 'U суваг', tplZ: 'Z профиль', tplHat: 'Малгай', tplC: 'C + буцаалт', tplTray: 'Тавиур', tplBox: 'Хайрцаг', tplHem: 'Дугтуйтай',
     segs: 'хэсэг', horn: 'эвэр', lenShort: 'L', total: 'Нийт',
@@ -279,6 +281,6 @@ const I18N = {
 let LANG = localStorage.getItem('bend.lang') || 'en';
 function T(k, vars) {
   let s = (I18N[LANG] && I18N[LANG][k]) || I18N.en[k] || k;
-  if (vars) for (const v in vars) s = s.replace('{' + v + '}', vars[v]);
+  if (vars) for (const v in vars) s = s.split('{' + v + '}').join(vars[v]);
   return s;
 }

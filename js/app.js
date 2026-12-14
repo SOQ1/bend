@@ -1,6 +1,15 @@
 /* UI controller: hand input -> check (3 views + dims) -> simulate (sequence animation) */
 'use strict';
 (() => {
+  const PAL = Views.PAL;
+  // size an overlay canvas to its box; resizing reallocates the bitmap, so only do it when the size changed
+  function fitOverlay(ov, r, dpr) {
+    const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr), ctx = ov.getContext('2d');
+    if (ov.width !== w || ov.height !== h) { ov.width = w; ov.height = h; }
+    else { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h); }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return ctx;
+  }
   const $ = s => document.querySelector(s), $$ = s => Array.from(document.querySelectorAll(s));
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = v => (v === '' || v == null || Number.isNaN(v)) ? '' : String(Math.round(v * 1000) / 1000);
@@ -33,14 +42,45 @@
     try { const p = JSON.parse(localStorage.getItem('bend.part') || 'null'); if (p && p.edges) return p; } catch (e) { }
     return fromTpl('U');
   }
-  const savePart = () => localStorage.setItem('bend.part', JSON.stringify(S.part));
+  // save the open part; a full phone storage must not break editing (warn once, keep working)
+  let saveTm = 0, saveWarned = false;
+  function saveNow() {
+    clearTimeout(saveTm); saveTm = 0;
+    try { localStorage.setItem('bend.part', JSON.stringify(S.part)); saveWarned = false; }
+    catch (e) { if (!saveWarned) { saveWarned = true; toast(T('storeFull')); } }
+  }
+  const savePart = () => saveNow();
+  // where the operator is (screen, step, view): kept for this tab only, so a reload or a phone
+  // killing the tab in the background brings them back to the same step of the same part
+  const viewKey = () => { const j = JSON.stringify(S.part, (k, v) => k === 'photo' ? undefined : v); let h = 5381; for (let i = 0; i < j.length; i++) h = (h * 33 + j.charCodeAt(i)) | 0; return j.length + ':' + h; };
+  function saveView() {
+    try { sessionStorage.setItem('bend.view', JSON.stringify({ k: viewKey(), scr: S.screen, step: S.step, simView: S.op ? S.prevView : S.simView, op: !!S.op })); } catch (e) { }
+  }
+  async function restoreView(fromLink) {
+    let v = null; try { v = JSON.parse(sessionStorage.getItem('bend.view') || 'null'); } catch (e) { }
+    if (fromLink || !v || v.scr === 'part' || v.k !== viewKey() || !S.D || S.D.errors.length) return;
+    S.matched = true;
+    if (v.simView) S.simView = v.simView;
+    await go(v.scr, true);
+    $('#chkMatch').checked = true; $('#btnGenerate').disabled = false; updateNav();
+    history.replaceState({ scr: S.screen }, '', '#' + S.screen);
+    if (S.screen === 'sim' && S.plan && S.plan.steps.length) {
+      S.step = Math.min(Math.max(0, v.step | 0), S.plan.steps.length - 1); S.prog = 0;
+      renderStepCard(); drawSim();
+      if (v.op) enterOp();
+    }
+  }
+  const saveSoon = () => { clearTimeout(saveTm); saveTm = setTimeout(saveNow, 300); }; // typing: one write per pause
+  addEventListener('pagehide', () => { if (saveTm) saveNow(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && saveTm) saveNow(); });
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 1800); }
 
   // ---------------- derive ----------------
   function derive() {
     const p = S.part;
     if (!(+p.t > 0 && +p.t <= 12)) { S.D = null; return; }
-    S.D = Model.derive(p);
+    // a model bug must never lock the app (the part is saved before this runs, so a throw would repeat on every start)
+    try { S.D = Model.derive(p); } catch (e) { console.error(e); S.D = null; }
   }
   const finalAng = D => Object.fromEntries(D.bends.map(b => [b.id, b.theta]));
   const errText = e => T('e_' + e.code, { v: e.v && T('c_' + e.v) !== 'c_' + e.v ? T('c_' + e.v) : e.v });
@@ -57,6 +97,8 @@
     document.documentElement.lang = LANG === 'mn' ? 'mn' : 'en';
     $$('[data-t]').forEach(el => { el.textContent = T(el.dataset.t); });
     $('#appTitle').textContent = T('app');
+    document.title = T('app');
+    $$('[data-ta]').forEach(el => { el.setAttribute('aria-label', T(el.dataset.ta)); });
     $('#btnLang').textContent = LANG === 'mn' ? 'MN' : 'EN';
     $('#tplChips').innerHTML = Object.keys(TPL).map(k => `<button class="chip tpl" data-act="tpl:${k}"><svg viewBox="0 0 28 22"><path d="${TPL[k].icon}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>${esc(T('tpl' + k))}</button>`).join('');
   }
@@ -111,8 +153,8 @@
       const [ax, ay, bx, by, nx, ny] = pos[E], n = ed(E).length;
       for (let i = 0; i < n; i++) {
         const o0 = 3 + i * 9, o1 = o0 + 7, f = ed(E)[i];
-        const col = f.dir === 'down' ? '#fca5a5' : '#93c5fd';
-        strips.push(`<polygon points="${ax + nx * o0},${ay + ny * o0} ${bx + nx * o0},${by + ny * o0} ${bx + nx * o1},${by + ny * o1} ${ax + nx * o1},${ay + ny * o1}" fill="${col}" stroke="#1f2937" stroke-width="0.6"/>`);
+        const col = f.dir === 'down' ? PAL.redT : PAL.blueT;
+        strips.push(`<polygon points="${ax + nx * o0},${ay + ny * o0} ${bx + nx * o0},${by + ny * o0} ${bx + nx * o1},${by + ny * o1} ${ax + nx * o1},${ay + ny * o1}" fill="${col}" stroke="${PAL.ink}" stroke-width="0.6"/>`);
       }
       const err = S.D && S.D.errors.some(e => e.edge === E);
       const mx = (ax + bx) / 2 + nx * (n * 9 + 16), my = (ay + by) / 2 + ny * (n * 9 + 16);
@@ -120,10 +162,10 @@
       const anchor = nx > 0 ? 'start' : nx < 0 ? 'end' : 'middle';
       const lx = nx ? (nx > 0 ? x1 + n * 9 + 8 : x0 - n * 9 - 8) : mx;
       strips.push(`<g class="edge-hit" data-act="edge:${E}">
-        <line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="${err ? '#dc2626' : S.open[E] ? '#b91c1c' : '#374151'}" stroke-width="${S.open[E] ? 4 : 2.5}"/>
+        <line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="${err ? PAL.red : S.open[E] ? PAL.red2 : PAL.ink2}" stroke-width="${S.open[E] ? 4 : 2.5}"/>
         <line x1="${ax + nx * 14}" y1="${ay + ny * 14}" x2="${bx + nx * 14}" y2="${by + ny * 14}" stroke="transparent" stroke-width="34"/>
-        <text x="${lx}" y="${nx ? (ay + by) / 2 + 4 : my + 4}" text-anchor="${anchor}" font-size="${n > 2 ? 10 : 12}" font-weight="700" fill="${err ? '#dc2626' : n ? '#111827' : '#2563eb'}">${esc(T('e' + E))}${n ? '' : ' +'}</text>
-        ${n ? `<text x="${lx}" y="${nx ? (ay + by) / 2 + 17 : my + 16}" text-anchor="${anchor}" font-size="10" fill="#4b5563">${esc(lab.length > 26 ? lab.slice(0, 25) + '…' : lab)}</text>` : ''}
+        <text x="${lx}" y="${nx ? (ay + by) / 2 + 4 : my + 4}" text-anchor="${anchor}" font-size="${n > 2 ? 10 : 12}" font-weight="700" fill="${err ? PAL.red : n ? PAL.ink : PAL.blue}">${esc(T('e' + E))}${n ? '' : ' +'}</text>
+        ${n ? `<text x="${lx}" y="${nx ? (ay + by) / 2 + 17 : my + 16}" text-anchor="${anchor}" font-size="10" fill="${PAL.ink2}">${esc(lab.length > 26 ? lab.slice(0, 25) + '…' : lab)}</text>` : ''}
       </g>`);
     }
     // cut corners (scaled) and flanges on the angled edges
@@ -140,19 +182,19 @@
         const fls = (p.edges[k] && p.edges[k].fl) || [], n = fls.length, L = Math.hypot(P2[0] - P1[0], P2[1] - P1[1]) || 1;
         let nx = (P2[1] - P1[1]) / L, ny = -(P2[0] - P1[0]) / L; if (nx * (vx - cx) + ny * (vy - cy) < 0) { nx = -nx; ny = -ny; }
         for (let i = 0; i < n; i++) {
-          const o0 = 3 + i * 9, o1 = o0 + 7, col = fls[i].dir === 'down' ? '#fca5a5' : '#93c5fd';
-          strips.push(`<polygon points="${P1[0] + nx * o0},${P1[1] + ny * o0} ${P2[0] + nx * o0},${P2[1] + ny * o0} ${P2[0] + nx * o1},${P2[1] + ny * o1} ${P1[0] + nx * o1},${P1[1] + ny * o1}" fill="${col}" stroke="#1f2937" stroke-width="0.6"/>`);
+          const o0 = 3 + i * 9, o1 = o0 + 7, col = fls[i].dir === 'down' ? PAL.redT : PAL.blueT;
+          strips.push(`<polygon points="${P1[0] + nx * o0},${P1[1] + ny * o0} ${P2[0] + nx * o0},${P2[1] + ny * o0} ${P2[0] + nx * o1},${P2[1] + ny * o1} ${P1[0] + nx * o1},${P1[1] + ny * o1}" fill="${col}" stroke="${PAL.ink}" stroke-width="0.6"/>`);
         }
         const mx = (P1[0] + P2[0]) / 2 + nx * (n * 9 + 12), my = (P1[1] + P2[1]) / 2 + ny * (n * 9 + 12), err = S.D && S.D.errors.some(e => e.edge === k);
-        strips.push(`<g class="edge-hit" data-act="edge:${k}"><line x1="${P1[0]}" y1="${P1[1]}" x2="${P2[0]}" y2="${P2[1]}" stroke="${err ? '#dc2626' : S.open[k] ? '#b91c1c' : '#374151'}" stroke-width="${S.open[k] ? 4 : 2.5}"/>
+        strips.push(`<g class="edge-hit" data-act="edge:${k}"><line x1="${P1[0]}" y1="${P1[1]}" x2="${P2[0]}" y2="${P2[1]}" stroke="${err ? PAL.red : S.open[k] ? PAL.red2 : PAL.ink2}" stroke-width="${S.open[k] ? 4 : 2.5}"/>
           <line x1="${P1[0] + nx * 12}" y1="${P1[1] + ny * 12}" x2="${P2[0] + nx * 12}" y2="${P2[1] + ny * 12}" stroke="transparent" stroke-width="28"/>
-          <text x="${mx}" y="${my + 4}" text-anchor="${nx > 0.3 ? 'start' : nx < -0.3 ? 'end' : 'middle'}" font-size="10" font-weight="700" fill="${n ? '#111827' : '#2563eb'}">${n ? esc(fls.map(flSummary).join(' · ').slice(0, 18)) : '+'}</text></g>`);
+          <text x="${mx}" y="${my + 4}" text-anchor="${nx > 0.3 ? 'start' : nx < -0.3 ? 'end' : 'middle'}" font-size="10" font-weight="700" fill="${n ? PAL.ink : PAL.blue}">${n ? esc(fls.map(flSummary).join(' · ').slice(0, 18)) : '+'}</text></g>`);
       }
     }
     el.innerHTML = `<svg class="topview" viewBox="0 0 ${W} ${H}">
-      <polygon points="${poly.join(' ')}" fill="${p.film === 'top' ? '#dbeafe' : '#e5e7eb'}" stroke="#374151" stroke-width="1"/>
-      <text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="13" font-weight="800" fill="#1f2937">${fmt(p.x) || '?'} × ${fmt(p.y) || '?'}</text>
-      <text x="${cx}" y="${cy + 12}" text-anchor="middle" font-size="10" fill="#4b5563">X × Y</text>
+      <polygon points="${poly.join(' ')}" fill="${p.film === 'top' ? PAL.blueL : PAL.line}" stroke="${PAL.ink2}" stroke-width="1"/>
+      <text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="13" font-weight="800" fill="${PAL.ink}">${fmt(p.x) || '?'} × ${fmt(p.y) || '?'}</text>
+      <text x="${cx}" y="${cy + 12}" text-anchor="middle" font-size="10" fill="${PAL.ink2}">${T('xy')}</text>
       ${strips.join('')}
     </svg>`;
   }
@@ -187,7 +229,7 @@
             <label class="field"><span>${T('angle')}</span>${numIn(b + '.angle', f.angle)}</label></div>
             <div class="chips scroll">${[90, 135, 120, 150, 45, 60].map(a => `<button class="chip ${+f.angle === a ? 'on' : ''}" data-act="ang:${E}:${i}:${a}">${a}°</button>`).join('')}</div>`;
         return `${i ? '<div class="chain-arrow">↓</div>' : ''}<div class="fl" data-e="${E}" data-i="${i}">
-          <div class="fl-h"><b>${T('flange')} ${i + 1}</b><button class="del" data-act="del:${E}:${i}" aria-label="delete">🗑</button></div>
+          <div class="fl-h"><b>${T('flange')} ${i + 1}</b><button class="del" data-act="del:${E}:${i}" aria-label="${T('del')}">🗑</button></div>
           <div class="seg type4">${segBtns(`type:${E}:${i}`, f.type, [['std', T('tStd')], ['hem', T('tHem')], ['radius', T('tRadius')], ['joggle', T('tJog')]])}</div>
           ${fields}
           ${isRad ? `<div class="seg">${segBtns(`rad:${E}:${i}`, +f.radius, radOpts.map(r => [r, 'R' + r]))}</div>` : ''}
@@ -207,7 +249,7 @@
             ${(ed.tabs || []).map((tb, k) => `<div class="tab-row"><span class="no">${k + 1}</span>
               <label class="field"><span>${T('tabS')}</span>${numIn(`edges.${E}.tabs.${k}.s`, tb.s)}</label>
               <label class="field"><span>${T('tabW')}</span>${numIn(`edges.${E}.tabs.${k}.w`, tb.w)}</label>
-              <button class="del" data-act="tabdel:${E}:${k}" aria-label="delete">🗑</button></div>`).join('')}
+              <button class="del" data-act="tabdel:${E}:${k}" aria-label="${T('del')}">🗑</button></div>`).join('')}
             <button class="btn ghost" data-act="tabadd:${E}">＋ ${T('tabAdd')}</button>
             <div class="hint">${T('tabHint', { from: T('from_' + E), L: S.D && S.D.chains[E] ? f1(S.D.chains[E].len) : '?' })}</div></details>` : ''}
           ${fls.length && !ang ? `<details class="adv"><summary>${T('ext')}</summary><div class="row">
@@ -230,7 +272,7 @@
       const opts = faces.some(f => f[0] === fc) ? faces : faces.concat([[fc, '? ' + fc]]);
       return `<div class="hole"><div class="fl-h"><b>${T('hole')} ${k + 1}</b>
           <select class="txt" data-hface="${k}">${opts.map(([v, l]) => `<option value="${v}" ${v === fc ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
-          <button class="del" data-act="hdel:${k}" aria-label="delete">🗑</button></div>
+          <button class="del" data-act="hdel:${k}" aria-label="${T('del')}">🗑</button></div>
         <div class="seg">${segBtns(`hshape:${k}`, round ? 'round' : 'rect', [['round', '◯ ' + T('round')], ['rect', '▭ ' + T('rect')]])}</div>
         <div class="row3"><label class="field"><span>X</span>${numIn(b + '.x', h.x)}</label><label class="field"><span>Y</span>${numIn(b + '.y', h.y)}</label>
           ${round ? `<label class="field"><span>Ø</span>${numIn(b + '.d', h.d)}</label>` : `<label class="field"><span>${T('wid')}</span>${numIn(b + '.w', h.w)}</label><label class="field"><span>${T('hgt')}</span>${numIn(b + '.h', h.h)}</label>`}</div>
@@ -265,7 +307,7 @@
   const hist = { stack: [], i: -1, lock: false, tm: 0 };
   function snapNow() {
     clearTimeout(hist.tm); hist.tm = 0;
-    const j = JSON.stringify(S.part);
+    const j = JSON.stringify(S.part, (k, v) => k === 'photo' ? undefined : v); // the photo never changes by editing: keep it out of 60 copies
     if (hist.stack[hist.i] === j) return;
     hist.stack = hist.stack.slice(0, hist.i + 1); hist.stack.push(j);
     if (hist.stack.length > 60) hist.stack.shift();
@@ -276,7 +318,9 @@
     if (hist.tm) snapNow();
     const n = hist.i + d; if (n < 0 || n >= hist.stack.length) return;
     hist.i = n; hist.lock = true;
+    const photo = S.part.meta && S.part.meta.photo;
     S.part = JSON.parse(hist.stack[n]); S.matched = false; S.plan = null;
+    if (photo && S.part.meta) S.part.meta.photo = photo;
     renderPartAll(); hist.lock = false; updUndo();
   }
   function updUndo() {
@@ -285,7 +329,7 @@
   }
   function afterChange() {
     snap();
-    savePart(); derive();
+    saveSoon(); derive();
     const D = S.D;
     // input error marks
     $$('#scr-part .num').forEach(el => el.classList.remove('err'));
@@ -312,10 +356,11 @@
       const sm = $(`[data-sum="${E}"]`), fls = S.part.edges[E].fl;
       if (sm) sm.textContent = fls.length ? fls.map(flSummary).join('  →  ') : T('noFlange');
     }
-    renderTopSvg();
-    updatePreview();
     updateNav();
+    // drawings: at most once per frame, however fast the typing
+    if (!drawRaf) drawRaf = requestAnimationFrame(() => { drawRaf = 0; renderTopSvg(); updatePreview(); });
   }
+  let drawRaf = 0;
   function updatePreview() {
     if (!pvView) { pvView = new R3D.View($('#cvPreview')); pvView.onChange = () => pvView.render(); pvView.onDouble = () => { pvView.setView('iso'); pvView.fit(S.lastBox); pvView.render(); }; }
     if (!pvView.ok) return;
@@ -370,7 +415,7 @@
           if (!p.edges[E].fl.length) { p.edges[E].fl.push(Model.newFlange(25)); S.open[E] = true; }
           else S.open[E] = !S.open[E];
           renderEdges();
-          if (S.open[E]) { const card = $(`[data-edge="${E}"]`); setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }
+          if (S.open[E]) { const card = $(`[data-edge="${E}"]`); setTimeout(() => card.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }), 50); }
           break;
         }
         case 'add': {
@@ -439,7 +484,7 @@
     $('#chkSummary').innerHTML = `
       <dl class="kv">
         <dt>${T('outer')}</dt><dd class="big-num">${f1(W)} × ${f1(Dp)} × ${f1(H)}</dd>
-        <dt>${T('blank')}</dt><dd class="big-num" style="color:#0b5cad">${f1(D.flat.w)} × ${f1(D.flat.h)}</dd>
+        <dt>${T('blank')}</dt><dd class="big-num" style="color:${PAL.dim}">${f1(D.flat.w)} × ${f1(D.flat.h)}</dd>
         <dt>${T('material')}</dt><dd>${T(S.part.material)} ${S.part.t} mm${S.part.film !== 'none' ? ' + ' + T('film') : ''}</dd>
         <dt>${T('bends')}</dt><dd>${D.bends.length} (${ops.length} ${T('steps').toLowerCase()})</dd>
         <dt>${T('weight')}</dt><dd>${f1(D.flat.weight)} kg</dd>
@@ -456,8 +501,7 @@
   function drawCheck() {
     chkView.render();
     const ov = $('#ovCheck'), dpr = Math.min(window.devicePixelRatio || 1, 2), r = ov.getBoundingClientRect();
-    ov.width = r.width * dpr; ov.height = r.height * dpr;
-    const ctx = ov.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const ctx = fitOverlay(ov, r, dpr);
     const name = chkView.cam.ortho ? S.checkView : 'iso';
     Views.drawDims(ctx, chkView, chkDims, name);
   }
@@ -540,7 +584,7 @@
     } catch (e) {
       S.plan = null;
       if (e.message === 'cancel') { S.cancelled = true; toast(T('cancelled')); }
-      else { console.error(e); toast('Error: ' + e.message); }
+      else { console.error(e); toast(T('errorT') + ': ' + e.message); }
     }
     S._cancel = null;
     $('#busy').classList.remove('on');
@@ -606,8 +650,7 @@
     simView.render();
     // overlay
     const ov = $('#ovSim'), dpr = Math.min(window.devicePixelRatio || 1, 2), r = ov.getBoundingClientRect();
-    ov.width = r.width * dpr; ov.height = r.height * dpr;
-    const ctx = ov.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const ctx = fitOverlay(ov, r, dpr);
     if (st && S.simView === 'end' && S._sec && S._sec.pose === pose) {
       // thin sheet is sub-pixel in section view: draw its profile thick
       const { hits, bend } = S._sec;
@@ -617,7 +660,7 @@
         const q = (c[0][0] + c[1][0] > c[4][0] + c[5][0]) ? c.slice(0, 4) : c.slice(4, 8);
         const pts = q.map(p => simView.project(p));
         const hit = hits && hits.has(pc), zone = pc.chain === bend.edge && pc.reg === bend.idx + 0.5;
-        ctx.strokeStyle = hit ? '#dc2626' : zone ? '#ea580c' : (S.part.film !== 'none' ? '#1d4ed8' : '#1f2937');
+        ctx.strokeStyle = hit ? PAL.red : zone ? PAL.zone : (S.part.film !== 'none' ? PAL.blue : PAL.ink);
         ctx.lineWidth = 3.2;
         ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.stroke();
       }
@@ -625,19 +668,20 @@
     if (st && S.simView !== 'part' && st.op.kind !== 'close' && st.gauge != null) {
       const x = S.simView === 'end' ? 0 : st.dieX[1] + 20;
       const a = simView.project([x, 0, 2]), b = simView.project([x, st.gauge, 2]);
-      ctx.strokeStyle = '#2563eb'; ctx.fillStyle = '#2563eb'; ctx.lineWidth = 2;
+      ctx.strokeStyle = PAL.blue; ctx.fillStyle = PAL.blue; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
       ctx.font = '800 14px system-ui'; ctx.textAlign = 'center';
       const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 12], txt = 'X ' + f1(st.gauge);
       const tw = ctx.measureText(txt).width + 10;
       ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.fillRect(m[0] - tw / 2, m[1] - 10, tw, 20);
-      ctx.fillStyle = '#2563eb'; ctx.textBaseline = 'middle'; ctx.fillText(txt, m[0], m[1]);
+      ctx.fillStyle = PAL.blue; ctx.textBaseline = 'middle'; ctx.fillText(txt, m[0], m[1]);
     }
     // badge
     const badge = $('#simBadge');
     if (st) {
       const angNow = pose ? Math.max(0, 180 - pose.g) : 0;
-      badge.innerHTML = `<span>${T('step')} ${S.step + 1} ${T('of')} ${S.plan.steps.length} · ${esc(opTitle(st))}</span><span>${f1(angNow)}°</span>`;
+      const bh = `<span>${T('step')} ${S.step + 1} ${T('of')} ${S.plan.steps.length} · ${esc(opTitle(st))}</span><span>${f1(angNow)}°</span>`;
+      if (badge._h !== bh) { badge.innerHTML = bh; badge._h = bh; } // only touch the DOM when the text changed
       badge.classList.toggle('bad', !st.ok);
     } else badge.textContent = '—';
     const N = S.plan.steps.length || 1;
@@ -652,7 +696,7 @@
   }
   function issueText(i) { return T('i_' + i.code, i); }
   function segText(fit) {
-    if (!fit || !fit.parts.length) return f1(fit ? fit.sum : 0) + ' mm';
+    if (!fit || !fit.parts.length) return f1(fit ? fit.sum : 0) + ' ' + T('mm');
     const c = {}; fit.parts.forEach(p => { const k = p.len + (p.horn ? 'H' : ''); c[k] = (c[k] || 0) + 1; });
     return `${f1(fit.sum)} mm = ` + Object.entries(c).sort((a, b) => parseFloat(b[0]) - parseFloat(a[0])).map(([k, n]) => (n > 1 ? n + '×' : '') + k.replace('H', ' ' + T('horn'))).join(' + ');
   }
@@ -669,7 +713,7 @@
     const st = curStep(), el = $('#opPanel');
     el.classList.toggle('roll', el._st !== undefined && el._st !== S.step); el._st = S.step;
     const nav = `<div class="op-nav"><button class="btn big" data-op="prev">◀ ${T('opBack')}</button>
-      <button class="btn big" data-op="replay">↻</button>
+      <button class="btn big" data-op="replay" aria-label="${T('aReplay')}">↻</button>
       <button class="btn big primary" data-op="next">${done ? T('opAgain') : T('opNext') + ' ▶'}</button></div>`;
     if (done || !st) {
       el.innerHTML = `<div class="op-top"><b>✓</b><button class="btn small" data-op="exit">✕ ${T('opExit')}</button></div>
@@ -685,8 +729,8 @@
       <div class="op-hand ${act ? 'act' : ''}">${act ? '⚠ ' + T('opDo') + ': ' : ''}${esc(hand.join(', '))}${S.part.film !== 'none' ? `<small>${filmInside ? T('filmUp') : T('filmDown')}</small>` : ''}</div>
       <div class="op-main">
         <div class="op-ang ${b.sign > 0 ? 'up' : 'down'}"><b>${angLabel(st)}</b><span>${b.sign > 0 ? '↑ ' + T('up') : '↓ ' + T('down')}</span>${sb ? `<small>${sbText(incl, sbi)}</small>` : ''}</div>
-        ${st.op.kind !== 'close' ? `<div class="op-x"><small>X</small><b>${f1(st.gauge)}</b><span>mm</span>${st.R > 0.5 ? `<em>R ${f1(st.R)}</em>` : ''}</div>` : ''}
-        ${(() => { const r = cncRow(st); return `<div class="op-x op-y"><small>${T('cncY')}</small><b>${yText(r)}</b><span>${r.y == null ? '' : 'mm'}</span></div>`; })()}
+        ${st.op.kind !== 'close' ? `<div class="op-x"><small>X</small><b>${f1(st.gauge)}</b><span>${T('mm')}</span>${st.R > 0.5 ? `<em>R ${f1(st.R)}</em>` : ''}</div>` : ''}
+        ${(() => { const r = cncRow(st); return `<div class="op-x op-y"><small>${T('cncY')}</small><b>${yText(r)}</b><span>${r.y == null ? '' : T('mm')}</span></div>`; })()}
       </div>
       ${st.op.kind !== 'close' && st.fingers ? `<div class="op-fing">${gaugeText(st)}</div>` : ''}
       ${sbi ? measHtml(incl, sb) : ''}
@@ -699,7 +743,7 @@
   function gaugeText(st) {
     if (st.gauge == null) return '';
     const f = (st.fingers || []).map(x => (x >= 0 ? '+' : '−') + f1(Math.abs(x))).join(' / ');
-    return `R ${f1(st.R || 0)} mm` + (f ? ` · ${T('fingers')} Z ${f}` : '');
+    return `R ${f1(st.R || 0)} ${T('mm')}` + (f ? ` · ${T('fingers')} Z ${f}` : '');
   }
   function sbText(incl, sbi) {
     return sbi.learned ? T('springbackL', { a: f1(incl - sbi.sb), s: f1(sbi.sb), n: sbi.n }) : T('springback', { a: f1(incl - sbi.sb), s: f1(sbi.sb) });
@@ -736,7 +780,7 @@
     history.pushState({ scr: 'sim', op: true }, '', '#sim-op');
     if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => { });
     setSimView('end');
-    renderOp(); window.scrollTo(0, 0);
+    renderOp(); window.scrollTo(0, 0); saveView();
   }
   function exitOp() {
     if (!S.op) return;
@@ -756,6 +800,7 @@
     } catch (e) { wakeLock = null; }
   }
   function renderStepCard() {
+    saveView();
     if (S.op) renderOp();
     const st = curStep(), el = $('#stepCard');
     el.classList.toggle('roll', el._st !== undefined && el._st !== S.step); el._st = S.step;
@@ -769,10 +814,10 @@
       <h3>${T('step')} ${st.idx + 1} ${T('of')} ${S.plan.steps.length}</h3>
       <div class="sub">${esc(opTitle(st))}<span class="mv"><button class="btn small" data-mv="-1" ${st.idx === 0 ? 'disabled' : ''}>▲ ${T('earlier')}</button><button class="btn small" data-mv="1" ${st.idx === S.plan.steps.length - 1 ? 'disabled' : ''}>▼ ${T('later')}</button></span></div>
       <div class="op-big"><span class="ang">${angLabel(st)}</span>
-        <span class="dir" style="background:${b.sign > 0 ? '#dbeafe' : '#fee2e2'};color:${b.sign > 0 ? '#1d4ed8' : '#b91c1c'}">${b.sign > 0 ? '↑ ' + T('up') : '↓ ' + T('down')}</span>
-        <span class="hint">L ${f1(S.D.chains[b.edge].len)} mm</span></div>
+        <span class="dir" style="background:${b.sign > 0 ? PAL.blueL : PAL.redL};color:${b.sign > 0 ? PAL.blue : PAL.red2}">${b.sign > 0 ? '↑ ' + T('up') : '↓ ' + T('down')}</span>
+        <span class="hint">L ${f1(S.D.chains[b.edge].len)} ${T('mm')}</span></div>
       <div class="tile-grid">
-        ${st.op.kind !== 'close' ? `<div class="tile gauge wide"><small>${T('gauge')}</small><b>${f1(st.gauge)} mm</b><i>${st.place === 'front' ? T('flangeFront') : T('flangeBack')}</i><i>${gaugeText(st)}</i></div>` : ''}
+        ${st.op.kind !== 'close' ? `<div class="tile gauge wide"><small>${T('gauge')}</small><b>${f1(st.gauge)} ${T('mm')}</b><i>${st.place === 'front' ? T('flangeFront') : T('flangeBack')}</i><i>${gaugeText(st)}</i></div>` : ''}
         ${cncTile(st)}
         ${st.station != null && st.station >= 0 ? `<div class="tile wide st-tile"><small>${T('station')}</small><b>${st.station + 1}</b><i>${stationPos(st.station)}</i></div>` : ''}
         <div class="tile"><small>${T('punch')}</small><b>${esc(st.punch.name)}</b><i>${esc(segText(st.punchSegs))}</i></div>
@@ -864,7 +909,7 @@
   // ---- staged tooling (stations on the bed) ----
   function stationPos(i) {
     const L = Model.stationLayout(S.part, Tools.lib.machine.length).stations[i];
-    return L ? `${T('onBed')} ${Math.round(L.x0)}–${Math.round(L.x1)} mm` : '';
+    return L ? `${T('onBed')} ${Math.round(L.x0)}–${Math.round(L.x1)} ${T('mm')}` : '';
   }
   function suggestStations() {
     const out = [];
@@ -882,17 +927,17 @@
     cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px';
     const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
     const s = (W - 16) / bed, X = x => 8 + x * s;
-    ctx.fillStyle = '#e5e7eb'; ctx.fillRect(X(0), 50, bed * s, 10);
-    ctx.fillStyle = '#6b7280'; ctx.font = '600 10px system-ui'; ctx.textAlign = 'left'; ctx.fillText('0', X(0), 74); ctx.textAlign = 'right'; ctx.fillText(bed + ' mm', X(bed), 74);
-    const cols = ['#2563eb', '#16a34a', '#ea580c', '#9333ea', '#0891b2', '#be123c'];
+    ctx.fillStyle = PAL.line; ctx.fillRect(X(0), 50, bed * s, 10);
+    ctx.fillStyle = PAL.ink2; ctx.font = '600 10px system-ui'; ctx.textAlign = 'left'; ctx.fillText('0', X(0), 74); ctx.textAlign = 'right'; ctx.fillText(bed + ' ' + T('mm'), X(bed), 74);
+    const cols = [PAL.blue, PAL.green, PAL.zone, PAL.violet, PAL.teal, PAL.red2];
     lay.stations.forEach((st, i) => {
       const c = cols[i % cols.length], x0 = X(Math.max(0, st.x0)), w = Math.max(2, (Math.min(bed, st.x1) - Math.max(0, st.x0)) * s);
       ctx.fillStyle = c; ctx.fillRect(x0, 22, w, 26); ctx.fillStyle = c + '55'; ctx.fillRect(x0, 50, w, 10);
       ctx.fillStyle = '#fff'; ctx.font = '800 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(String(i + 1), x0 + w / 2, 40);
       const p = Tools.byId(st.punch), d = Tools.byId(st.die);
-      ctx.fillStyle = '#111827'; ctx.font = '600 9px system-ui';
+      ctx.fillStyle = PAL.ink; ctx.font = '600 9px system-ui';
       ctx.fillText(((p ? shortName(p.name) : '?') + ' / ' + (d ? d.name.replace('Radius die ', 'R') : '?')).slice(0, Math.max(4, Math.floor(w / 5))), x0 + w / 2, 16);
-      ctx.fillStyle = '#6b7280'; ctx.fillText(Math.round(st.len) + '', x0 + w / 2, 84);
+      ctx.fillStyle = PAL.ink2; ctx.fillText(Math.round(st.len) + '', x0 + w / 2, 84);
     });
     const wv = cv.nextElementSibling; if (wv && wv.classList.contains('bed-warn')) { wv.textContent = lay.over ? '⚠ ' + T('bedOver', { v: Math.round(lay.total) }) : ''; wv.hidden = !lay.over; }
   }
@@ -1021,7 +1066,7 @@
     S.plan = null; await renderSim();
     const w1 = S.D.flat.w, h1 = S.D.flat.h;
     toast(Math.abs(w1 - w0) + Math.abs(h1 - h0) > 0.05 ? T('flatChanged', { v: f1(w1) + ' × ' + f1(h1) }) : T('toolChanged'));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' });
   }
   function renderToolPick() { bindAvail($('#toolPick'), true); }
   function simEvents() {
@@ -1087,6 +1132,7 @@
     if (scr === 'part') { updatePreview(); }
     if (scr === 'check') renderCheck();
     if (scr === 'sim') await renderSim();
+    saveView();
   }
 
   // ================= MENU / SHEETS =================
@@ -1096,20 +1142,36 @@
     // fresh body element each time, so click handlers of an earlier sheet never pile up
     const old = $('#sheetBody'), nb = old.cloneNode(false); old.replaceWith(nb);
     $('#sheetTitle').textContent = title; nb.innerHTML = html;
-    $('#sheet').classList.add('on'); $('#sheetBg').classList.add('on');
+    const sh = $('#sheet'), wasOpen = sh.classList.contains('on');
+    if (!wasOpen) sheetOpener = document.activeElement;
+    sh.classList.add('on'); $('#sheetBg').classList.add('on');
     onBind && onBind($('#sheetBody'));
+    // keyboard / screen reader: focus goes into the sheet (not into a field, so no phone keyboard pops up)
+    if (!sh.contains(document.activeElement)) $('#sheetClose').focus({ preventScroll: true });
   }
+  let sheetOpener = null;
+  // Esc closes; focus can't wander behind an open sheet
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#sheet').classList.contains('on')) { e.preventDefault(); closeSheet(); } });
+  document.addEventListener('focusin', e => {
+    const sh = $('#sheet');
+    if (sh.classList.contains('on') && !sh.classList.contains('out') && !sh.contains(e.target)) $('#sheetClose').focus({ preventScroll: true });
+  });
   function closeSheet() {
     const sh = $('#sheet'), bg = $('#sheetBg');
     if (!sh.classList.contains('on')) return;
     clearTimeout(sheetT);
-    if (reduced()) { sh.classList.remove('on'); bg.classList.remove('on'); return; }
-    sh.classList.add('out'); bg.classList.add('out');
-    sheetT = setTimeout(() => { sh.classList.remove('on', 'out'); bg.classList.remove('on', 'out'); }, 200);
+    const back = sheetOpener; sheetOpener = null;
+    if (reduced()) { sh.classList.remove('on'); bg.classList.remove('on'); }
+    else {
+      sh.classList.add('out'); bg.classList.add('out');
+      sheetT = setTimeout(() => { sh.classList.remove('on', 'out'); bg.classList.remove('on', 'out'); }, 200);
+    }
+    // after the sheet is marked closing, so the focus guard lets go
+    if (back && back.isConnected && back.focus && back !== document.body && !/^(INPUT|TEXTAREA|SELECT)$/.test(back.tagName)) back.focus({ preventScroll: true });
   }
   const reduced = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   function menu() {
-    openSheet('☰', `${typeof Art !== 'undefined' ? `<img class="menu-art" src="${Art.sheetWide}" alt="">` : ''}
+    openSheet(T('menuT'), `${typeof Art !== 'undefined' ? `<img class="menu-art" src="${Art.sheetWide}" alt="">` : ''}
       <button class="menu-item" data-m="new">＋ ${T('newPart')}</button>
       <button class="menu-item" data-m="save">💾 ${T('save')}</button>
       <button class="menu-item" data-m="saved">📂 ${T('saved')}</button>
@@ -1196,8 +1258,8 @@
     el.innerHTML = `<div class="jc-bar"><button class="btn" id="jcClose">✕ ${T('close')}</button><button class="btn primary" id="jcPrint">🖨 ${T('printNow')}</button></div>
       <div class="jc-page">
         <header class="jc-head"><div class="jc-title"><h1>${esc(part.name || T('jobCard'))}</h1>
-          <div class="jc-kv">${kv(T('customer'), m.customer)}${kv(T('jobNo'), m.job)}${kv(T('qty'), q)}${kv(T('material'), T(part.material) + ' ' + part.t + ' mm')}
-            ${kv(T('blank'), f1(D.flat.w) + ' × ' + f1(D.flat.h) + ' mm')}${kv(T('outer'), f1(W) + ' × ' + f1(Dp) + ' × ' + f1(H))}
+          <div class="jc-kv">${kv(T('customer'), m.customer)}${kv(T('jobNo'), m.job)}${kv(T('qty'), q)}${kv(T('material'), T(part.material) + ' ' + part.t + ' ' + T('mm'))}
+            ${kv(T('blank'), f1(D.flat.w) + ' × ' + f1(D.flat.h) + ' ' + T('mm'))}${kv(T('outer'), f1(W) + ' × ' + f1(Dp) + ' × ' + f1(H))}
             ${part.film !== 'none' ? kv(T('film'), T(part.film)) : ''}${kv(T('date'), new Date().toLocaleDateString())}</div></div>
           ${qr ? `<div class="jc-qr">${qr}<small>${T('scanToOpen')}</small></div>` : ''}</header>
         <section class="jc-views">${['iso', 'front', 'top', 'side'].map(v => img[v] ? `<figure><img src="${img[v]}" alt=""><figcaption>${T(v === 'top' ? 'topv' : v)}</figcaption></figure>` : '').join('')}</section>
@@ -1223,7 +1285,7 @@
   function cncTile(st) {
     const r = cncRow(st);
     const sub = r.kind === 'close' ? T('cncStack', { v: f2(r.stack || 0) }) : r.kind === 'jog' ? T('cncJog') : r.prog != null ? T('cncProgAng') + ' ' + f1(r.prog) + '°' : '';
-    return `<div class="tile wide cnc-tile"><small>${T(r.y != null && Tools.lib.prefs.cncYMode === 'abs' ? 'cncYAbs' : 'cncYDepth')}</small><b>${yText(r)}${r.y == null ? '' : ' mm'}</b><i>${esc(sub)}</i></div>`;
+    return `<div class="tile wide cnc-tile"><small>${T(r.y != null && Tools.lib.prefs.cncYMode === 'abs' ? 'cncYAbs' : 'cncYDepth')}</small><b>${yText(r)}${r.y == null ? '' : ' ' + T('mm')}</b><i>${esc(sub)}</i></div>`;
   }
   const cncAction = r => handText({ handling: r.handling, idx: r.n - 1 }).join(', ');
   async function cncSheet() {
@@ -1246,7 +1308,7 @@
       el.innerHTML = `<div class="jc-bar"><button class="btn" id="jcClose">✕ ${T('close')}</button><span class="jc-acts"><button class="btn" id="cncCopy">⧉ ${T('cncCopy')}</button><button class="btn" id="cncCsv">⬇ CSV</button><button class="btn primary" id="jcPrint">🖨</button></span></div>
         <div class="jc-page jc-wide">
           <header class="jc-head"><div class="jc-title"><h1>🖥 ${T('cnc')} — ${esc(part.name || T('app'))}</h1>
-            <div class="jc-kv"><div><small>${T('material')}</small><b>${esc(T(part.material) + ' ' + part.t + ' mm')}</b></div><div><small>${T('blank')}</small><b>${f1(D.flat.w)} × ${f1(D.flat.h)} mm</b></div>
+            <div class="jc-kv"><div><small>${T('material')}</small><b>${esc(T(part.material) + ' ' + part.t + ' ' + T('mm'))}</b></div><div><small>${T('blank')}</small><b>${f1(D.flat.w)} × ${f1(D.flat.h)} ${T('mm')}</b></div>
               <div><small>${T('steps')}</small><b>${P.steps.length}</b></div><div><small>${T('cncMode')}</small><b>${T(prog.mode === 'abs' ? 'cncModeAbs' : 'cncModeDepth')}</b></div><div><small>${T('date')}</small><b>${new Date().toLocaleDateString()}</b></div></div></div></header>
           <details class="cnc-set noprint"><summary>⚙ ${T('cncSettings')}</summary>
             <div class="seg" style="margin-top:8px"><button class="${prog.mode !== 'abs' ? 'on' : ''}" data-cmode="depth">${T('cncModeDepth')}</button><button class="${prog.mode === 'abs' ? 'on' : ''}" data-cmode="abs">${T('cncModeAbs')}</button></div>
@@ -1312,7 +1374,7 @@
       };
       body.querySelector('#svGo').onclick = () => {
         const v = id => body.querySelector(id).value.trim();
-        const nm = v('#svName') || ('Part ' + new Date().toLocaleString());
+        const nm = v('#svName') || (T('partN') + ' ' + new Date().toLocaleString());
         S.part.name = nm;
         S.part.meta = Object.assign({}, m, { customer: v('#svCust'), job: v('#svJob'), notes: v('#svNotes'), qty: Math.max(1, Math.round(parseFloat(v('#svQty')) || 1)), photo });
         savePart();
@@ -1450,7 +1512,7 @@
   async function share() {
     const url = shareUrl();
     try { if (navigator.share) { await navigator.share({ title: T('app'), url }); closeSheet(); return; } } catch (e) { }
-    try { await navigator.clipboard.writeText(url); toast(T('copied')); } catch (e) { prompt('URL', url); }
+    try { await navigator.clipboard.writeText(url); toast(T('copied')); } catch (e) { prompt(T('link'), url); }
     closeSheet();
   }
   // ================= DXF IMPORT =================
@@ -1482,7 +1544,7 @@
     const TH = [0.88, 0.9, 0.95, 1, 1.2, 1.5, 2, 3];
     const rows = A.lines.map((l, i) => {
       const incl = l.bendAngle >= 179 ? 'HEM' : f1(180 - l.bendAngle);
-      return `<div class="bl-row"><span class="n" style="background:${l.dir === 'up' ? '#2563eb' : '#dc2626'}">${i + 1}</span>
+      return `<div class="bl-row"><span class="n" style="background:${l.dir === 'up' ? PAL.blue : PAL.red}">${i + 1}</span>
         <div class="seg dir">${['up', 'down'].map(d => `<button class="${l.dir === d ? 'on' : ''}" data-v="${d}" data-x="dir:${i}:${d}">${d === 'up' ? '↑ ' + T('up') : '↓ ' + T('down')}</button>`).join('')}</div>
         <input class="num" type="text" inputmode="decimal" data-x="ang:${i}" value="${incl}">
         <small>${l.axis === 'v' ? '│' : '─'} ${f1(l.pos)} mm · L ${f1(l.hi - l.lo)} · ${l.src === 'note' ? T('srcNote') : l.src === 'layer' ? T('srcLayer') : T('srcDefault')}${l.r != null ? ' · R' + l.r : ''}</small></div>`;
@@ -1617,13 +1679,13 @@
     const pad = 22, sc = Math.min((r.width - 2 * pad) / (A.W || 1), (r.height - 2 * pad) / (A.H || 1));
     const ox = (r.width - A.W * sc) / 2, oy = (r.height + A.H * sc) / 2;
     const P = p => [ox + p[0] * sc, oy - p[1] * sc];
-    ctx.strokeStyle = '#111827'; ctx.lineWidth = 1.5; ctx.beginPath();
+    ctx.strokeStyle = PAL.ink; ctx.lineWidth = 1.5; ctx.beginPath();
     for (const s of A.outline) { const a = P(s.a), b = P(s.b); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
     ctx.stroke();
     ctx.font = '800 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     A.lines.forEach((l, i) => {
       const a = P(l.axis === 'v' ? [l.pos, l.lo] : [l.lo, l.pos]), b = P(l.axis === 'v' ? [l.pos, l.hi] : [l.hi, l.pos]);
-      const col = l.dir === 'up' ? '#2563eb' : '#dc2626';
+      const col = l.dir === 'up' ? PAL.blue : PAL.red;
       ctx.strokeStyle = col; ctx.setLineDash([6, 4]); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.setLineDash([]);
       const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
       ctx.fillStyle = col; ctx.beginPath(); ctx.arc(m[0], m[1], 10, 0, Math.PI * 2); ctx.fill();
@@ -1687,8 +1749,8 @@
       const bb = G.bbox2(poly), s = Math.min((W - 10) / (bb[2] - bb[0]), (H - 10) / (bb[3] - bb[1]));
       const X = y => W / 2 + (y - (bb[0] + bb[2]) / 2) * s, Y = z => H / 2 - (z - (bb[1] + bb[3]) / 2) * s;
       ctx.beginPath(); poly.forEach((p, j) => j ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]))); ctx.closePath();
-      ctx.fillStyle = isP ? '#9ca3af' : '#4b5563'; ctx.fill(); ctx.strokeStyle = '#111827'; ctx.lineWidth = 1; ctx.stroke();
-      ctx.fillStyle = '#6b7280'; ctx.font = '600 9px system-ui'; ctx.fillText(isP ? 'front ←' : '', 3, H - 3);
+      ctx.fillStyle = isP ? PAL.mute : PAL.ink2; ctx.fill(); ctx.strokeStyle = PAL.ink; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = PAL.ink2; ctx.font = '600 9px system-ui'; ctx.fillText(isP ? T('front') + ' ←' : '', 3, H - 3);
     });
   }
 
@@ -1701,11 +1763,12 @@
     el.className = 'splash';
     el.innerHTML = `<img src="${Art.sheet}" alt=""><div class="splash-t">${document.querySelector('.brand .mark').outerHTML}<b>${esc(T('app'))}</b><small>LEK NCP175-40</small></div>`;
     document.body.appendChild(el);
-    const end = () => { if (el.classList.contains('gone')) return; el.classList.add('gone'); setTimeout(() => el.remove(), 420); };
+    const end = () => { if (el.classList.contains('gone')) return; el.classList.add('gone'); setTimeout(() => el.remove(), 280); };
     el.addEventListener('pointerdown', end);
-    setTimeout(end, 1100);
+    setTimeout(end, 760);
   }
   function init() {
+    const fromLink = /p=/.test(location.hash);
     S.part = loadPart();
     Model.EDGES.forEach(E => { if (!S.part.edges[E]) S.part.edges[E] = { fl: [], ext0: 0, ext1: 0 }; });
     renderStatic(); renderPartAll(); partEvents(); checkEvents(); simEvents();
@@ -1716,7 +1779,7 @@
     window.addEventListener('dragover', e => e.preventDefault());
     window.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && /\.dxf$/i.test(f.name)) importDXF(f); });
     $('#stepsNav').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) go(b.dataset.scr); });
-    $('#btnLang').addEventListener('click', () => { LANG = LANG === 'en' ? 'mn' : 'en'; localStorage.setItem('bend.lang', LANG); renderStatic(); renderPartAll(); if (S.screen === 'check') renderCheck(); if (S.screen === 'sim' && S.plan) { renderStepsList(); renderSetup(); renderToolPick(); renderStepCard(); drawSim(); } });
+    $('#btnLang').addEventListener('click', () => { LANG = LANG === 'en' ? 'mn' : 'en'; localStorage.setItem('bend.lang', LANG); renderStatic(); renderPartAll(); if (S.screen === 'check') renderCheck(); if (S.screen === 'sim' && S.plan) { renderStepsList(); renderSetup(); renderToolPick(); renderStations(); renderProd(); renderStepCard(); drawSim(); if (S.op) renderOp(); } });
     $('#btnMenu').addEventListener('click', menu);
     $('#btnUndo').addEventListener('click', () => undoRedo(-1));
     $('#btnRedo').addEventListener('click', () => undoRedo(1));
@@ -1747,6 +1810,7 @@
     let rt = 0;
     window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (S.screen === 'part') updatePreview(); if (S.screen === 'check' && chkView) drawCheck(); if (S.screen === 'sim') drawSim(); }, 120); });
     window.BEND = S; // debug
+    restoreView(fromLink);
   }
   init();
 })();

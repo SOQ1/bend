@@ -10,14 +10,14 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/app.css?v=c582ad17e8">
+<link rel="stylesheet" href="css/app.css?v=cb6b530fe5">
 </head>
 <body>
 <header class="top">
   <div class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path class="m-base" d="M4 24H18"/><path class="m-fl" d="M18 24H30"/><circle class="m-crease" cx="18" cy="24" r="2.2"/></svg><span id="appTitle">Bend Simulator</span></div>
   <div class="top-act">
-    <button class="icon-btn" id="btnLang" aria-label="Language">EN</button>
-    <button class="icon-btn" id="btnMenu" aria-label="Menu">☰</button>
+    <button class="icon-btn" id="btnLang" aria-label="Language" data-ta="aLang">EN</button>
+    <button class="icon-btn" id="btnMenu" aria-label="Menu" data-ta="aMenu">☰</button>
   </div>
 </header>
 <nav class="steps" id="stepsNav">
@@ -33,7 +33,7 @@
     <div class="preview-wrap" id="pvWrap">
       <canvas id="cvPreview"></canvas>
       <div class="pv-badge" id="pvSize"></div>
-      <div class="undo-bar"><button class="icon-btn" id="btnUndo" aria-label="Undo" disabled>↶</button><button class="icon-btn" id="btnRedo" aria-label="Redo" disabled>↷</button></div>
+      <div class="undo-bar"><button class="icon-btn" id="btnUndo" aria-label="Undo" data-ta="aUndo" disabled>↶</button><button class="icon-btn" id="btnRedo" aria-label="Redo" data-ta="aRedo" disabled>↷</button></div>
     </div>
     <div class="card">
       <div class="lbl" data-t="templates"></div>
@@ -51,7 +51,7 @@
       <div class="hint" style="margin-top:8px" data-t="photoHint"></div>
     </div>
     <div class="spacer"></div>
-    <div class="bar"><div id="partErr" class="bar-msg"></div><button class="btn primary big" id="btnToCheck"><span data-t="toCheck"></span> →</button></div>
+    <div class="bar"><div id="partErr" class="bar-msg" aria-live="polite"></div><button class="btn primary big" id="btnToCheck"><span data-t="toCheck"></span> →</button></div>
   </section>
 
   <!-- ============ CHECK ============ -->
@@ -84,10 +84,10 @@
       <div class="step-badge" id="simBadge"></div>
     </div>
     <div class="player">
-      <button class="pbtn" id="pPrev">⏮</button>
-      <button class="pbtn main" id="pPlay">▶</button>
-      <button class="pbtn" id="pNext">⏭</button>
-      <input type="range" id="pSlider" min="0" max="1000" value="0">
+      <button class="pbtn" id="pPrev" data-ta="aPrev">⏮</button>
+      <button class="pbtn main" id="pPlay" data-ta="aPlay">▶</button>
+      <button class="pbtn" id="pNext" data-ta="aNext">⏭</button>
+      <input type="range" id="pSlider" data-ta="aProg" min="0" max="1000" value="0">
       <button class="pbtn small" id="pSpeed">1×</button>
     </div>
     <div class="sim-btns"><button class="btn big op-enter" id="btnOp">⛶ <span data-t="opMode"></span></button><button class="btn big cnc-enter" id="btnCnc">🖥 <span data-t="cnc"></span></button></div>
@@ -104,23 +104,23 @@
 
 <div class="sheet-bg" id="sheetBg"></div>
 <div id="jobCard" hidden></div>
-<div class="sheet" id="sheet"><div class="sheet-h"><b id="sheetTitle"></b><button class="icon-btn" id="sheetClose">✕</button></div><div class="sheet-b" id="sheetBody"></div></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="sheet-h"><b id="sheetTitle"></b><button class="icon-btn" id="sheetClose" data-ta="close">✕</button></div><div class="sheet-b" id="sheetBody"></div></div>
 <div class="busy" id="busy"><div class="busy-box"><div class="spin"></div><div data-t="planning"></div><div class="prog"><i id="busyBar"></i></div><button class="btn small" id="busyCancel" data-t="cancel"></button></div></div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/art.js?v=c582ad17e8"></script>
-<script src="js/geom.js?v=c582ad17e8"></script>
-<script src="js/i18n.js?v=c582ad17e8"></script>
-<script src="js/tools.js?v=c582ad17e8"></script>
-<script src="js/model.js?v=c582ad17e8"></script>
-<script src="js/planner.js?v=c582ad17e8"></script>
-<script src="js/render3d.js?v=c582ad17e8"></script>
-<script src="js/dxf.js?v=c582ad17e8"></script>
-<script src="js/views.js?v=c582ad17e8"></script>
-<script src="js/qr.js?v=c582ad17e8"></script>
-<script src="js/cnc.js?v=c582ad17e8"></script>
-<script src="js/photo.js?v=c582ad17e8"></script>
-<script src="js/app.js?v=c582ad17e8"></script>
+<script src="js/art.js?v=cb6b530fe5"></script>
+<script src="js/geom.js?v=cb6b530fe5"></script>
+<script src="js/i18n.js?v=cb6b530fe5"></script>
+<script src="js/tools.js?v=cb6b530fe5"></script>
+<script src="js/model.js?v=cb6b530fe5"></script>
+<script src="js/planner.js?v=cb6b530fe5"></script>
+<script src="js/render3d.js?v=cb6b530fe5"></script>
+<script src="js/dxf.js?v=cb6b530fe5"></script>
+<script src="js/views.js?v=cb6b530fe5"></script>
+<script src="js/qr.js?v=cb6b530fe5"></script>
+<script src="js/cnc.js?v=cb6b530fe5"></script>
+<script src="js/photo.js?v=cb6b530fe5"></script>
+<script src="js/app.js?v=cb6b530fe5"></script>
 <script>
 if ('serviceWorker' in navigator && /^https:|^http:\/\/(localhost|127\.0\.0\.1)/.test(location.href) && !document.getElementById('workerSrc')) {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e));

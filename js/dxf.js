@@ -123,6 +123,7 @@ const DXF = (() => {
     const m = closed ? n : n - 1;
     for (let j = 0; j < m; j++) {
       const a = pts[j], b = pts[(j + 1) % n], bu = bul[j] || 0;
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-9) continue; // repeated vertex
       if (Math.abs(bu) < 1e-9) { seg(a, b); continue; }
       // bulge arc -> short segments
       const th = 4 * Math.atan(bu), d = Math.hypot(b[0] - a[0], b[1] - a[1]), r = d / (2 * Math.sin(th / 2));
@@ -192,8 +193,8 @@ const DXF = (() => {
     const warns = [];
     let { bends, outline } = classify(R, mode);
     if (!outline.length) return { error: 'noOutline' };
-    // rotation: align dominant bend direction (or longest outline edge) to an axis
-    const ref = (bends.length ? bends : outline).slice().sort((p, q) => Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]) - Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]))[0];
+    // rotation: align the longest outline edge to an axis (a diagonal bend line then shows as diagonal)
+    const ref = outline.slice().sort((p, q) => Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]) - Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]))[0];
     let ang = Math.atan2(ref.b[1] - ref.a[1], ref.b[0] - ref.a[0]);
     ang = ang - Math.round(ang / (Math.PI / 2)) * (Math.PI / 2);
     const c = Math.cos(-ang), s = Math.sin(-ang);

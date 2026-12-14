@@ -9,7 +9,7 @@
 <title>Bend Simulator</title>
 <style>
 :root {
-  --red: #D42A20; --red2: #C8281E; --ink: #16181B; --ink2: #5C6068; --mute: #A3A39E; --line: #E4E1DA;
+  --red: #D42A20; --red2: #C8281E; --ink: #16181B; --ink2: #5C6068; --mute: #86857F; --line: #E4E1DA;
   --bg: #F3F1EC; --bg2: #ECE9E2; --card: #fff; --blue: #2156D9; --green: #1B7F45; --amber: #A8580B; --film: #3b82f6;
   --r: 16px; --safe-b: env(safe-area-inset-bottom, 0px);
   --e-out: cubic-bezier(.16, 1, .3, 1); --e-io: cubic-bezier(.65, 0, .35, 1); --e-spring: cubic-bezier(.34, 1.4, .64, 1);
@@ -22,13 +22,12 @@ input, select { font: inherit; font-size: 18px; }
 
 .top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; padding-top: calc(8px + env(safe-area-inset-top, 0px)); background: var(--red); color: #fff; }
 .brand { display: flex; gap: 8px; align-items: center; font-weight: 700; font-size: 18px; }
-.logo { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: #fff; color: var(--red); font-weight: 900; transform: rotate(180deg); }
 .top-act { display: flex; gap: 6px; }
-.icon-btn { min-width: 44px; height: 40px; border: 0; border-radius: 10px; background: rgba(255,255,255,.16); color: inherit; font-weight: 700; }
+.icon-btn { min-width: 44px; height: 44px; border: 0; border-radius: 10px; background: rgba(255,255,255,.16); color: inherit; font-weight: 700; }
 .sheet .icon-btn { background: #F1EEE8; color: var(--ink); }
 
 .steps { position: sticky; top: calc(56px + env(safe-area-inset-top, 0px)); z-index: 29; display: grid; grid-template-columns: repeat(3, 1fr); background: #fff; border-bottom: 1px solid var(--line); }
-.steps button { border: 0; background: none; padding: 10px 4px; display: flex; gap: 6px; justify-content: center; align-items: center; color: var(--ink2); font-weight: 600; border-bottom: 3px solid transparent; }
+.steps button { border: 0; background: none; padding: 10px 4px; min-height: 44px; display: flex; gap: 6px; justify-content: center; align-items: center; color: var(--ink2); font-weight: 600; border-bottom: 3px solid transparent; }
 .steps button b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #E4E1DA; font-size: 13px; }
 .steps button.on { color: var(--red); border-bottom-color: var(--red); }
 .steps button.on b { background: var(--red); color: #fff; }
@@ -54,19 +53,19 @@ main { max-width: 720px; margin: 0 auto; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
 .chips.scroll { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
 .chips.scroll::-webkit-scrollbar { display: none; }
-.chip { flex: none; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 2px solid var(--line); background: #fff; font-weight: 600; white-space: nowrap; }
+.chip { flex: none; min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 22px; border: 2px solid var(--line); background: #fff; font-weight: 600; white-space: nowrap; }
 .chip.on { border-color: var(--red); background: #fef2f2; color: var(--red); }
 .chip.tpl { display: flex; align-items: center; gap: 6px; }
 .chip.tpl svg { width: 28px; height: 22px; }
 
-.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: #F1EEE8; border-radius: 12px; padding: 3px; gap: 3px; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(44px, 1fr); background: #F1EEE8; border-radius: 12px; padding: 3px; gap: 3px; }
 .seg button { min-height: 46px; border: 0; border-radius: 10px; background: none; font-weight: 700; color: var(--ink2); }
 .seg button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
 .seg.dir button.on[data-v=up] { background: #dbeafe; color: #1d4ed8; }
 .seg.dir button.on[data-v=down] { background: #fee2e2; color: #b91c1c; }
 
 .btn { min-height: 48px; padding: 0 16px; border-radius: 12px; border: 2px solid var(--line); background: #fff; font-weight: 700; }
-.btn.small { min-height: 38px; padding: 0 12px; font-size: 14px; }
+.btn.small { min-height: 44px; padding: 0 12px; font-size: 14px; }
 .btn.big { min-height: 56px; font-size: 17px; flex: 1; }
 .btn.primary { background: var(--red); border-color: var(--red); color: #fff; }
 .btn.primary:disabled { background: #D6D2CA; border-color: #D6D2CA; }
@@ -102,23 +101,21 @@ main { max-width: 720px; margin: 0 auto; }
 .fl { border: 2px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 10px; position: relative; }
 .fl-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .fl-h b { font-size: 15px; }
-.fl-h .del, .tab-row .del { border: 0; background: #fef2f2; color: var(--red2); width: 44px; height: 40px; border-radius: 10px; font-size: 18px; }
+.fl-h .del, .tab-row .del { border: 0; background: #fef2f2; color: var(--red2); width: 44px; height: 44px; border-radius: 10px; font-size: 18px; }
 .fl .chips { margin-top: 6px; }
-.fl .chip { min-height: 40px; padding: 0 12px; }
+.fl .chip { min-height: 44px; padding: 0 12px; }
 .fl > * + * { margin-top: 8px; }
 .fl .ferr { color: var(--red2); font-size: 13px; font-weight: 600; }
 .hint { color: var(--ink2); font-size: 12px; }
 .chain-arrow { text-align: center; color: var(--mute); font-size: 18px; margin: -4px 0 4px; }
 
-details.adv summary { color: var(--ink2); font-size: 14px; padding: 6px 0; cursor: pointer; }
-.future { opacity: .7; }
-.pill { display: inline-block; background: #E4E1DA; color: var(--ink2); font-size: 11px; padding: 2px 8px; border-radius: 10px; text-transform: none; }
+details.adv summary { color: var(--ink2); font-size: 14px; padding: 6px 0; min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 
 /* viewers */
 .viewer { position: relative; height: 52vh; min-height: 280px; max-height: 520px; background: linear-gradient(#F8F6F2, #E4E1DA); border-radius: var(--r); overflow: hidden; margin-bottom: 10px; }
 .viewer.sim { height: 50vh; }
 .vtabs { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; gap: 6px; justify-content: center; }
-.vtabs button { min-height: 38px; padding: 0 12px; border-radius: 19px; border: 0; background: rgba(255,255,255,.92); font-weight: 700; font-size: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.vtabs button { min-height: 44px; padding: 0 12px; border-radius: 19px; border: 0; background: rgba(255,255,255,.92); font-weight: 700; font-size: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
 .vtabs button.on { background: var(--ink); color: #fff; }
 .step-badge { position: absolute; left: 8px; bottom: 8px; right: 8px; background: rgba(17,24,39,.82); color: #fff; padding: 8px 12px; border-radius: 12px; font-weight: 700; font-size: 15px; pointer-events: none; display: flex; justify-content: space-between; gap: 8px; }
 .step-badge.bad { background: rgba(185,28,28,.9); }
@@ -145,8 +142,8 @@ canvas.flat { width: 100%; height: 300px; display: block; background: #fff; }
 .player { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .pbtn { width: 52px; height: 52px; flex: none; border-radius: 50%; border: 0; background: #fff; font-size: 20px; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
 .pbtn.main { width: 60px; height: 60px; background: var(--red); color: #fff; font-size: 24px; }
-.pbtn.small { width: 46px; height: 40px; border-radius: 12px; font-size: 14px; font-weight: 700; }
-#pSlider { flex: 1; min-width: 60px; height: 40px; accent-color: var(--red); }
+.pbtn.small { width: 46px; height: 44px; border-radius: 12px; font-size: 14px; font-weight: 700; }
+#pSlider { flex: 1; min-width: 60px; height: 44px; accent-color: var(--red); }
 
 .step-card h3 { margin: 0 0 2px; font-size: 20px; }
 .step-card .sub { color: var(--ink2); margin-bottom: 10px; font-weight: 600; }
@@ -209,7 +206,7 @@ canvas.flat { width: 100%; height: 300px; display: block; background: #fff; }
 canvas.dxfpv { width: 100%; height: 260px; display: block; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
 .bl-row { display: grid; grid-template-columns: 34px 1fr 120px; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .bl-row .n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #fff; }
-.bl-row .seg button { min-height: 42px; }
+.bl-row .seg button { min-height: 44px; }
 .bl-row .num { height: 46px; font-size: 20px; }
 .bl-row small { grid-column: 2 / 4; color: var(--ink2); margin-top: -4px; }
 #toolPick label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; color: #475569; }
@@ -221,7 +218,7 @@ canvas.dxfpv { width: 100%; height: 260px; display: block; background: #fff; bor
 .tchips { gap: 6px; }
 .chip.tc { min-height: 46px; min-width: 58px; padding: 0 10px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
 .chip.tc small { font-size: 10px; font-weight: 600; }
-.chip.tc:disabled { background: #F1EEE8; color: #a8b0bc; border-color: #E4E1DA; cursor: not-allowed; }
+.chip.tc:disabled { background: #F1EEE8; color: var(--ink2); border-color: #E4E1DA; border-style: dashed; cursor: not-allowed; }
 .step-tools .hint { margin-top: 6px; }
 
 #busyCancel { margin-top: 12px; }
@@ -239,7 +236,7 @@ body.op .op-panel { display: block; padding-bottom: calc(96px + env(safe-area-in
 .op-top span { flex: 1; color: var(--ink2); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .op-hand { background: #F1EEE8; border-radius: 12px; padding: 10px 12px; font-size: 19px; font-weight: 800; margin-bottom: 10px; }
 .op-hand.act { background: #fef3c7; color: #92400e; border: 2px solid #f59e0b; }
-.op-hand small { display: block; font-size: 14px; font-weight: 600; color: var(--film); margin-top: 2px; }
+.op-hand small { display: block; font-size: 14px; font-weight: 600; color: var(--blue); margin-top: 2px; }
 .op-main { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
 .op-ang, .op-x { background: #fff; border: 2px solid var(--line); border-radius: 16px; padding: 10px; text-align: center; display: flex; flex-direction: column; justify-content: center; }
 .op-ang b { font-size: 54px; line-height: 1; font-weight: 900; }
@@ -278,7 +275,7 @@ body.op .toast { bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
 
 /* ---------- phase 3 ---------- */
 .undo-bar { position: absolute; top: 8px; left: 8px; display: flex; gap: 6px; z-index: 2; }
-.undo-bar .icon-btn { background: rgba(255,255,255,.92); color: var(--ink); border: 1px solid var(--line); width: 40px; height: 40px; font-size: 20px; }
+.undo-bar .icon-btn { background: rgba(255,255,255,.92); color: var(--ink); border: 1px solid var(--line); width: 44px; height: 44px; font-size: 20px; }
 .undo-bar .icon-btn:disabled { opacity: .35; }
 .plan-sum { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin: 6px 0 8px; font-weight: 700; color: var(--ink2); font-size: 14px; }
 .step-card .sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -369,12 +366,13 @@ textarea.txtin { height: auto; padding: 10px 12px; font-family: inherit; resize:
 .hole { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 8px 0; }
 .hole .fl-h { display: flex; gap: 8px; align-items: center; }
 .hole .fl-h b { flex: none; }
-.hole .fl-h select { flex: 1; min-width: 0; height: 42px; border-radius: 10px; font-size: 15px; }
+.hole .fl-h select { flex: 1; min-width: 0; height: 44px; border-radius: 10px; font-size: 15px; }
 .hole .row3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: 8px; margin-top: 8px; }
 .hole .row3 > * { min-width: 0; }
 .corner-row { display: grid; grid-template-columns: 96px 1fr 76px; gap: 8px; align-items: center; margin-top: 8px; }
 .corner-row > * { min-width: 0; }
-.corner-row .seg button { min-height: 40px; font-size: 18px; }
+.corner-row .seg { padding: 2px; gap: 2px; }
+.corner-row .seg button { min-height: 44px; font-size: 18px; }
 .hole [data-herr]:not(:empty) { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #fffbeb; color: #92400e; font-size: 14px; line-height: 1.35; }
 .hole [data-herr]:not(:empty)::before { content: "⚠ "; }
 
@@ -440,7 +438,7 @@ h3, .big-num, .op-big .ang, .op-ang b, .op-x b { letter-spacing: -0.02em; }
 .edge.open { border-color: var(--ink); }
 .edge.has .edge-h .ico { background: #FBE9E7; color: var(--red); }
 .preview-wrap, .viewer { background: linear-gradient(#FBFAF7, var(--bg2)); border: 1px solid var(--line); }
-.num { border-width: 1.5px; transition: border-color var(--t1), box-shadow var(--t1), background var(--t1); }
+.num { border-width: 1.5px; border-color: #8F8B83; transition: border-color var(--t1), box-shadow var(--t1), background var(--t1); }
 .num:focus { box-shadow: 0 0 0 4px rgba(33,86,217,.12); }
 .chip { border-width: 1.5px; transition: background var(--t1), border-color var(--t1), color var(--t1), transform var(--t1) var(--e-spring); }
 .chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
@@ -448,7 +446,7 @@ h3, .big-num, .op-big .ang, .op-ang b, .op-x b { letter-spacing: -0.02em; }
 .seg button { transition: background var(--t1), color var(--t1); }
 .btn { border-width: 1.5px; transition: transform var(--t1) var(--e-spring), background var(--t1), border-color var(--t1); }
 .btn.primary { box-shadow: 0 6px 18px -8px rgba(212,42,32,.6); }
-.btn.ghost { color: var(--ink); border-color: #CFCAC0; background: transparent; }
+.btn.ghost { color: var(--ink); border-color: #8F8B83; background: transparent; }
 .btn:active, .chip:active, .seg button:active, .pbtn:active, .icon-btn:active, .sl:active { transform: scale(.97); }
 .sl, .fl, .tool-row, .hole { border-width: 1px; }
 .vtabs button { box-shadow: none; border: 1px solid var(--line); }
@@ -459,9 +457,9 @@ h3, .big-num, .op-big .ang, .op-ang b, .op-x b { letter-spacing: -0.02em; }
 /* screen change: cards rise one after another */
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 .scr.on > * { animation: rise var(--t2) var(--e-out) both; }
-.scr.on > :nth-child(2) { animation-delay: 40ms; } .scr.on > :nth-child(3) { animation-delay: 80ms; }
-.scr.on > :nth-child(4) { animation-delay: 120ms; } .scr.on > :nth-child(5) { animation-delay: 160ms; }
-.scr.on > :nth-child(n+6) { animation-delay: 200ms; }
+.scr.on > :nth-child(2) { animation-delay: 30ms; } .scr.on > :nth-child(3) { animation-delay: 60ms; }
+.scr.on > :nth-child(4) { animation-delay: 90ms; } .scr.on > :nth-child(5) { animation-delay: 120ms; }
+.scr.on > :nth-child(n+6) { animation-delay: 140ms; }
 .scr.on > .bar { animation: none; }
 
 /* edge card unfolds */
@@ -509,11 +507,11 @@ h3, .big-num, .op-big .ang, .op-ang b, .op-x b { letter-spacing: -0.02em; }
 .roll .tile-grid > :nth-child(2) { animation-delay: 30ms; } .roll .tile-grid > :nth-child(3) { animation-delay: 60ms; } .roll .tile-grid > :nth-child(n+4) { animation-delay: 90ms; }
 
 /* splash */
-.splash { position: fixed; inset: 0; z-index: 100; background: #D8D1C5; display: grid; place-items: center; overflow: hidden; transition: opacity var(--t3) var(--e-out), transform var(--t3) var(--e-out); }
+.splash { position: fixed; inset: 0; z-index: 100; background: #D8D1C5; display: grid; place-items: center; overflow: hidden; transition: opacity var(--t2) var(--e-out), transform var(--t2) var(--e-out); }
 .splash img { position: absolute; left: 50%; bottom: 4vh; width: min(150vw, 110vh); height: auto; -webkit-mask-image: radial-gradient(closest-side, #000 42%, transparent 100%); mask-image: radial-gradient(closest-side, #000 42%, transparent 100%); animation: splashImg 1400ms var(--e-out) both; }
 .splash-t { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; margin-bottom: 44vh; color: var(--ink); animation: rise var(--t3) var(--e-out) 120ms both; }
 .splash-t .mark { width: 54px; height: 54px; }
-.splash-t .mark .m-fl { animation: fold 800ms var(--e-out) 260ms both; }
+.splash-t .mark .m-fl { animation: fold 560ms var(--e-out) 120ms both; }
 .splash-t b { font-size: 30px; font-weight: 800; letter-spacing: -0.03em; }
 .splash-t small { font-size: 11px; letter-spacing: .2em; color: var(--ink2); font-weight: 700; }
 .splash.gone { opacity: 0; transform: scale(1.02); pointer-events: none; }
@@ -527,6 +525,9 @@ body.op .scr.on > * { animation: none; }
   .mark .m-fl { transform: rotate(-90deg); }
 }
 @media print { .splash { display: none !important; } }
+/* keyboard focus: visible ring, never on touch taps */
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.num:focus-visible { outline: none; }
 
 </style>
 </head>
@@ -534,8 +535,8 @@ body.op .scr.on > * { animation: none; }
 <header class="top">
   <div class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path class="m-base" d="M4 24H18"/><path class="m-fl" d="M18 24H30"/><circle class="m-crease" cx="18" cy="24" r="2.2"/></svg><span id="appTitle">Bend Simulator</span></div>
   <div class="top-act">
-    <button class="icon-btn" id="btnLang" aria-label="Language">EN</button>
-    <button class="icon-btn" id="btnMenu" aria-label="Menu">☰</button>
+    <button class="icon-btn" id="btnLang" aria-label="Language" data-ta="aLang">EN</button>
+    <button class="icon-btn" id="btnMenu" aria-label="Menu" data-ta="aMenu">☰</button>
   </div>
 </header>
 <nav class="steps" id="stepsNav">
@@ -551,7 +552,7 @@ body.op .scr.on > * { animation: none; }
     <div class="preview-wrap" id="pvWrap">
       <canvas id="cvPreview"></canvas>
       <div class="pv-badge" id="pvSize"></div>
-      <div class="undo-bar"><button class="icon-btn" id="btnUndo" aria-label="Undo" disabled>↶</button><button class="icon-btn" id="btnRedo" aria-label="Redo" disabled>↷</button></div>
+      <div class="undo-bar"><button class="icon-btn" id="btnUndo" aria-label="Undo" data-ta="aUndo" disabled>↶</button><button class="icon-btn" id="btnRedo" aria-label="Redo" data-ta="aRedo" disabled>↷</button></div>
     </div>
     <div class="card">
       <div class="lbl" data-t="templates"></div>
@@ -569,7 +570,7 @@ body.op .scr.on > * { animation: none; }
       <div class="hint" style="margin-top:8px" data-t="photoHint"></div>
     </div>
     <div class="spacer"></div>
-    <div class="bar"><div id="partErr" class="bar-msg"></div><button class="btn primary big" id="btnToCheck"><span data-t="toCheck"></span> →</button></div>
+    <div class="bar"><div id="partErr" class="bar-msg" aria-live="polite"></div><button class="btn primary big" id="btnToCheck"><span data-t="toCheck"></span> →</button></div>
   </section>
 
   <!-- ============ CHECK ============ -->
@@ -602,10 +603,10 @@ body.op .scr.on > * { animation: none; }
       <div class="step-badge" id="simBadge"></div>
     </div>
     <div class="player">
-      <button class="pbtn" id="pPrev">⏮</button>
-      <button class="pbtn main" id="pPlay">▶</button>
-      <button class="pbtn" id="pNext">⏭</button>
-      <input type="range" id="pSlider" min="0" max="1000" value="0">
+      <button class="pbtn" id="pPrev" data-ta="aPrev">⏮</button>
+      <button class="pbtn main" id="pPlay" data-ta="aPlay">▶</button>
+      <button class="pbtn" id="pNext" data-ta="aNext">⏭</button>
+      <input type="range" id="pSlider" data-ta="aProg" min="0" max="1000" value="0">
       <button class="pbtn small" id="pSpeed">1×</button>
     </div>
     <div class="sim-btns"><button class="btn big op-enter" id="btnOp">⛶ <span data-t="opMode"></span></button><button class="btn big cnc-enter" id="btnCnc">🖥 <span data-t="cnc"></span></button></div>
@@ -622,9 +623,9 @@ body.op .scr.on > * { animation: none; }
 
 <div class="sheet-bg" id="sheetBg"></div>
 <div id="jobCard" hidden></div>
-<div class="sheet" id="sheet"><div class="sheet-h"><b id="sheetTitle"></b><button class="icon-btn" id="sheetClose">✕</button></div><div class="sheet-b" id="sheetBody"></div></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="sheet-h"><b id="sheetTitle"></b><button class="icon-btn" id="sheetClose" data-ta="close">✕</button></div><div class="sheet-b" id="sheetBody"></div></div>
 <div class="busy" id="busy"><div class="busy-box"><div class="spin"></div><div data-t="planning"></div><div class="prog"><i id="busyBar"></i></div><button class="btn small" id="busyCancel" data-t="cancel"></button></div></div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 // Artwork made locally with ComfyUI (see MOTION.md). Inlined so the app works offline and as one file.
@@ -731,23 +732,42 @@ const G = (() => {
   function bbox2(P) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const p of P) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; } return [x0, y0, x1, y1]; }
 
   // subset sum: choose segments (array of {len, name}) to get total in [lo, hi], closest to target. Returns {sum, parts}
-  function segFit(segs, lo, hi, target) {
+  // The reachable sums depend only on the segment set, so they are built once per set and kept sorted.
+  // (Sums above `hi` never lead to sums below it, so filtering afterwards gives the same answer as pruning.)
+  const sumCache = new Map();
+  function segSums(segs) {
+    const key = segs.map(x => x.len).join(',');
+    let L = sumCache.get(key);
+    if (L) return L;
     const best = new Map(); best.set(0, []);
     for (let i = 0; i < segs.length; i++) {
       const entries = Array.from(best.entries());
       for (const [s, parts] of entries) {
         const ns = Math.round((s + segs[i].len) * 10) / 10;
-        if (ns > hi + 1e-6) continue;
         if (!best.has(ns)) best.set(ns, parts.concat(i));
       }
     }
+    let ord = 0;
+    L = Array.from(best, ([s, parts]) => ({ s, parts, ord: ord++ })).filter(e => e.s !== 0).sort((a, b) => a.s - b.s);
+    if (sumCache.size > 50) sumCache.clear();
+    sumCache.set(key, L);
+    return L;
+  }
+  function segFit(segs, lo, hi, target) {
+    const L = segSums(segs), lo2 = lo - 1e-6, hi2 = hi + 1e-6;
+    // first index with s >= x
+    const at = x => { let a = 0, b = L.length; while (a < b) { const m = (a + b) >> 1; if (L[m].s < x) a = m + 1; else b = m; } return a; };
+    // the closest allowed sum is the nearest one at or below the target, or at or above it (clamped to [lo, hi])
+    const cands = [];
+    const i = at(Math.max(target, lo2)); if (i < L.length && L[i].s <= hi2 && L[i].s >= lo2) cands.push(L[i]);
+    const j = at(Math.min(target, hi2) + 1e-12) - 1; if (j >= 0 && L[j].s >= lo2 && L[j].s <= hi2) cands.push(L[j]);
     let pick = null;
-    for (const [s, parts] of best) {
-      if (s < lo - 1e-6 || s === 0) continue;
-      if (!pick || Math.abs(s - target) < Math.abs(pick.sum - target) || (Math.abs(s - target) === Math.abs(pick.sum - target) && parts.length < pick.parts.length)) pick = { sum: s, parts };
+    // same rule as a scan in build order: closer wins, then fewer pieces, then the one found first
+    for (const e of cands.sort((a, b) => a.ord - b.ord)) {
+      if (!pick || Math.abs(e.s - target) < Math.abs(pick.s - target) || (Math.abs(e.s - target) === Math.abs(pick.s - target) && e.parts.length < pick.parts.length)) pick = e;
     }
     if (!pick) return null;
-    return { sum: pick.sum, parts: pick.parts.map(i => segs[i]) };
+    return { sum: pick.s, parts: pick.parts.map(k => segs[k]) };
   }
 
   const deg = r => r * 180 / Math.PI, rad = d => d * Math.PI / 180;
@@ -763,6 +783,7 @@ const G = (() => {
 'use strict';
 const I18N = {
   en: {
+    aLang: 'Language', aMenu: 'Menu', aUndo: 'Undo', aRedo: 'Redo', aPrev: 'Previous step', aPlay: 'Play or pause', aNext: 'Next step', aProg: 'Bend progress', aReplay: 'Replay this step', menuT: 'Menu', kg: 'kg', errorT: 'Error', partN: 'Part', link: 'Link', xy: 'X × Y',
     app: 'Bend Simulator', part: 'Part', check: 'Check', sim: 'Simulate',
     templates: 'Quick start', material: 'Material', thickness: 'Thickness (mm)', film: 'Laser film', dims: 'Dimensions are',
     outside: 'Outside', inside: 'Inside', top: 'Top', bottom: 'Bottom', none: 'None',
@@ -892,14 +913,15 @@ const I18N = {
     importedOk: 'Imported — check dimensions', dxfErr: 'Could not read DXF', srcNote: 'note', srcLayer: 'layer', srcDefault: 'default — check!',
     newPart: 'New part', sure: 'Discard current part?', mm: 'mm', t: 't',
     speed: 'Speed', fixFirst: 'Fix the red items first',
-    e_lenMissing: 'Enter a length', e_tooShort: 'Too short for this bend (flat part {v} mm)', e_baseMissing: 'Enter base size', e_baseSmall: 'Base is too small for these bends', e_widthSmall: 'Flange width is too small',
+    e_angleRange: 'Angle must be 1–179°', e_thick: 'Enter a thickness above 0', e_lenMissing: 'Enter a length', e_tooShort: 'Too short for this bend (flat part {v} mm)', e_baseMissing: 'Enter base size', e_baseSmall: 'Base is too small for these bends', e_widthSmall: 'Flange width is too small',
     w_radiusSub: 'Closest radius tool used', w_noTool: 'No suitable tool in library', w_shortFlange: 'Flange shorter than die allows (min ≈0.72·V)',
-    i_gaugeFar: 'Backgauge out of range ({v} mm)', i_flangeShort: 'Flange may fall into die (X={v} mm)', i_punchShort: 'Punch {v} mm shorter than bend {L} mm', i_punchNoFit: 'Punch does not fit between flanges (space {v} mm)',
+    i_gaugeFar: 'Backgauge out of range ({v} mm)', i_flangeShort: 'Flange may fall into die (X={v} mm)', i_punchShort: 'Punch {v} mm shorter than bend {L} mm', i_bedLong: 'Bend {v} mm is longer than the {m} mm machine', i_punchNoFit: 'Punch does not fit between flanges (space {v} mm)',
     i_hitPunch: 'Part hits the punch', i_hitRam: 'Part hits the ram / clamp', i_hitDie: 'Part hits the die', i_hitTable: 'Part hits the lower table', i_overForce: 'Force {v} t exceeds machine',
     tplL: 'L angle', tplU: 'U channel', tplZ: 'Z profile', tplHat: 'Hat', tplC: 'C + returns', tplTray: 'Tray', tplBox: 'Box + returns', tplHem: 'Hem trim',
     segs: 'segments', horn: 'horn', lenShort: 'L', total: 'Total',
   },
   mn: {
+    aLang: 'Хэл', aMenu: 'Цэс', aUndo: 'Буцаах', aRedo: 'Дахин хийх', aPrev: 'Өмнөх алхам', aPlay: 'Тоглуулах эсвэл зогсоох', aNext: 'Дараагийн алхам', aProg: 'Нугалалтын явц', aReplay: 'Энэ алхмыг дахин үзүүлэх', menuT: 'Цэс', kg: 'кг', errorT: 'Алдаа', partN: 'Эд анги', link: 'Холбоос', xy: 'X × Y',
     app: 'Нугалах симулятор', part: 'Эд анги', check: 'Шалгах', sim: 'Симуляц',
     templates: 'Загвар', material: 'Материал', thickness: 'Зузаан (мм)', film: 'Хальс', dims: 'Хэмжээ',
     outside: 'Гадна', inside: 'Дотор', top: 'Дээд', bottom: 'Доод', none: 'Үгүй',
@@ -1029,9 +1051,9 @@ const I18N = {
     importedOk: 'Оруулсан — хэмжээг шалга', dxfErr: 'DXF уншиж чадсангүй', srcNote: 'тэмдэглэл', srcLayer: 'давхарга', srcDefault: 'анхдагч — шалга!',
     newPart: 'Шинэ эд', sure: 'Одоогийн эдийг устгах уу?', mm: 'мм', t: 'т',
     speed: 'Хурд', fixFirst: 'Эхлээд улаан алдааг засна уу',
-    e_lenMissing: 'Урт оруул', e_tooShort: 'Энэ нугалаанд хэт богино (хавтгай {v} мм)', e_baseMissing: 'Суурийн хэмжээ оруул', e_baseSmall: 'Суурь хэт жижиг', e_widthSmall: 'Нугалааны өргөн хэт бага',
+    e_angleRange: 'Өнцөг 1–179° байх ёстой', e_thick: '0-ээс их зузаан оруул', e_lenMissing: 'Урт оруул', e_tooShort: 'Энэ нугалаанд хэт богино (хавтгай {v} мм)', e_baseMissing: 'Суурийн хэмжээ оруул', e_baseSmall: 'Суурь хэт жижиг', e_widthSmall: 'Нугалааны өргөн хэт бага',
     w_radiusSub: 'Ойрын радиус хутга сонгосон', w_noTool: 'Тохирох хутга алга', w_shortFlange: 'Нугалаа доод хутганд хэт богино (≈0.72·V)',
-    i_gaugeFar: 'Арын зогсоол хүрэхгүй ({v} мм)', i_flangeShort: 'Нугалаа V-д унаж магадгүй (X={v} мм)', i_punchShort: 'Хутга {v} мм < нугалаа {L} мм', i_punchNoFit: 'Хутга ханануудын хооронд багтахгүй ({v} мм)',
+    i_gaugeFar: 'Арын зогсоол хүрэхгүй ({v} мм)', i_flangeShort: 'Нугалаа V-д унаж магадгүй (X={v} мм)', i_punchShort: 'Хутга {v} мм < нугалаа {L} мм', i_bedLong: 'Нугалаа {v} мм машинаас ({m} мм) урт', i_punchNoFit: 'Хутга ханануудын хооронд багтахгүй ({v} мм)',
     i_hitPunch: 'Эд дээд хутгад тулна', i_hitRam: 'Эд дээд биед тулна', i_hitDie: 'Эд доод хутгад тулна', i_hitTable: 'Эд доод ширээнд тулна', i_overForce: 'Хүч {v} т машинаас их',
     tplL: 'L өнцөг', tplU: 'U суваг', tplZ: 'Z профиль', tplHat: 'Малгай', tplC: 'C + буцаалт', tplTray: 'Тавиур', tplBox: 'Хайрцаг', tplHem: 'Дугтуйтай',
     segs: 'хэсэг', horn: 'эвэр', lenShort: 'L', total: 'Нийт',
@@ -1040,7 +1062,7 @@ const I18N = {
 let LANG = localStorage.getItem('bend.lang') || 'en';
 function T(k, vars) {
   let s = (I18N[LANG] && I18N[LANG][k]) || I18N.en[k] || k;
-  if (vars) for (const v in vars) s = s.replace('{' + v + '}', vars[v]);
+  if (vars) for (const v in vars) s = s.split('{' + v + '}').join(vars[v]);
   return s;
 }
 
@@ -1305,7 +1327,7 @@ const Model = (() => {
   function springback(part, b, dieId, punchId) {
     const c = Tools.calFor(part.material, +part.t, dieId, punchId);
     if (c && c.sbr != null) return { sb: c.sbr * b.theta, learned: true, n: c.nSb };
-    return { sb: Tools.mat(part.material).sb * (1 + 0.04 * b.r / part.t), learned: false, n: 0 };
+    return { sb: Tools.mat(part.material).sb * (1 + 0.04 * b.r / part.t) * Math.min(b.theta, 180) / 90, learned: false, n: 0 };
   }
 
   const kFactor = (r, t) => {
@@ -1395,6 +1417,7 @@ const Model = (() => {
 
   function derive(part) {
     const t = +part.t, errors = [], warns = [], out = part.dimMode !== 'in';
+    if (!(t > 0)) errors.push({ edge: 'base', code: 'thick' });
     const dedOf = (theta, r) => {
       const th = G.rad(theta);
       if (theta <= 90.0001) return Math.tan(th / 2) * (r + (out ? t : 0));
@@ -1448,7 +1471,11 @@ const Model = (() => {
           if (hs === 'tear') { r = Math.max(0.05, (+fl.bulb || 2 * t) / 2); theta = 180; }
           else if (hs === 'roll') { r = Math.max(t, +fl.roll || 5); theta = G.clamp(+fl.rollAng || 270, 180, 330); }
           else { r = Math.max(0.01, (hs === 'open' ? +fl.gap || 0 : 0) / 2); theta = 180; }
-        } else theta = G.clamp(180 - (+fl.angle || 90), 0.5, 179);
+        } else {
+          const A = fl.angle === '' || fl.angle == null ? 90 : +fl.angle;
+          if (!(A >= 1 && A <= 179)) errors.push({ edge: E, idx: i, code: 'angleRange' });
+          theta = G.clamp(180 - (Number.isFinite(A) ? A : 90), 1, 179);
+        }
         b.theta = theta;
         let K = kFactor(Math.max(r, 0.01), t);
         // measured test bends for this material / thickness / die / punch replace the formula
@@ -1521,7 +1548,7 @@ const Model = (() => {
       const cs = cuts[cornerKey(E, ch.s)], ce = cuts[cornerKey(E, ch.e)];
       const lo = cs ? e0 + cutAlong(cs, ch.a[0]) : -Infinity, hi = ce ? e0 + side - cutAlong(ce, ch.a[0]) : Infinity;
       spans = spans.map(sp => [Math.max(sp[0], lo), Math.min(sp[1], hi)]).filter(sp => sp[1] - sp[0] > 0.05);
-      if (!spans.length && ch.bends.length) { errors.push({ edge: E, code: 'widthSmall' }); spans = [[0, Math.max(ch.len, 1)]]; }
+      if (!spans.length) { if (ch.bends.length) errors.push({ edge: E, code: 'widthSmall' }); spans = [[0, Math.max(ch.len, 1)]]; }
       ch.spans = spans; ch.w0 = spans[0][0]; ch.w1 = spans[spans.length - 1][1];
       ch.mlen = spans.reduce((s, sp) => s + sp[1] - sp[0], 0);
       ch.blen = ch.w1 - ch.w0; // length the punch has to cover
@@ -2004,12 +2031,14 @@ const Planner = (() => {
     return yz.length >= 3 ? { yz, bb: G.bbox2(yz) } : null;
   }
 
+  const polyBB = new WeakMap(); // tool polygon -> its box (polygons are not changed after they are built)
   function hitDepth(yz, bb, polys, dy, dz) {
     let worst = 0;
+    dy = dy || 0; dz = dz || 0;
     for (const poly of polys) {
+      let pb = polyBB.get(poly); if (!pb) { pb = G.bbox2(poly); polyBB.set(poly, pb); }
+      if (bb[2] < pb[0] + dy || bb[0] > pb[2] + dy || bb[3] < pb[1] + dz || bb[1] > pb[3] + dz) continue;
       const P = (dy || dz) ? poly.map(p => [p[0] + dy, p[1] + dz]) : poly;
-      const pb = G.bbox2(P);
-      if (bb[2] < pb[0] || bb[0] > pb[2] || bb[3] < pb[1] || bb[1] > pb[3]) continue;
       const d = G.satDepth(yz, P);
       if (d > worst) worst = d;
     }
@@ -2104,7 +2133,10 @@ const Planner = (() => {
       else if (e.x0 >= b1 - 0.5) f1 = Math.min(f1, e.x0);
       else hard = true;
     }
-    const maxLen = Math.min(total, f1 - f0 - 2 * CLEAR, stn ? +stn.len || 0 : Infinity);
+    // the bend can't be longer than the machine (punch segments may add up to more than the bed)
+    const bedL = +M.length || 4000;
+    if (L > bedL + 0.5) { res.ok = false; res.issues.push({ code: 'bedLong', v: G.r1(L), m: bedL }); }
+    const maxLen = Math.min(total, bedL, f1 - f0 - 2 * CLEAR, stn ? +stn.len || 0 : Infinity);
     let fit = G.segFit(segs, L, maxLen, L);
     // walls at the bend ends: a punch slightly shorter than the bend (within the corner zone) is normal
     if (!fit) fit = G.segFit(segs, L - 2 * (b.r + t) - 2 * CLEAR - 1, maxLen, L);
@@ -2218,7 +2250,7 @@ const Planner = (() => {
     }
     const BEAM = N > 10 ? 5 : 8;
     let beam = [{ done: new Set(), steps: [], cost: 0, prev: null }];
-    let evals = 0;
+    let evals = 0, lastYield = Date.now();
     for (let stepI = 0; stepI < N; stepI++) {
       const next = [];
       for (const node of beam) {
@@ -2241,7 +2273,8 @@ const Planner = (() => {
             next.push({ node, op, o, c });
           }
         }
-        if (onProgress && evals % 6 === 0) { onProgress(stepI / N); await new Promise(r => setTimeout(r, 0)); }
+        // report progress and let messages (cancel) through about every 50 ms; browsers make each pause cost at least 4 ms
+        if (onProgress && Date.now() - lastYield > 50) { onProgress(stepI / N); await new Promise(r => setTimeout(r, 0)); lastYield = Date.now(); }
       }
       next.sort((a, b) => a.c - b.c);
       const seen = new Set(), nb = [];
@@ -2667,6 +2700,7 @@ const DXF = (() => {
     const m = closed ? n : n - 1;
     for (let j = 0; j < m; j++) {
       const a = pts[j], b = pts[(j + 1) % n], bu = bul[j] || 0;
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-9) continue; // repeated vertex
       if (Math.abs(bu) < 1e-9) { seg(a, b); continue; }
       // bulge arc -> short segments
       const th = 4 * Math.atan(bu), d = Math.hypot(b[0] - a[0], b[1] - a[1]), r = d / (2 * Math.sin(th / 2));
@@ -2736,8 +2770,8 @@ const DXF = (() => {
     const warns = [];
     let { bends, outline } = classify(R, mode);
     if (!outline.length) return { error: 'noOutline' };
-    // rotation: align dominant bend direction (or longest outline edge) to an axis
-    const ref = (bends.length ? bends : outline).slice().sort((p, q) => Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]) - Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]))[0];
+    // rotation: align the longest outline edge to an axis (a diagonal bend line then shows as diagonal)
+    const ref = outline.slice().sort((p, q) => Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]) - Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]))[0];
     let ang = Math.atan2(ref.b[1] - ref.a[1], ref.b[0] - ref.a[0]);
     ang = ang - Math.round(ang / (Math.PI / 2)) * (Math.PI / 2);
     const c = Math.cos(-ang), s = Math.sin(-ang);
@@ -2953,9 +2987,15 @@ const DXF = (() => {
 /* Scene building (part, machine, tools), dimension overlays, flat pattern drawing */
 'use strict';
 const Views = (() => {
+  // 2D drawing colours: the same paper-and-ink palette as css/app.css (MOTION.md)
+  const PAL = {
+    ink: '#16181B', ink2: '#5C6068', mute: '#86857F', line: '#E4E1DA', red: '#D42A20', red2: '#A8211A', blue: '#2156D9', dim: '#1A45AE',
+    amber: '#A8580B', zone: '#D9760F', green: '#1B7F45', violet: '#6D45C4', teal: '#0E7C86',
+    blueT: '#A9BDEF', blueL: '#E3E9FA', blueXL: '#EEF2FA', redT: '#EFB0AB', redL: '#F9E3E1',
+  };
   const COL = {
-    metal: [0.76, 0.79, 0.82], film: [0.52, 0.72, 0.95], hit: [0.95, 0.25, 0.22], zone: [0.98, 0.72, 0.35],
-    punch: [0.36, 0.40, 0.46], die: [0.28, 0.30, 0.34], red: [0.80, 0.12, 0.14], holder: [0.20, 0.21, 0.24], gauge: [0.98, 0.78, 0.10],
+    metal: [0.77, 0.79, 0.81], film: [0.55, 0.66, 0.93], hit: [0.90, 0.22, 0.17], zone: [0.96, 0.68, 0.32],
+    punch: [0.36, 0.38, 0.42], die: [0.28, 0.29, 0.31], red: [0.83, 0.165, 0.125], holder: [0.20, 0.21, 0.24], gauge: [0.98, 0.78, 0.10],
     line: [0.12, 0.14, 0.17], lineL: [0.35, 0.38, 0.42],
   };
   // ---------- part ----------
@@ -3120,7 +3160,7 @@ const Views = (() => {
       const key = name + Math.round(ox * 3) + ',' + Math.round(oy * 3) + ',' + d.lvl;
       const dist = 16 + d.lvl * 26;
       const A = [pa[0] + ox * dist, pa[1] + oy * dist], Bp = [pb[0] + ox * dist, pb[1] + oy * dist];
-      const col = d.cls === 'ov' ? '#0b5cad' : '#c2410c';
+      const col = d.cls === 'ov' ? PAL.dim : PAL.amber;
       ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1;
       ctx.globalAlpha = 0.55; ctx.beginPath();
       ctx.moveTo(pa[0] + ox * 3, pa[1] + oy * 3); ctx.lineTo(A[0] + ox * 4, A[1] + oy * 4);
@@ -3170,33 +3210,33 @@ const Views = (() => {
     const sc = Math.min(sx, sy);
     const cx = r.width / 2 - (bx0 + bx1) / 2 * sx, cy = r.height / 2 + (by0 + by1) / 2 * sy;
     const P = p => [cx + p[0] * sx, cy - p[1] * sy];
-    if (distorted) { ctx.font = '600 11px system-ui, sans-serif'; ctx.fillStyle = '#9ca3af'; ctx.textAlign = 'left'; ctx.fillText('≠ scale', 6, 14); }
+    if (distorted) { ctx.font = '600 11px system-ui, sans-serif'; ctx.fillStyle = PAL.mute; ctx.textAlign = 'left'; ctx.fillText('≠ scale', 6, 14); }
     // fill via rect cells is complex: draw outline only + light fill bbox
-    ctx.fillStyle = '#eef4fb';
-    ctx.lineWidth = 2; ctx.strokeStyle = '#1f2937';
+    ctx.fillStyle = PAL.blueXL;
+    ctx.lineWidth = 2; ctx.strokeStyle = PAL.ink;
     ctx.beginPath();
     for (const s of F.segs) { const a = P(s[0]), b = P(s[1]); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
     ctx.stroke();
     ctx.font = '600 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const bl of F.bendLines) {
       const a = P(bl.a), b = P(bl.b);
-      ctx.strokeStyle = bl.sign > 0 ? '#2563eb' : '#dc2626'; ctx.setLineDash([7, 5]); ctx.lineWidth = 1.5;
+      ctx.strokeStyle = bl.sign > 0 ? PAL.blue : PAL.red; ctx.setLineDash([7, 5]); ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.setLineDash([]);
       const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
       const txt = (bl.sign > 0 ? '↑' : '↓') + (bl.type === 'hem' ? 'HEM' : Math.round((180 - bl.theta) * 10) / 10 + '°');
       const tw = ctx.measureText(txt).width + 8;
       ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(m[0] - tw / 2, m[1] - 9, tw, 18);
-      ctx.fillStyle = bl.sign > 0 ? '#2563eb' : '#dc2626'; ctx.fillText(txt, m[0], m[1]);
+      ctx.fillStyle = bl.sign > 0 ? PAL.blue : PAL.red; ctx.fillText(txt, m[0], m[1]);
     }
     // holes and cutouts
-    ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 1.5; ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = PAL.ink; ctx.lineWidth = 1.5; ctx.fillStyle = '#ffffff';
     for (const h of F.holes || []) {
       ctx.beginPath(); h.poly.forEach((p, i) => { const q = P(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath(); ctx.fill(); ctx.stroke();
     }
     // overall dims
-    const dimH = (x0, x1, y, txt) => { const a = P([x0, y]), b = P([x1, y]); const yy = a[1]; line(ctx, a[0], yy, b[0], yy, '#0b5cad'); arrow(ctx, [b[0], yy], [a[0], yy]); arrow(ctx, [a[0], yy], [b[0], yy]); label(ctx, (a[0] + b[0]) / 2, yy, txt, '#0b5cad'); };
-    const dimV = (y0, y1, x, txt) => { const a = P([x, y0]), b = P([x, y1]); const xx = a[0]; line(ctx, xx, a[1], xx, b[1], '#0b5cad'); arrow(ctx, [xx, b[1]], [xx, a[1]]); arrow(ctx, [xx, a[1]], [xx, b[1]]); label(ctx, xx, (a[1] + b[1]) / 2, txt, '#0b5cad'); };
-    ctx.fillStyle = '#0b5cad';
+    const dimH = (x0, x1, y, txt) => { const a = P([x0, y]), b = P([x1, y]); const yy = a[1]; line(ctx, a[0], yy, b[0], yy, PAL.dim); arrow(ctx, [b[0], yy], [a[0], yy]); arrow(ctx, [a[0], yy], [b[0], yy]); label(ctx, (a[0] + b[0]) / 2, yy, txt, PAL.dim); };
+    const dimV = (y0, y1, x, txt) => { const a = P([x, y0]), b = P([x, y1]); const xx = a[0]; line(ctx, xx, a[1], xx, b[1], PAL.dim); arrow(ctx, [xx, b[1]], [xx, a[1]]); arrow(ctx, [xx, a[1]], [xx, b[1]]); label(ctx, xx, (a[1] + b[1]) / 2, txt, PAL.dim); };
+    ctx.fillStyle = PAL.dim;
     dimH(bx0, bx1, by0 - 28 / sy, G.r1(bx1 - bx0) + '');
     dimV(by0, by1, bx1 + 30 / sx, G.r1(by1 - by0) + '');
     // bend line positions along X and Y (ordinate from blank edge)
@@ -3204,9 +3244,9 @@ const Views = (() => {
     const ys = F.bendLines.filter(b => Math.abs(b.a[1] - b.b[1]) < 1e-6).map(b => b.a[1]).sort((a, b) => a - b);
     ctx.font = '600 11px system-ui, sans-serif';
     let prev = bx0;
-    for (const x of xs.concat([bx1])) { const a = P([prev, by1]), b = P([x, by1]); const yy = a[1] - 18; line(ctx, a[0], yy, b[0], yy, '#c2410c'); tick(ctx, a[0], yy); tick(ctx, b[0], yy); label(ctx, (a[0] + b[0]) / 2, yy, G.r1(x - prev) + '', '#c2410c'); prev = x; }
+    for (const x of xs.concat([bx1])) { const a = P([prev, by1]), b = P([x, by1]); const yy = a[1] - 18; line(ctx, a[0], yy, b[0], yy, PAL.amber); tick(ctx, a[0], yy); tick(ctx, b[0], yy); label(ctx, (a[0] + b[0]) / 2, yy, G.r1(x - prev) + '', PAL.amber); prev = x; }
     prev = by0;
-    for (const y of ys.concat([by1])) { const a = P([bx0, prev]), b = P([bx0, y]); const xx = a[0] - 20; line(ctx, xx, a[1], xx, b[1], '#c2410c'); tick(ctx, xx, a[1], 1); tick(ctx, xx, b[1], 1); label(ctx, xx, (a[1] + b[1]) / 2, G.r1(y - prev) + '', '#c2410c'); prev = y; }
+    for (const y of ys.concat([by1])) { const a = P([bx0, prev]), b = P([bx0, y]); const xx = a[0] - 20; line(ctx, xx, a[1], xx, b[1], PAL.amber); tick(ctx, xx, a[1], 1); tick(ctx, xx, b[1], 1); label(ctx, xx, (a[1] + b[1]) / 2, G.r1(y - prev) + '', PAL.amber); prev = y; }
   }
   function line(ctx, x0, y0, x1, y1, c) { ctx.strokeStyle = c; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.fillStyle = c; }
   function tick(ctx, x, y, v) { ctx.beginPath(); if (v) { ctx.moveTo(x - 5, y); ctx.lineTo(x + 5, y); } else { ctx.moveTo(x, y - 5); ctx.lineTo(x, y + 5); } ctx.stroke(); }
@@ -3235,7 +3275,7 @@ const Views = (() => {
     return [...hdr, '0', 'SECTION', '2', 'ENTITIES', ...L, '0', 'ENDSEC', '0', 'EOF'].join('\n');
   }
 
-  return { COL, buildPart, buildMachine, buildMachineBody, bboxOf, dimsFor, drawDims, drawFlat, flatDXF, roundRect };
+  return { PAL, COL, buildPart, buildMachine, buildMachineBody, bboxOf, dimsFor, drawDims, drawFlat, flatDXF, roundRect };
 })();
 
 </script>
@@ -3611,6 +3651,15 @@ Rules:
 /* UI controller: hand input -> check (3 views + dims) -> simulate (sequence animation) */
 'use strict';
 (() => {
+  const PAL = Views.PAL;
+  // size an overlay canvas to its box; resizing reallocates the bitmap, so only do it when the size changed
+  function fitOverlay(ov, r, dpr) {
+    const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr), ctx = ov.getContext('2d');
+    if (ov.width !== w || ov.height !== h) { ov.width = w; ov.height = h; }
+    else { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h); }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return ctx;
+  }
   const $ = s => document.querySelector(s), $$ = s => Array.from(document.querySelectorAll(s));
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = v => (v === '' || v == null || Number.isNaN(v)) ? '' : String(Math.round(v * 1000) / 1000);
@@ -3643,14 +3692,45 @@ Rules:
     try { const p = JSON.parse(localStorage.getItem('bend.part') || 'null'); if (p && p.edges) return p; } catch (e) { }
     return fromTpl('U');
   }
-  const savePart = () => localStorage.setItem('bend.part', JSON.stringify(S.part));
+  // save the open part; a full phone storage must not break editing (warn once, keep working)
+  let saveTm = 0, saveWarned = false;
+  function saveNow() {
+    clearTimeout(saveTm); saveTm = 0;
+    try { localStorage.setItem('bend.part', JSON.stringify(S.part)); saveWarned = false; }
+    catch (e) { if (!saveWarned) { saveWarned = true; toast(T('storeFull')); } }
+  }
+  const savePart = () => saveNow();
+  // where the operator is (screen, step, view): kept for this tab only, so a reload or a phone
+  // killing the tab in the background brings them back to the same step of the same part
+  const viewKey = () => { const j = JSON.stringify(S.part, (k, v) => k === 'photo' ? undefined : v); let h = 5381; for (let i = 0; i < j.length; i++) h = (h * 33 + j.charCodeAt(i)) | 0; return j.length + ':' + h; };
+  function saveView() {
+    try { sessionStorage.setItem('bend.view', JSON.stringify({ k: viewKey(), scr: S.screen, step: S.step, simView: S.op ? S.prevView : S.simView, op: !!S.op })); } catch (e) { }
+  }
+  async function restoreView(fromLink) {
+    let v = null; try { v = JSON.parse(sessionStorage.getItem('bend.view') || 'null'); } catch (e) { }
+    if (fromLink || !v || v.scr === 'part' || v.k !== viewKey() || !S.D || S.D.errors.length) return;
+    S.matched = true;
+    if (v.simView) S.simView = v.simView;
+    await go(v.scr, true);
+    $('#chkMatch').checked = true; $('#btnGenerate').disabled = false; updateNav();
+    history.replaceState({ scr: S.screen }, '', '#' + S.screen);
+    if (S.screen === 'sim' && S.plan && S.plan.steps.length) {
+      S.step = Math.min(Math.max(0, v.step | 0), S.plan.steps.length - 1); S.prog = 0;
+      renderStepCard(); drawSim();
+      if (v.op) enterOp();
+    }
+  }
+  const saveSoon = () => { clearTimeout(saveTm); saveTm = setTimeout(saveNow, 300); }; // typing: one write per pause
+  addEventListener('pagehide', () => { if (saveTm) saveNow(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && saveTm) saveNow(); });
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 1800); }
 
   // ---------------- derive ----------------
   function derive() {
     const p = S.part;
     if (!(+p.t > 0 && +p.t <= 12)) { S.D = null; return; }
-    S.D = Model.derive(p);
+    // a model bug must never lock the app (the part is saved before this runs, so a throw would repeat on every start)
+    try { S.D = Model.derive(p); } catch (e) { console.error(e); S.D = null; }
   }
   const finalAng = D => Object.fromEntries(D.bends.map(b => [b.id, b.theta]));
   const errText = e => T('e_' + e.code, { v: e.v && T('c_' + e.v) !== 'c_' + e.v ? T('c_' + e.v) : e.v });
@@ -3667,6 +3747,8 @@ Rules:
     document.documentElement.lang = LANG === 'mn' ? 'mn' : 'en';
     $$('[data-t]').forEach(el => { el.textContent = T(el.dataset.t); });
     $('#appTitle').textContent = T('app');
+    document.title = T('app');
+    $$('[data-ta]').forEach(el => { el.setAttribute('aria-label', T(el.dataset.ta)); });
     $('#btnLang').textContent = LANG === 'mn' ? 'MN' : 'EN';
     $('#tplChips').innerHTML = Object.keys(TPL).map(k => `<button class="chip tpl" data-act="tpl:${k}"><svg viewBox="0 0 28 22"><path d="${TPL[k].icon}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>${esc(T('tpl' + k))}</button>`).join('');
   }
@@ -3721,8 +3803,8 @@ Rules:
       const [ax, ay, bx, by, nx, ny] = pos[E], n = ed(E).length;
       for (let i = 0; i < n; i++) {
         const o0 = 3 + i * 9, o1 = o0 + 7, f = ed(E)[i];
-        const col = f.dir === 'down' ? '#fca5a5' : '#93c5fd';
-        strips.push(`<polygon points="${ax + nx * o0},${ay + ny * o0} ${bx + nx * o0},${by + ny * o0} ${bx + nx * o1},${by + ny * o1} ${ax + nx * o1},${ay + ny * o1}" fill="${col}" stroke="#1f2937" stroke-width="0.6"/>`);
+        const col = f.dir === 'down' ? PAL.redT : PAL.blueT;
+        strips.push(`<polygon points="${ax + nx * o0},${ay + ny * o0} ${bx + nx * o0},${by + ny * o0} ${bx + nx * o1},${by + ny * o1} ${ax + nx * o1},${ay + ny * o1}" fill="${col}" stroke="${PAL.ink}" stroke-width="0.6"/>`);
       }
       const err = S.D && S.D.errors.some(e => e.edge === E);
       const mx = (ax + bx) / 2 + nx * (n * 9 + 16), my = (ay + by) / 2 + ny * (n * 9 + 16);
@@ -3730,10 +3812,10 @@ Rules:
       const anchor = nx > 0 ? 'start' : nx < 0 ? 'end' : 'middle';
       const lx = nx ? (nx > 0 ? x1 + n * 9 + 8 : x0 - n * 9 - 8) : mx;
       strips.push(`<g class="edge-hit" data-act="edge:${E}">
-        <line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="${err ? '#dc2626' : S.open[E] ? '#b91c1c' : '#374151'}" stroke-width="${S.open[E] ? 4 : 2.5}"/>
+        <line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="${err ? PAL.red : S.open[E] ? PAL.red2 : PAL.ink2}" stroke-width="${S.open[E] ? 4 : 2.5}"/>
         <line x1="${ax + nx * 14}" y1="${ay + ny * 14}" x2="${bx + nx * 14}" y2="${by + ny * 14}" stroke="transparent" stroke-width="34"/>
-        <text x="${lx}" y="${nx ? (ay + by) / 2 + 4 : my + 4}" text-anchor="${anchor}" font-size="${n > 2 ? 10 : 12}" font-weight="700" fill="${err ? '#dc2626' : n ? '#111827' : '#2563eb'}">${esc(T('e' + E))}${n ? '' : ' +'}</text>
-        ${n ? `<text x="${lx}" y="${nx ? (ay + by) / 2 + 17 : my + 16}" text-anchor="${anchor}" font-size="10" fill="#4b5563">${esc(lab.length > 26 ? lab.slice(0, 25) + '…' : lab)}</text>` : ''}
+        <text x="${lx}" y="${nx ? (ay + by) / 2 + 4 : my + 4}" text-anchor="${anchor}" font-size="${n > 2 ? 10 : 12}" font-weight="700" fill="${err ? PAL.red : n ? PAL.ink : PAL.blue}">${esc(T('e' + E))}${n ? '' : ' +'}</text>
+        ${n ? `<text x="${lx}" y="${nx ? (ay + by) / 2 + 17 : my + 16}" text-anchor="${anchor}" font-size="10" fill="${PAL.ink2}">${esc(lab.length > 26 ? lab.slice(0, 25) + '…' : lab)}</text>` : ''}
       </g>`);
     }
     // cut corners (scaled) and flanges on the angled edges
@@ -3750,19 +3832,19 @@ Rules:
         const fls = (p.edges[k] && p.edges[k].fl) || [], n = fls.length, L = Math.hypot(P2[0] - P1[0], P2[1] - P1[1]) || 1;
         let nx = (P2[1] - P1[1]) / L, ny = -(P2[0] - P1[0]) / L; if (nx * (vx - cx) + ny * (vy - cy) < 0) { nx = -nx; ny = -ny; }
         for (let i = 0; i < n; i++) {
-          const o0 = 3 + i * 9, o1 = o0 + 7, col = fls[i].dir === 'down' ? '#fca5a5' : '#93c5fd';
-          strips.push(`<polygon points="${P1[0] + nx * o0},${P1[1] + ny * o0} ${P2[0] + nx * o0},${P2[1] + ny * o0} ${P2[0] + nx * o1},${P2[1] + ny * o1} ${P1[0] + nx * o1},${P1[1] + ny * o1}" fill="${col}" stroke="#1f2937" stroke-width="0.6"/>`);
+          const o0 = 3 + i * 9, o1 = o0 + 7, col = fls[i].dir === 'down' ? PAL.redT : PAL.blueT;
+          strips.push(`<polygon points="${P1[0] + nx * o0},${P1[1] + ny * o0} ${P2[0] + nx * o0},${P2[1] + ny * o0} ${P2[0] + nx * o1},${P2[1] + ny * o1} ${P1[0] + nx * o1},${P1[1] + ny * o1}" fill="${col}" stroke="${PAL.ink}" stroke-width="0.6"/>`);
         }
         const mx = (P1[0] + P2[0]) / 2 + nx * (n * 9 + 12), my = (P1[1] + P2[1]) / 2 + ny * (n * 9 + 12), err = S.D && S.D.errors.some(e => e.edge === k);
-        strips.push(`<g class="edge-hit" data-act="edge:${k}"><line x1="${P1[0]}" y1="${P1[1]}" x2="${P2[0]}" y2="${P2[1]}" stroke="${err ? '#dc2626' : S.open[k] ? '#b91c1c' : '#374151'}" stroke-width="${S.open[k] ? 4 : 2.5}"/>
+        strips.push(`<g class="edge-hit" data-act="edge:${k}"><line x1="${P1[0]}" y1="${P1[1]}" x2="${P2[0]}" y2="${P2[1]}" stroke="${err ? PAL.red : S.open[k] ? PAL.red2 : PAL.ink2}" stroke-width="${S.open[k] ? 4 : 2.5}"/>
           <line x1="${P1[0] + nx * 12}" y1="${P1[1] + ny * 12}" x2="${P2[0] + nx * 12}" y2="${P2[1] + ny * 12}" stroke="transparent" stroke-width="28"/>
-          <text x="${mx}" y="${my + 4}" text-anchor="${nx > 0.3 ? 'start' : nx < -0.3 ? 'end' : 'middle'}" font-size="10" font-weight="700" fill="${n ? '#111827' : '#2563eb'}">${n ? esc(fls.map(flSummary).join(' · ').slice(0, 18)) : '+'}</text></g>`);
+          <text x="${mx}" y="${my + 4}" text-anchor="${nx > 0.3 ? 'start' : nx < -0.3 ? 'end' : 'middle'}" font-size="10" font-weight="700" fill="${n ? PAL.ink : PAL.blue}">${n ? esc(fls.map(flSummary).join(' · ').slice(0, 18)) : '+'}</text></g>`);
       }
     }
     el.innerHTML = `<svg class="topview" viewBox="0 0 ${W} ${H}">
-      <polygon points="${poly.join(' ')}" fill="${p.film === 'top' ? '#dbeafe' : '#e5e7eb'}" stroke="#374151" stroke-width="1"/>
-      <text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="13" font-weight="800" fill="#1f2937">${fmt(p.x) || '?'} × ${fmt(p.y) || '?'}</text>
-      <text x="${cx}" y="${cy + 12}" text-anchor="middle" font-size="10" fill="#4b5563">X × Y</text>
+      <polygon points="${poly.join(' ')}" fill="${p.film === 'top' ? PAL.blueL : PAL.line}" stroke="${PAL.ink2}" stroke-width="1"/>
+      <text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="13" font-weight="800" fill="${PAL.ink}">${fmt(p.x) || '?'} × ${fmt(p.y) || '?'}</text>
+      <text x="${cx}" y="${cy + 12}" text-anchor="middle" font-size="10" fill="${PAL.ink2}">${T('xy')}</text>
       ${strips.join('')}
     </svg>`;
   }
@@ -3797,7 +3879,7 @@ Rules:
             <label class="field"><span>${T('angle')}</span>${numIn(b + '.angle', f.angle)}</label></div>
             <div class="chips scroll">${[90, 135, 120, 150, 45, 60].map(a => `<button class="chip ${+f.angle === a ? 'on' : ''}" data-act="ang:${E}:${i}:${a}">${a}°</button>`).join('')}</div>`;
         return `${i ? '<div class="chain-arrow">↓</div>' : ''}<div class="fl" data-e="${E}" data-i="${i}">
-          <div class="fl-h"><b>${T('flange')} ${i + 1}</b><button class="del" data-act="del:${E}:${i}" aria-label="delete">🗑</button></div>
+          <div class="fl-h"><b>${T('flange')} ${i + 1}</b><button class="del" data-act="del:${E}:${i}" aria-label="${T('del')}">🗑</button></div>
           <div class="seg type4">${segBtns(`type:${E}:${i}`, f.type, [['std', T('tStd')], ['hem', T('tHem')], ['radius', T('tRadius')], ['joggle', T('tJog')]])}</div>
           ${fields}
           ${isRad ? `<div class="seg">${segBtns(`rad:${E}:${i}`, +f.radius, radOpts.map(r => [r, 'R' + r]))}</div>` : ''}
@@ -3817,7 +3899,7 @@ Rules:
             ${(ed.tabs || []).map((tb, k) => `<div class="tab-row"><span class="no">${k + 1}</span>
               <label class="field"><span>${T('tabS')}</span>${numIn(`edges.${E}.tabs.${k}.s`, tb.s)}</label>
               <label class="field"><span>${T('tabW')}</span>${numIn(`edges.${E}.tabs.${k}.w`, tb.w)}</label>
-              <button class="del" data-act="tabdel:${E}:${k}" aria-label="delete">🗑</button></div>`).join('')}
+              <button class="del" data-act="tabdel:${E}:${k}" aria-label="${T('del')}">🗑</button></div>`).join('')}
             <button class="btn ghost" data-act="tabadd:${E}">＋ ${T('tabAdd')}</button>
             <div class="hint">${T('tabHint', { from: T('from_' + E), L: S.D && S.D.chains[E] ? f1(S.D.chains[E].len) : '?' })}</div></details>` : ''}
           ${fls.length && !ang ? `<details class="adv"><summary>${T('ext')}</summary><div class="row">
@@ -3840,7 +3922,7 @@ Rules:
       const opts = faces.some(f => f[0] === fc) ? faces : faces.concat([[fc, '? ' + fc]]);
       return `<div class="hole"><div class="fl-h"><b>${T('hole')} ${k + 1}</b>
           <select class="txt" data-hface="${k}">${opts.map(([v, l]) => `<option value="${v}" ${v === fc ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
-          <button class="del" data-act="hdel:${k}" aria-label="delete">🗑</button></div>
+          <button class="del" data-act="hdel:${k}" aria-label="${T('del')}">🗑</button></div>
         <div class="seg">${segBtns(`hshape:${k}`, round ? 'round' : 'rect', [['round', '◯ ' + T('round')], ['rect', '▭ ' + T('rect')]])}</div>
         <div class="row3"><label class="field"><span>X</span>${numIn(b + '.x', h.x)}</label><label class="field"><span>Y</span>${numIn(b + '.y', h.y)}</label>
           ${round ? `<label class="field"><span>Ø</span>${numIn(b + '.d', h.d)}</label>` : `<label class="field"><span>${T('wid')}</span>${numIn(b + '.w', h.w)}</label><label class="field"><span>${T('hgt')}</span>${numIn(b + '.h', h.h)}</label>`}</div>
@@ -3875,7 +3957,7 @@ Rules:
   const hist = { stack: [], i: -1, lock: false, tm: 0 };
   function snapNow() {
     clearTimeout(hist.tm); hist.tm = 0;
-    const j = JSON.stringify(S.part);
+    const j = JSON.stringify(S.part, (k, v) => k === 'photo' ? undefined : v); // the photo never changes by editing: keep it out of 60 copies
     if (hist.stack[hist.i] === j) return;
     hist.stack = hist.stack.slice(0, hist.i + 1); hist.stack.push(j);
     if (hist.stack.length > 60) hist.stack.shift();
@@ -3886,7 +3968,9 @@ Rules:
     if (hist.tm) snapNow();
     const n = hist.i + d; if (n < 0 || n >= hist.stack.length) return;
     hist.i = n; hist.lock = true;
+    const photo = S.part.meta && S.part.meta.photo;
     S.part = JSON.parse(hist.stack[n]); S.matched = false; S.plan = null;
+    if (photo && S.part.meta) S.part.meta.photo = photo;
     renderPartAll(); hist.lock = false; updUndo();
   }
   function updUndo() {
@@ -3895,7 +3979,7 @@ Rules:
   }
   function afterChange() {
     snap();
-    savePart(); derive();
+    saveSoon(); derive();
     const D = S.D;
     // input error marks
     $$('#scr-part .num').forEach(el => el.classList.remove('err'));
@@ -3922,10 +4006,11 @@ Rules:
       const sm = $(`[data-sum="${E}"]`), fls = S.part.edges[E].fl;
       if (sm) sm.textContent = fls.length ? fls.map(flSummary).join('  →  ') : T('noFlange');
     }
-    renderTopSvg();
-    updatePreview();
     updateNav();
+    // drawings: at most once per frame, however fast the typing
+    if (!drawRaf) drawRaf = requestAnimationFrame(() => { drawRaf = 0; renderTopSvg(); updatePreview(); });
   }
+  let drawRaf = 0;
   function updatePreview() {
     if (!pvView) { pvView = new R3D.View($('#cvPreview')); pvView.onChange = () => pvView.render(); pvView.onDouble = () => { pvView.setView('iso'); pvView.fit(S.lastBox); pvView.render(); }; }
     if (!pvView.ok) return;
@@ -3980,7 +4065,7 @@ Rules:
           if (!p.edges[E].fl.length) { p.edges[E].fl.push(Model.newFlange(25)); S.open[E] = true; }
           else S.open[E] = !S.open[E];
           renderEdges();
-          if (S.open[E]) { const card = $(`[data-edge="${E}"]`); setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }
+          if (S.open[E]) { const card = $(`[data-edge="${E}"]`); setTimeout(() => card.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }), 50); }
           break;
         }
         case 'add': {
@@ -4049,7 +4134,7 @@ Rules:
     $('#chkSummary').innerHTML = `
       <dl class="kv">
         <dt>${T('outer')}</dt><dd class="big-num">${f1(W)} × ${f1(Dp)} × ${f1(H)}</dd>
-        <dt>${T('blank')}</dt><dd class="big-num" style="color:#0b5cad">${f1(D.flat.w)} × ${f1(D.flat.h)}</dd>
+        <dt>${T('blank')}</dt><dd class="big-num" style="color:${PAL.dim}">${f1(D.flat.w)} × ${f1(D.flat.h)}</dd>
         <dt>${T('material')}</dt><dd>${T(S.part.material)} ${S.part.t} mm${S.part.film !== 'none' ? ' + ' + T('film') : ''}</dd>
         <dt>${T('bends')}</dt><dd>${D.bends.length} (${ops.length} ${T('steps').toLowerCase()})</dd>
         <dt>${T('weight')}</dt><dd>${f1(D.flat.weight)} kg</dd>
@@ -4066,8 +4151,7 @@ Rules:
   function drawCheck() {
     chkView.render();
     const ov = $('#ovCheck'), dpr = Math.min(window.devicePixelRatio || 1, 2), r = ov.getBoundingClientRect();
-    ov.width = r.width * dpr; ov.height = r.height * dpr;
-    const ctx = ov.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const ctx = fitOverlay(ov, r, dpr);
     const name = chkView.cam.ortho ? S.checkView : 'iso';
     Views.drawDims(ctx, chkView, chkDims, name);
   }
@@ -4150,7 +4234,7 @@ Rules:
     } catch (e) {
       S.plan = null;
       if (e.message === 'cancel') { S.cancelled = true; toast(T('cancelled')); }
-      else { console.error(e); toast('Error: ' + e.message); }
+      else { console.error(e); toast(T('errorT') + ': ' + e.message); }
     }
     S._cancel = null;
     $('#busy').classList.remove('on');
@@ -4216,8 +4300,7 @@ Rules:
     simView.render();
     // overlay
     const ov = $('#ovSim'), dpr = Math.min(window.devicePixelRatio || 1, 2), r = ov.getBoundingClientRect();
-    ov.width = r.width * dpr; ov.height = r.height * dpr;
-    const ctx = ov.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const ctx = fitOverlay(ov, r, dpr);
     if (st && S.simView === 'end' && S._sec && S._sec.pose === pose) {
       // thin sheet is sub-pixel in section view: draw its profile thick
       const { hits, bend } = S._sec;
@@ -4227,7 +4310,7 @@ Rules:
         const q = (c[0][0] + c[1][0] > c[4][0] + c[5][0]) ? c.slice(0, 4) : c.slice(4, 8);
         const pts = q.map(p => simView.project(p));
         const hit = hits && hits.has(pc), zone = pc.chain === bend.edge && pc.reg === bend.idx + 0.5;
-        ctx.strokeStyle = hit ? '#dc2626' : zone ? '#ea580c' : (S.part.film !== 'none' ? '#1d4ed8' : '#1f2937');
+        ctx.strokeStyle = hit ? PAL.red : zone ? PAL.zone : (S.part.film !== 'none' ? PAL.blue : PAL.ink);
         ctx.lineWidth = 3.2;
         ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.stroke();
       }
@@ -4235,19 +4318,20 @@ Rules:
     if (st && S.simView !== 'part' && st.op.kind !== 'close' && st.gauge != null) {
       const x = S.simView === 'end' ? 0 : st.dieX[1] + 20;
       const a = simView.project([x, 0, 2]), b = simView.project([x, st.gauge, 2]);
-      ctx.strokeStyle = '#2563eb'; ctx.fillStyle = '#2563eb'; ctx.lineWidth = 2;
+      ctx.strokeStyle = PAL.blue; ctx.fillStyle = PAL.blue; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
       ctx.font = '800 14px system-ui'; ctx.textAlign = 'center';
       const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 12], txt = 'X ' + f1(st.gauge);
       const tw = ctx.measureText(txt).width + 10;
       ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.fillRect(m[0] - tw / 2, m[1] - 10, tw, 20);
-      ctx.fillStyle = '#2563eb'; ctx.textBaseline = 'middle'; ctx.fillText(txt, m[0], m[1]);
+      ctx.fillStyle = PAL.blue; ctx.textBaseline = 'middle'; ctx.fillText(txt, m[0], m[1]);
     }
     // badge
     const badge = $('#simBadge');
     if (st) {
       const angNow = pose ? Math.max(0, 180 - pose.g) : 0;
-      badge.innerHTML = `<span>${T('step')} ${S.step + 1} ${T('of')} ${S.plan.steps.length} · ${esc(opTitle(st))}</span><span>${f1(angNow)}°</span>`;
+      const bh = `<span>${T('step')} ${S.step + 1} ${T('of')} ${S.plan.steps.length} · ${esc(opTitle(st))}</span><span>${f1(angNow)}°</span>`;
+      if (badge._h !== bh) { badge.innerHTML = bh; badge._h = bh; } // only touch the DOM when the text changed
       badge.classList.toggle('bad', !st.ok);
     } else badge.textContent = '—';
     const N = S.plan.steps.length || 1;
@@ -4262,7 +4346,7 @@ Rules:
   }
   function issueText(i) { return T('i_' + i.code, i); }
   function segText(fit) {
-    if (!fit || !fit.parts.length) return f1(fit ? fit.sum : 0) + ' mm';
+    if (!fit || !fit.parts.length) return f1(fit ? fit.sum : 0) + ' ' + T('mm');
     const c = {}; fit.parts.forEach(p => { const k = p.len + (p.horn ? 'H' : ''); c[k] = (c[k] || 0) + 1; });
     return `${f1(fit.sum)} mm = ` + Object.entries(c).sort((a, b) => parseFloat(b[0]) - parseFloat(a[0])).map(([k, n]) => (n > 1 ? n + '×' : '') + k.replace('H', ' ' + T('horn'))).join(' + ');
   }
@@ -4279,7 +4363,7 @@ Rules:
     const st = curStep(), el = $('#opPanel');
     el.classList.toggle('roll', el._st !== undefined && el._st !== S.step); el._st = S.step;
     const nav = `<div class="op-nav"><button class="btn big" data-op="prev">◀ ${T('opBack')}</button>
-      <button class="btn big" data-op="replay">↻</button>
+      <button class="btn big" data-op="replay" aria-label="${T('aReplay')}">↻</button>
       <button class="btn big primary" data-op="next">${done ? T('opAgain') : T('opNext') + ' ▶'}</button></div>`;
     if (done || !st) {
       el.innerHTML = `<div class="op-top"><b>✓</b><button class="btn small" data-op="exit">✕ ${T('opExit')}</button></div>
@@ -4295,8 +4379,8 @@ Rules:
       <div class="op-hand ${act ? 'act' : ''}">${act ? '⚠ ' + T('opDo') + ': ' : ''}${esc(hand.join(', '))}${S.part.film !== 'none' ? `<small>${filmInside ? T('filmUp') : T('filmDown')}</small>` : ''}</div>
       <div class="op-main">
         <div class="op-ang ${b.sign > 0 ? 'up' : 'down'}"><b>${angLabel(st)}</b><span>${b.sign > 0 ? '↑ ' + T('up') : '↓ ' + T('down')}</span>${sb ? `<small>${sbText(incl, sbi)}</small>` : ''}</div>
-        ${st.op.kind !== 'close' ? `<div class="op-x"><small>X</small><b>${f1(st.gauge)}</b><span>mm</span>${st.R > 0.5 ? `<em>R ${f1(st.R)}</em>` : ''}</div>` : ''}
-        ${(() => { const r = cncRow(st); return `<div class="op-x op-y"><small>${T('cncY')}</small><b>${yText(r)}</b><span>${r.y == null ? '' : 'mm'}</span></div>`; })()}
+        ${st.op.kind !== 'close' ? `<div class="op-x"><small>X</small><b>${f1(st.gauge)}</b><span>${T('mm')}</span>${st.R > 0.5 ? `<em>R ${f1(st.R)}</em>` : ''}</div>` : ''}
+        ${(() => { const r = cncRow(st); return `<div class="op-x op-y"><small>${T('cncY')}</small><b>${yText(r)}</b><span>${r.y == null ? '' : T('mm')}</span></div>`; })()}
       </div>
       ${st.op.kind !== 'close' && st.fingers ? `<div class="op-fing">${gaugeText(st)}</div>` : ''}
       ${sbi ? measHtml(incl, sb) : ''}
@@ -4309,7 +4393,7 @@ Rules:
   function gaugeText(st) {
     if (st.gauge == null) return '';
     const f = (st.fingers || []).map(x => (x >= 0 ? '+' : '−') + f1(Math.abs(x))).join(' / ');
-    return `R ${f1(st.R || 0)} mm` + (f ? ` · ${T('fingers')} Z ${f}` : '');
+    return `R ${f1(st.R || 0)} ${T('mm')}` + (f ? ` · ${T('fingers')} Z ${f}` : '');
   }
   function sbText(incl, sbi) {
     return sbi.learned ? T('springbackL', { a: f1(incl - sbi.sb), s: f1(sbi.sb), n: sbi.n }) : T('springback', { a: f1(incl - sbi.sb), s: f1(sbi.sb) });
@@ -4346,7 +4430,7 @@ Rules:
     history.pushState({ scr: 'sim', op: true }, '', '#sim-op');
     if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => { });
     setSimView('end');
-    renderOp(); window.scrollTo(0, 0);
+    renderOp(); window.scrollTo(0, 0); saveView();
   }
   function exitOp() {
     if (!S.op) return;
@@ -4366,6 +4450,7 @@ Rules:
     } catch (e) { wakeLock = null; }
   }
   function renderStepCard() {
+    saveView();
     if (S.op) renderOp();
     const st = curStep(), el = $('#stepCard');
     el.classList.toggle('roll', el._st !== undefined && el._st !== S.step); el._st = S.step;
@@ -4379,10 +4464,10 @@ Rules:
       <h3>${T('step')} ${st.idx + 1} ${T('of')} ${S.plan.steps.length}</h3>
       <div class="sub">${esc(opTitle(st))}<span class="mv"><button class="btn small" data-mv="-1" ${st.idx === 0 ? 'disabled' : ''}>▲ ${T('earlier')}</button><button class="btn small" data-mv="1" ${st.idx === S.plan.steps.length - 1 ? 'disabled' : ''}>▼ ${T('later')}</button></span></div>
       <div class="op-big"><span class="ang">${angLabel(st)}</span>
-        <span class="dir" style="background:${b.sign > 0 ? '#dbeafe' : '#fee2e2'};color:${b.sign > 0 ? '#1d4ed8' : '#b91c1c'}">${b.sign > 0 ? '↑ ' + T('up') : '↓ ' + T('down')}</span>
-        <span class="hint">L ${f1(S.D.chains[b.edge].len)} mm</span></div>
+        <span class="dir" style="background:${b.sign > 0 ? PAL.blueL : PAL.redL};color:${b.sign > 0 ? PAL.blue : PAL.red2}">${b.sign > 0 ? '↑ ' + T('up') : '↓ ' + T('down')}</span>
+        <span class="hint">L ${f1(S.D.chains[b.edge].len)} ${T('mm')}</span></div>
       <div class="tile-grid">
-        ${st.op.kind !== 'close' ? `<div class="tile gauge wide"><small>${T('gauge')}</small><b>${f1(st.gauge)} mm</b><i>${st.place === 'front' ? T('flangeFront') : T('flangeBack')}</i><i>${gaugeText(st)}</i></div>` : ''}
+        ${st.op.kind !== 'close' ? `<div class="tile gauge wide"><small>${T('gauge')}</small><b>${f1(st.gauge)} ${T('mm')}</b><i>${st.place === 'front' ? T('flangeFront') : T('flangeBack')}</i><i>${gaugeText(st)}</i></div>` : ''}
         ${cncTile(st)}
         ${st.station != null && st.station >= 0 ? `<div class="tile wide st-tile"><small>${T('station')}</small><b>${st.station + 1}</b><i>${stationPos(st.station)}</i></div>` : ''}
         <div class="tile"><small>${T('punch')}</small><b>${esc(st.punch.name)}</b><i>${esc(segText(st.punchSegs))}</i></div>
@@ -4474,7 +4559,7 @@ Rules:
   // ---- staged tooling (stations on the bed) ----
   function stationPos(i) {
     const L = Model.stationLayout(S.part, Tools.lib.machine.length).stations[i];
-    return L ? `${T('onBed')} ${Math.round(L.x0)}–${Math.round(L.x1)} mm` : '';
+    return L ? `${T('onBed')} ${Math.round(L.x0)}–${Math.round(L.x1)} ${T('mm')}` : '';
   }
   function suggestStations() {
     const out = [];
@@ -4492,17 +4577,17 @@ Rules:
     cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px';
     const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
     const s = (W - 16) / bed, X = x => 8 + x * s;
-    ctx.fillStyle = '#e5e7eb'; ctx.fillRect(X(0), 50, bed * s, 10);
-    ctx.fillStyle = '#6b7280'; ctx.font = '600 10px system-ui'; ctx.textAlign = 'left'; ctx.fillText('0', X(0), 74); ctx.textAlign = 'right'; ctx.fillText(bed + ' mm', X(bed), 74);
-    const cols = ['#2563eb', '#16a34a', '#ea580c', '#9333ea', '#0891b2', '#be123c'];
+    ctx.fillStyle = PAL.line; ctx.fillRect(X(0), 50, bed * s, 10);
+    ctx.fillStyle = PAL.ink2; ctx.font = '600 10px system-ui'; ctx.textAlign = 'left'; ctx.fillText('0', X(0), 74); ctx.textAlign = 'right'; ctx.fillText(bed + ' ' + T('mm'), X(bed), 74);
+    const cols = [PAL.blue, PAL.green, PAL.zone, PAL.violet, PAL.teal, PAL.red2];
     lay.stations.forEach((st, i) => {
       const c = cols[i % cols.length], x0 = X(Math.max(0, st.x0)), w = Math.max(2, (Math.min(bed, st.x1) - Math.max(0, st.x0)) * s);
       ctx.fillStyle = c; ctx.fillRect(x0, 22, w, 26); ctx.fillStyle = c + '55'; ctx.fillRect(x0, 50, w, 10);
       ctx.fillStyle = '#fff'; ctx.font = '800 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(String(i + 1), x0 + w / 2, 40);
       const p = Tools.byId(st.punch), d = Tools.byId(st.die);
-      ctx.fillStyle = '#111827'; ctx.font = '600 9px system-ui';
+      ctx.fillStyle = PAL.ink; ctx.font = '600 9px system-ui';
       ctx.fillText(((p ? shortName(p.name) : '?') + ' / ' + (d ? d.name.replace('Radius die ', 'R') : '?')).slice(0, Math.max(4, Math.floor(w / 5))), x0 + w / 2, 16);
-      ctx.fillStyle = '#6b7280'; ctx.fillText(Math.round(st.len) + '', x0 + w / 2, 84);
+      ctx.fillStyle = PAL.ink2; ctx.fillText(Math.round(st.len) + '', x0 + w / 2, 84);
     });
     const wv = cv.nextElementSibling; if (wv && wv.classList.contains('bed-warn')) { wv.textContent = lay.over ? '⚠ ' + T('bedOver', { v: Math.round(lay.total) }) : ''; wv.hidden = !lay.over; }
   }
@@ -4631,7 +4716,7 @@ Rules:
     S.plan = null; await renderSim();
     const w1 = S.D.flat.w, h1 = S.D.flat.h;
     toast(Math.abs(w1 - w0) + Math.abs(h1 - h0) > 0.05 ? T('flatChanged', { v: f1(w1) + ' × ' + f1(h1) }) : T('toolChanged'));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' });
   }
   function renderToolPick() { bindAvail($('#toolPick'), true); }
   function simEvents() {
@@ -4697,6 +4782,7 @@ Rules:
     if (scr === 'part') { updatePreview(); }
     if (scr === 'check') renderCheck();
     if (scr === 'sim') await renderSim();
+    saveView();
   }
 
   // ================= MENU / SHEETS =================
@@ -4706,20 +4792,36 @@ Rules:
     // fresh body element each time, so click handlers of an earlier sheet never pile up
     const old = $('#sheetBody'), nb = old.cloneNode(false); old.replaceWith(nb);
     $('#sheetTitle').textContent = title; nb.innerHTML = html;
-    $('#sheet').classList.add('on'); $('#sheetBg').classList.add('on');
+    const sh = $('#sheet'), wasOpen = sh.classList.contains('on');
+    if (!wasOpen) sheetOpener = document.activeElement;
+    sh.classList.add('on'); $('#sheetBg').classList.add('on');
     onBind && onBind($('#sheetBody'));
+    // keyboard / screen reader: focus goes into the sheet (not into a field, so no phone keyboard pops up)
+    if (!sh.contains(document.activeElement)) $('#sheetClose').focus({ preventScroll: true });
   }
+  let sheetOpener = null;
+  // Esc closes; focus can't wander behind an open sheet
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#sheet').classList.contains('on')) { e.preventDefault(); closeSheet(); } });
+  document.addEventListener('focusin', e => {
+    const sh = $('#sheet');
+    if (sh.classList.contains('on') && !sh.classList.contains('out') && !sh.contains(e.target)) $('#sheetClose').focus({ preventScroll: true });
+  });
   function closeSheet() {
     const sh = $('#sheet'), bg = $('#sheetBg');
     if (!sh.classList.contains('on')) return;
     clearTimeout(sheetT);
-    if (reduced()) { sh.classList.remove('on'); bg.classList.remove('on'); return; }
-    sh.classList.add('out'); bg.classList.add('out');
-    sheetT = setTimeout(() => { sh.classList.remove('on', 'out'); bg.classList.remove('on', 'out'); }, 200);
+    const back = sheetOpener; sheetOpener = null;
+    if (reduced()) { sh.classList.remove('on'); bg.classList.remove('on'); }
+    else {
+      sh.classList.add('out'); bg.classList.add('out');
+      sheetT = setTimeout(() => { sh.classList.remove('on', 'out'); bg.classList.remove('on', 'out'); }, 200);
+    }
+    // after the sheet is marked closing, so the focus guard lets go
+    if (back && back.isConnected && back.focus && back !== document.body && !/^(INPUT|TEXTAREA|SELECT)$/.test(back.tagName)) back.focus({ preventScroll: true });
   }
   const reduced = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   function menu() {
-    openSheet('☰', `${typeof Art !== 'undefined' ? `<img class="menu-art" src="${Art.sheetWide}" alt="">` : ''}
+    openSheet(T('menuT'), `${typeof Art !== 'undefined' ? `<img class="menu-art" src="${Art.sheetWide}" alt="">` : ''}
       <button class="menu-item" data-m="new">＋ ${T('newPart')}</button>
       <button class="menu-item" data-m="save">💾 ${T('save')}</button>
       <button class="menu-item" data-m="saved">📂 ${T('saved')}</button>
@@ -4806,8 +4908,8 @@ Rules:
     el.innerHTML = `<div class="jc-bar"><button class="btn" id="jcClose">✕ ${T('close')}</button><button class="btn primary" id="jcPrint">🖨 ${T('printNow')}</button></div>
       <div class="jc-page">
         <header class="jc-head"><div class="jc-title"><h1>${esc(part.name || T('jobCard'))}</h1>
-          <div class="jc-kv">${kv(T('customer'), m.customer)}${kv(T('jobNo'), m.job)}${kv(T('qty'), q)}${kv(T('material'), T(part.material) + ' ' + part.t + ' mm')}
-            ${kv(T('blank'), f1(D.flat.w) + ' × ' + f1(D.flat.h) + ' mm')}${kv(T('outer'), f1(W) + ' × ' + f1(Dp) + ' × ' + f1(H))}
+          <div class="jc-kv">${kv(T('customer'), m.customer)}${kv(T('jobNo'), m.job)}${kv(T('qty'), q)}${kv(T('material'), T(part.material) + ' ' + part.t + ' ' + T('mm'))}
+            ${kv(T('blank'), f1(D.flat.w) + ' × ' + f1(D.flat.h) + ' ' + T('mm'))}${kv(T('outer'), f1(W) + ' × ' + f1(Dp) + ' × ' + f1(H))}
             ${part.film !== 'none' ? kv(T('film'), T(part.film)) : ''}${kv(T('date'), new Date().toLocaleDateString())}</div></div>
           ${qr ? `<div class="jc-qr">${qr}<small>${T('scanToOpen')}</small></div>` : ''}</header>
         <section class="jc-views">${['iso', 'front', 'top', 'side'].map(v => img[v] ? `<figure><img src="${img[v]}" alt=""><figcaption>${T(v === 'top' ? 'topv' : v)}</figcaption></figure>` : '').join('')}</section>
@@ -4833,7 +4935,7 @@ Rules:
   function cncTile(st) {
     const r = cncRow(st);
     const sub = r.kind === 'close' ? T('cncStack', { v: f2(r.stack || 0) }) : r.kind === 'jog' ? T('cncJog') : r.prog != null ? T('cncProgAng') + ' ' + f1(r.prog) + '°' : '';
-    return `<div class="tile wide cnc-tile"><small>${T(r.y != null && Tools.lib.prefs.cncYMode === 'abs' ? 'cncYAbs' : 'cncYDepth')}</small><b>${yText(r)}${r.y == null ? '' : ' mm'}</b><i>${esc(sub)}</i></div>`;
+    return `<div class="tile wide cnc-tile"><small>${T(r.y != null && Tools.lib.prefs.cncYMode === 'abs' ? 'cncYAbs' : 'cncYDepth')}</small><b>${yText(r)}${r.y == null ? '' : ' ' + T('mm')}</b><i>${esc(sub)}</i></div>`;
   }
   const cncAction = r => handText({ handling: r.handling, idx: r.n - 1 }).join(', ');
   async function cncSheet() {
@@ -4856,7 +4958,7 @@ Rules:
       el.innerHTML = `<div class="jc-bar"><button class="btn" id="jcClose">✕ ${T('close')}</button><span class="jc-acts"><button class="btn" id="cncCopy">⧉ ${T('cncCopy')}</button><button class="btn" id="cncCsv">⬇ CSV</button><button class="btn primary" id="jcPrint">🖨</button></span></div>
         <div class="jc-page jc-wide">
           <header class="jc-head"><div class="jc-title"><h1>🖥 ${T('cnc')} — ${esc(part.name || T('app'))}</h1>
-            <div class="jc-kv"><div><small>${T('material')}</small><b>${esc(T(part.material) + ' ' + part.t + ' mm')}</b></div><div><small>${T('blank')}</small><b>${f1(D.flat.w)} × ${f1(D.flat.h)} mm</b></div>
+            <div class="jc-kv"><div><small>${T('material')}</small><b>${esc(T(part.material) + ' ' + part.t + ' ' + T('mm'))}</b></div><div><small>${T('blank')}</small><b>${f1(D.flat.w)} × ${f1(D.flat.h)} ${T('mm')}</b></div>
               <div><small>${T('steps')}</small><b>${P.steps.length}</b></div><div><small>${T('cncMode')}</small><b>${T(prog.mode === 'abs' ? 'cncModeAbs' : 'cncModeDepth')}</b></div><div><small>${T('date')}</small><b>${new Date().toLocaleDateString()}</b></div></div></div></header>
           <details class="cnc-set noprint"><summary>⚙ ${T('cncSettings')}</summary>
             <div class="seg" style="margin-top:8px"><button class="${prog.mode !== 'abs' ? 'on' : ''}" data-cmode="depth">${T('cncModeDepth')}</button><button class="${prog.mode === 'abs' ? 'on' : ''}" data-cmode="abs">${T('cncModeAbs')}</button></div>
@@ -4922,7 +5024,7 @@ Rules:
       };
       body.querySelector('#svGo').onclick = () => {
         const v = id => body.querySelector(id).value.trim();
-        const nm = v('#svName') || ('Part ' + new Date().toLocaleString());
+        const nm = v('#svName') || (T('partN') + ' ' + new Date().toLocaleString());
         S.part.name = nm;
         S.part.meta = Object.assign({}, m, { customer: v('#svCust'), job: v('#svJob'), notes: v('#svNotes'), qty: Math.max(1, Math.round(parseFloat(v('#svQty')) || 1)), photo });
         savePart();
@@ -5060,7 +5162,7 @@ Rules:
   async function share() {
     const url = shareUrl();
     try { if (navigator.share) { await navigator.share({ title: T('app'), url }); closeSheet(); return; } } catch (e) { }
-    try { await navigator.clipboard.writeText(url); toast(T('copied')); } catch (e) { prompt('URL', url); }
+    try { await navigator.clipboard.writeText(url); toast(T('copied')); } catch (e) { prompt(T('link'), url); }
     closeSheet();
   }
   // ================= DXF IMPORT =================
@@ -5092,7 +5194,7 @@ Rules:
     const TH = [0.88, 0.9, 0.95, 1, 1.2, 1.5, 2, 3];
     const rows = A.lines.map((l, i) => {
       const incl = l.bendAngle >= 179 ? 'HEM' : f1(180 - l.bendAngle);
-      return `<div class="bl-row"><span class="n" style="background:${l.dir === 'up' ? '#2563eb' : '#dc2626'}">${i + 1}</span>
+      return `<div class="bl-row"><span class="n" style="background:${l.dir === 'up' ? PAL.blue : PAL.red}">${i + 1}</span>
         <div class="seg dir">${['up', 'down'].map(d => `<button class="${l.dir === d ? 'on' : ''}" data-v="${d}" data-x="dir:${i}:${d}">${d === 'up' ? '↑ ' + T('up') : '↓ ' + T('down')}</button>`).join('')}</div>
         <input class="num" type="text" inputmode="decimal" data-x="ang:${i}" value="${incl}">
         <small>${l.axis === 'v' ? '│' : '─'} ${f1(l.pos)} mm · L ${f1(l.hi - l.lo)} · ${l.src === 'note' ? T('srcNote') : l.src === 'layer' ? T('srcLayer') : T('srcDefault')}${l.r != null ? ' · R' + l.r : ''}</small></div>`;
@@ -5227,13 +5329,13 @@ Rules:
     const pad = 22, sc = Math.min((r.width - 2 * pad) / (A.W || 1), (r.height - 2 * pad) / (A.H || 1));
     const ox = (r.width - A.W * sc) / 2, oy = (r.height + A.H * sc) / 2;
     const P = p => [ox + p[0] * sc, oy - p[1] * sc];
-    ctx.strokeStyle = '#111827'; ctx.lineWidth = 1.5; ctx.beginPath();
+    ctx.strokeStyle = PAL.ink; ctx.lineWidth = 1.5; ctx.beginPath();
     for (const s of A.outline) { const a = P(s.a), b = P(s.b); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
     ctx.stroke();
     ctx.font = '800 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     A.lines.forEach((l, i) => {
       const a = P(l.axis === 'v' ? [l.pos, l.lo] : [l.lo, l.pos]), b = P(l.axis === 'v' ? [l.pos, l.hi] : [l.hi, l.pos]);
-      const col = l.dir === 'up' ? '#2563eb' : '#dc2626';
+      const col = l.dir === 'up' ? PAL.blue : PAL.red;
       ctx.strokeStyle = col; ctx.setLineDash([6, 4]); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.setLineDash([]);
       const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
       ctx.fillStyle = col; ctx.beginPath(); ctx.arc(m[0], m[1], 10, 0, Math.PI * 2); ctx.fill();
@@ -5297,8 +5399,8 @@ Rules:
       const bb = G.bbox2(poly), s = Math.min((W - 10) / (bb[2] - bb[0]), (H - 10) / (bb[3] - bb[1]));
       const X = y => W / 2 + (y - (bb[0] + bb[2]) / 2) * s, Y = z => H / 2 - (z - (bb[1] + bb[3]) / 2) * s;
       ctx.beginPath(); poly.forEach((p, j) => j ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]))); ctx.closePath();
-      ctx.fillStyle = isP ? '#9ca3af' : '#4b5563'; ctx.fill(); ctx.strokeStyle = '#111827'; ctx.lineWidth = 1; ctx.stroke();
-      ctx.fillStyle = '#6b7280'; ctx.font = '600 9px system-ui'; ctx.fillText(isP ? 'front ←' : '', 3, H - 3);
+      ctx.fillStyle = isP ? PAL.mute : PAL.ink2; ctx.fill(); ctx.strokeStyle = PAL.ink; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = PAL.ink2; ctx.font = '600 9px system-ui'; ctx.fillText(isP ? T('front') + ' ←' : '', 3, H - 3);
     });
   }
 
@@ -5311,11 +5413,12 @@ Rules:
     el.className = 'splash';
     el.innerHTML = `<img src="${Art.sheet}" alt=""><div class="splash-t">${document.querySelector('.brand .mark').outerHTML}<b>${esc(T('app'))}</b><small>LEK NCP175-40</small></div>`;
     document.body.appendChild(el);
-    const end = () => { if (el.classList.contains('gone')) return; el.classList.add('gone'); setTimeout(() => el.remove(), 420); };
+    const end = () => { if (el.classList.contains('gone')) return; el.classList.add('gone'); setTimeout(() => el.remove(), 280); };
     el.addEventListener('pointerdown', end);
-    setTimeout(end, 1100);
+    setTimeout(end, 760);
   }
   function init() {
+    const fromLink = /p=/.test(location.hash);
     S.part = loadPart();
     Model.EDGES.forEach(E => { if (!S.part.edges[E]) S.part.edges[E] = { fl: [], ext0: 0, ext1: 0 }; });
     renderStatic(); renderPartAll(); partEvents(); checkEvents(); simEvents();
@@ -5326,7 +5429,7 @@ Rules:
     window.addEventListener('dragover', e => e.preventDefault());
     window.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && /\.dxf$/i.test(f.name)) importDXF(f); });
     $('#stepsNav').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) go(b.dataset.scr); });
-    $('#btnLang').addEventListener('click', () => { LANG = LANG === 'en' ? 'mn' : 'en'; localStorage.setItem('bend.lang', LANG); renderStatic(); renderPartAll(); if (S.screen === 'check') renderCheck(); if (S.screen === 'sim' && S.plan) { renderStepsList(); renderSetup(); renderToolPick(); renderStepCard(); drawSim(); } });
+    $('#btnLang').addEventListener('click', () => { LANG = LANG === 'en' ? 'mn' : 'en'; localStorage.setItem('bend.lang', LANG); renderStatic(); renderPartAll(); if (S.screen === 'check') renderCheck(); if (S.screen === 'sim' && S.plan) { renderStepsList(); renderSetup(); renderToolPick(); renderStations(); renderProd(); renderStepCard(); drawSim(); if (S.op) renderOp(); } });
     $('#btnMenu').addEventListener('click', menu);
     $('#btnUndo').addEventListener('click', () => undoRedo(-1));
     $('#btnRedo').addEventListener('click', () => undoRedo(1));
@@ -5357,6 +5460,7 @@ Rules:
     let rt = 0;
     window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (S.screen === 'part') updatePreview(); if (S.screen === 'check' && chkView) drawCheck(); if (S.screen === 'sim') drawSim(); }, 120); });
     window.BEND = S; // debug
+    restoreView(fromLink);
   }
   init();
 })();
@@ -5459,23 +5563,42 @@ const G = (() => {
   function bbox2(P) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const p of P) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; } return [x0, y0, x1, y1]; }
 
   // subset sum: choose segments (array of {len, name}) to get total in [lo, hi], closest to target. Returns {sum, parts}
-  function segFit(segs, lo, hi, target) {
+  // The reachable sums depend only on the segment set, so they are built once per set and kept sorted.
+  // (Sums above `hi` never lead to sums below it, so filtering afterwards gives the same answer as pruning.)
+  const sumCache = new Map();
+  function segSums(segs) {
+    const key = segs.map(x => x.len).join(',');
+    let L = sumCache.get(key);
+    if (L) return L;
     const best = new Map(); best.set(0, []);
     for (let i = 0; i < segs.length; i++) {
       const entries = Array.from(best.entries());
       for (const [s, parts] of entries) {
         const ns = Math.round((s + segs[i].len) * 10) / 10;
-        if (ns > hi + 1e-6) continue;
         if (!best.has(ns)) best.set(ns, parts.concat(i));
       }
     }
+    let ord = 0;
+    L = Array.from(best, ([s, parts]) => ({ s, parts, ord: ord++ })).filter(e => e.s !== 0).sort((a, b) => a.s - b.s);
+    if (sumCache.size > 50) sumCache.clear();
+    sumCache.set(key, L);
+    return L;
+  }
+  function segFit(segs, lo, hi, target) {
+    const L = segSums(segs), lo2 = lo - 1e-6, hi2 = hi + 1e-6;
+    // first index with s >= x
+    const at = x => { let a = 0, b = L.length; while (a < b) { const m = (a + b) >> 1; if (L[m].s < x) a = m + 1; else b = m; } return a; };
+    // the closest allowed sum is the nearest one at or below the target, or at or above it (clamped to [lo, hi])
+    const cands = [];
+    const i = at(Math.max(target, lo2)); if (i < L.length && L[i].s <= hi2 && L[i].s >= lo2) cands.push(L[i]);
+    const j = at(Math.min(target, hi2) + 1e-12) - 1; if (j >= 0 && L[j].s >= lo2 && L[j].s <= hi2) cands.push(L[j]);
     let pick = null;
-    for (const [s, parts] of best) {
-      if (s < lo - 1e-6 || s === 0) continue;
-      if (!pick || Math.abs(s - target) < Math.abs(pick.sum - target) || (Math.abs(s - target) === Math.abs(pick.sum - target) && parts.length < pick.parts.length)) pick = { sum: s, parts };
+    // same rule as a scan in build order: closer wins, then fewer pieces, then the one found first
+    for (const e of cands.sort((a, b) => a.ord - b.ord)) {
+      if (!pick || Math.abs(e.s - target) < Math.abs(pick.s - target) || (Math.abs(e.s - target) === Math.abs(pick.s - target) && e.parts.length < pick.parts.length)) pick = e;
     }
     if (!pick) return null;
-    return { sum: pick.sum, parts: pick.parts.map(i => segs[i]) };
+    return { sum: pick.s, parts: pick.parts.map(k => segs[k]) };
   }
 
   const deg = r => r * 180 / Math.PI, rad = d => d * Math.PI / 180;
@@ -5744,7 +5867,7 @@ const Model = (() => {
   function springback(part, b, dieId, punchId) {
     const c = Tools.calFor(part.material, +part.t, dieId, punchId);
     if (c && c.sbr != null) return { sb: c.sbr * b.theta, learned: true, n: c.nSb };
-    return { sb: Tools.mat(part.material).sb * (1 + 0.04 * b.r / part.t), learned: false, n: 0 };
+    return { sb: Tools.mat(part.material).sb * (1 + 0.04 * b.r / part.t) * Math.min(b.theta, 180) / 90, learned: false, n: 0 };
   }
 
   const kFactor = (r, t) => {
@@ -5834,6 +5957,7 @@ const Model = (() => {
 
   function derive(part) {
     const t = +part.t, errors = [], warns = [], out = part.dimMode !== 'in';
+    if (!(t > 0)) errors.push({ edge: 'base', code: 'thick' });
     const dedOf = (theta, r) => {
       const th = G.rad(theta);
       if (theta <= 90.0001) return Math.tan(th / 2) * (r + (out ? t : 0));
@@ -5887,7 +6011,11 @@ const Model = (() => {
           if (hs === 'tear') { r = Math.max(0.05, (+fl.bulb || 2 * t) / 2); theta = 180; }
           else if (hs === 'roll') { r = Math.max(t, +fl.roll || 5); theta = G.clamp(+fl.rollAng || 270, 180, 330); }
           else { r = Math.max(0.01, (hs === 'open' ? +fl.gap || 0 : 0) / 2); theta = 180; }
-        } else theta = G.clamp(180 - (+fl.angle || 90), 0.5, 179);
+        } else {
+          const A = fl.angle === '' || fl.angle == null ? 90 : +fl.angle;
+          if (!(A >= 1 && A <= 179)) errors.push({ edge: E, idx: i, code: 'angleRange' });
+          theta = G.clamp(180 - (Number.isFinite(A) ? A : 90), 1, 179);
+        }
         b.theta = theta;
         let K = kFactor(Math.max(r, 0.01), t);
         // measured test bends for this material / thickness / die / punch replace the formula
@@ -5960,7 +6088,7 @@ const Model = (() => {
       const cs = cuts[cornerKey(E, ch.s)], ce = cuts[cornerKey(E, ch.e)];
       const lo = cs ? e0 + cutAlong(cs, ch.a[0]) : -Infinity, hi = ce ? e0 + side - cutAlong(ce, ch.a[0]) : Infinity;
       spans = spans.map(sp => [Math.max(sp[0], lo), Math.min(sp[1], hi)]).filter(sp => sp[1] - sp[0] > 0.05);
-      if (!spans.length && ch.bends.length) { errors.push({ edge: E, code: 'widthSmall' }); spans = [[0, Math.max(ch.len, 1)]]; }
+      if (!spans.length) { if (ch.bends.length) errors.push({ edge: E, code: 'widthSmall' }); spans = [[0, Math.max(ch.len, 1)]]; }
       ch.spans = spans; ch.w0 = spans[0][0]; ch.w1 = spans[spans.length - 1][1];
       ch.mlen = spans.reduce((s, sp) => s + sp[1] - sp[0], 0);
       ch.blen = ch.w1 - ch.w0; // length the punch has to cover
@@ -6442,12 +6570,14 @@ const Planner = (() => {
     return yz.length >= 3 ? { yz, bb: G.bbox2(yz) } : null;
   }
 
+  const polyBB = new WeakMap(); // tool polygon -> its box (polygons are not changed after they are built)
   function hitDepth(yz, bb, polys, dy, dz) {
     let worst = 0;
+    dy = dy || 0; dz = dz || 0;
     for (const poly of polys) {
+      let pb = polyBB.get(poly); if (!pb) { pb = G.bbox2(poly); polyBB.set(poly, pb); }
+      if (bb[2] < pb[0] + dy || bb[0] > pb[2] + dy || bb[3] < pb[1] + dz || bb[1] > pb[3] + dz) continue;
       const P = (dy || dz) ? poly.map(p => [p[0] + dy, p[1] + dz]) : poly;
-      const pb = G.bbox2(P);
-      if (bb[2] < pb[0] || bb[0] > pb[2] || bb[3] < pb[1] || bb[1] > pb[3]) continue;
       const d = G.satDepth(yz, P);
       if (d > worst) worst = d;
     }
@@ -6542,7 +6672,10 @@ const Planner = (() => {
       else if (e.x0 >= b1 - 0.5) f1 = Math.min(f1, e.x0);
       else hard = true;
     }
-    const maxLen = Math.min(total, f1 - f0 - 2 * CLEAR, stn ? +stn.len || 0 : Infinity);
+    // the bend can't be longer than the machine (punch segments may add up to more than the bed)
+    const bedL = +M.length || 4000;
+    if (L > bedL + 0.5) { res.ok = false; res.issues.push({ code: 'bedLong', v: G.r1(L), m: bedL }); }
+    const maxLen = Math.min(total, bedL, f1 - f0 - 2 * CLEAR, stn ? +stn.len || 0 : Infinity);
     let fit = G.segFit(segs, L, maxLen, L);
     // walls at the bend ends: a punch slightly shorter than the bend (within the corner zone) is normal
     if (!fit) fit = G.segFit(segs, L - 2 * (b.r + t) - 2 * CLEAR - 1, maxLen, L);
@@ -6656,7 +6789,7 @@ const Planner = (() => {
     }
     const BEAM = N > 10 ? 5 : 8;
     let beam = [{ done: new Set(), steps: [], cost: 0, prev: null }];
-    let evals = 0;
+    let evals = 0, lastYield = Date.now();
     for (let stepI = 0; stepI < N; stepI++) {
       const next = [];
       for (const node of beam) {
@@ -6679,7 +6812,8 @@ const Planner = (() => {
             next.push({ node, op, o, c });
           }
         }
-        if (onProgress && evals % 6 === 0) { onProgress(stepI / N); await new Promise(r => setTimeout(r, 0)); }
+        // report progress and let messages (cancel) through about every 50 ms; browsers make each pause cost at least 4 ms
+        if (onProgress && Date.now() - lastYield > 50) { onProgress(stepI / N); await new Promise(r => setTimeout(r, 0)); lastYield = Date.now(); }
       }
       next.sort((a, b) => a.c - b.c);
       const seen = new Set(), nb = [];

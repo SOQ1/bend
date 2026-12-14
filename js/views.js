@@ -1,9 +1,15 @@
 /* Scene building (part, machine, tools), dimension overlays, flat pattern drawing */
 'use strict';
 const Views = (() => {
+  // 2D drawing colours: the same paper-and-ink palette as css/app.css (MOTION.md)
+  const PAL = {
+    ink: '#16181B', ink2: '#5C6068', mute: '#86857F', line: '#E4E1DA', red: '#D42A20', red2: '#A8211A', blue: '#2156D9', dim: '#1A45AE',
+    amber: '#A8580B', zone: '#D9760F', green: '#1B7F45', violet: '#6D45C4', teal: '#0E7C86',
+    blueT: '#A9BDEF', blueL: '#E3E9FA', blueXL: '#EEF2FA', redT: '#EFB0AB', redL: '#F9E3E1',
+  };
   const COL = {
-    metal: [0.76, 0.79, 0.82], film: [0.52, 0.72, 0.95], hit: [0.95, 0.25, 0.22], zone: [0.98, 0.72, 0.35],
-    punch: [0.36, 0.40, 0.46], die: [0.28, 0.30, 0.34], red: [0.80, 0.12, 0.14], holder: [0.20, 0.21, 0.24], gauge: [0.98, 0.78, 0.10],
+    metal: [0.77, 0.79, 0.81], film: [0.55, 0.66, 0.93], hit: [0.90, 0.22, 0.17], zone: [0.96, 0.68, 0.32],
+    punch: [0.36, 0.38, 0.42], die: [0.28, 0.29, 0.31], red: [0.83, 0.165, 0.125], holder: [0.20, 0.21, 0.24], gauge: [0.98, 0.78, 0.10],
     line: [0.12, 0.14, 0.17], lineL: [0.35, 0.38, 0.42],
   };
   // ---------- part ----------
@@ -168,7 +174,7 @@ const Views = (() => {
       const key = name + Math.round(ox * 3) + ',' + Math.round(oy * 3) + ',' + d.lvl;
       const dist = 16 + d.lvl * 26;
       const A = [pa[0] + ox * dist, pa[1] + oy * dist], Bp = [pb[0] + ox * dist, pb[1] + oy * dist];
-      const col = d.cls === 'ov' ? '#0b5cad' : '#c2410c';
+      const col = d.cls === 'ov' ? PAL.dim : PAL.amber;
       ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1;
       ctx.globalAlpha = 0.55; ctx.beginPath();
       ctx.moveTo(pa[0] + ox * 3, pa[1] + oy * 3); ctx.lineTo(A[0] + ox * 4, A[1] + oy * 4);
@@ -218,33 +224,33 @@ const Views = (() => {
     const sc = Math.min(sx, sy);
     const cx = r.width / 2 - (bx0 + bx1) / 2 * sx, cy = r.height / 2 + (by0 + by1) / 2 * sy;
     const P = p => [cx + p[0] * sx, cy - p[1] * sy];
-    if (distorted) { ctx.font = '600 11px system-ui, sans-serif'; ctx.fillStyle = '#9ca3af'; ctx.textAlign = 'left'; ctx.fillText('≠ scale', 6, 14); }
+    if (distorted) { ctx.font = '600 11px system-ui, sans-serif'; ctx.fillStyle = PAL.mute; ctx.textAlign = 'left'; ctx.fillText('≠ scale', 6, 14); }
     // fill via rect cells is complex: draw outline only + light fill bbox
-    ctx.fillStyle = '#eef4fb';
-    ctx.lineWidth = 2; ctx.strokeStyle = '#1f2937';
+    ctx.fillStyle = PAL.blueXL;
+    ctx.lineWidth = 2; ctx.strokeStyle = PAL.ink;
     ctx.beginPath();
     for (const s of F.segs) { const a = P(s[0]), b = P(s[1]); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
     ctx.stroke();
     ctx.font = '600 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const bl of F.bendLines) {
       const a = P(bl.a), b = P(bl.b);
-      ctx.strokeStyle = bl.sign > 0 ? '#2563eb' : '#dc2626'; ctx.setLineDash([7, 5]); ctx.lineWidth = 1.5;
+      ctx.strokeStyle = bl.sign > 0 ? PAL.blue : PAL.red; ctx.setLineDash([7, 5]); ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.setLineDash([]);
       const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
       const txt = (bl.sign > 0 ? '↑' : '↓') + (bl.type === 'hem' ? 'HEM' : Math.round((180 - bl.theta) * 10) / 10 + '°');
       const tw = ctx.measureText(txt).width + 8;
       ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(m[0] - tw / 2, m[1] - 9, tw, 18);
-      ctx.fillStyle = bl.sign > 0 ? '#2563eb' : '#dc2626'; ctx.fillText(txt, m[0], m[1]);
+      ctx.fillStyle = bl.sign > 0 ? PAL.blue : PAL.red; ctx.fillText(txt, m[0], m[1]);
     }
     // holes and cutouts
-    ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 1.5; ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = PAL.ink; ctx.lineWidth = 1.5; ctx.fillStyle = '#ffffff';
     for (const h of F.holes || []) {
       ctx.beginPath(); h.poly.forEach((p, i) => { const q = P(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath(); ctx.fill(); ctx.stroke();
     }
     // overall dims
-    const dimH = (x0, x1, y, txt) => { const a = P([x0, y]), b = P([x1, y]); const yy = a[1]; line(ctx, a[0], yy, b[0], yy, '#0b5cad'); arrow(ctx, [b[0], yy], [a[0], yy]); arrow(ctx, [a[0], yy], [b[0], yy]); label(ctx, (a[0] + b[0]) / 2, yy, txt, '#0b5cad'); };
-    const dimV = (y0, y1, x, txt) => { const a = P([x, y0]), b = P([x, y1]); const xx = a[0]; line(ctx, xx, a[1], xx, b[1], '#0b5cad'); arrow(ctx, [xx, b[1]], [xx, a[1]]); arrow(ctx, [xx, a[1]], [xx, b[1]]); label(ctx, xx, (a[1] + b[1]) / 2, txt, '#0b5cad'); };
-    ctx.fillStyle = '#0b5cad';
+    const dimH = (x0, x1, y, txt) => { const a = P([x0, y]), b = P([x1, y]); const yy = a[1]; line(ctx, a[0], yy, b[0], yy, PAL.dim); arrow(ctx, [b[0], yy], [a[0], yy]); arrow(ctx, [a[0], yy], [b[0], yy]); label(ctx, (a[0] + b[0]) / 2, yy, txt, PAL.dim); };
+    const dimV = (y0, y1, x, txt) => { const a = P([x, y0]), b = P([x, y1]); const xx = a[0]; line(ctx, xx, a[1], xx, b[1], PAL.dim); arrow(ctx, [xx, b[1]], [xx, a[1]]); arrow(ctx, [xx, a[1]], [xx, b[1]]); label(ctx, xx, (a[1] + b[1]) / 2, txt, PAL.dim); };
+    ctx.fillStyle = PAL.dim;
     dimH(bx0, bx1, by0 - 28 / sy, G.r1(bx1 - bx0) + '');
     dimV(by0, by1, bx1 + 30 / sx, G.r1(by1 - by0) + '');
     // bend line positions along X and Y (ordinate from blank edge)
@@ -252,9 +258,9 @@ const Views = (() => {
     const ys = F.bendLines.filter(b => Math.abs(b.a[1] - b.b[1]) < 1e-6).map(b => b.a[1]).sort((a, b) => a - b);
     ctx.font = '600 11px system-ui, sans-serif';
     let prev = bx0;
-    for (const x of xs.concat([bx1])) { const a = P([prev, by1]), b = P([x, by1]); const yy = a[1] - 18; line(ctx, a[0], yy, b[0], yy, '#c2410c'); tick(ctx, a[0], yy); tick(ctx, b[0], yy); label(ctx, (a[0] + b[0]) / 2, yy, G.r1(x - prev) + '', '#c2410c'); prev = x; }
+    for (const x of xs.concat([bx1])) { const a = P([prev, by1]), b = P([x, by1]); const yy = a[1] - 18; line(ctx, a[0], yy, b[0], yy, PAL.amber); tick(ctx, a[0], yy); tick(ctx, b[0], yy); label(ctx, (a[0] + b[0]) / 2, yy, G.r1(x - prev) + '', PAL.amber); prev = x; }
     prev = by0;
-    for (const y of ys.concat([by1])) { const a = P([bx0, prev]), b = P([bx0, y]); const xx = a[0] - 20; line(ctx, xx, a[1], xx, b[1], '#c2410c'); tick(ctx, xx, a[1], 1); tick(ctx, xx, b[1], 1); label(ctx, xx, (a[1] + b[1]) / 2, G.r1(y - prev) + '', '#c2410c'); prev = y; }
+    for (const y of ys.concat([by1])) { const a = P([bx0, prev]), b = P([bx0, y]); const xx = a[0] - 20; line(ctx, xx, a[1], xx, b[1], PAL.amber); tick(ctx, xx, a[1], 1); tick(ctx, xx, b[1], 1); label(ctx, xx, (a[1] + b[1]) / 2, G.r1(y - prev) + '', PAL.amber); prev = y; }
   }
   function line(ctx, x0, y0, x1, y1, c) { ctx.strokeStyle = c; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.fillStyle = c; }
   function tick(ctx, x, y, v) { ctx.beginPath(); if (v) { ctx.moveTo(x - 5, y); ctx.lineTo(x + 5, y); } else { ctx.moveTo(x, y - 5); ctx.lineTo(x, y + 5); } ctx.stroke(); }
@@ -283,5 +289,5 @@ const Views = (() => {
     return [...hdr, '0', 'SECTION', '2', 'ENTITIES', ...L, '0', 'ENDSEC', '0', 'EOF'].join('\n');
   }
 
-  return { COL, buildPart, buildMachine, buildMachineBody, bboxOf, dimsFor, drawDims, drawFlat, flatDXF, roundRect };
+  return { PAL, COL, buildPart, buildMachine, buildMachineBody, bboxOf, dimsFor, drawDims, drawFlat, flatDXF, roundRect };
 })();

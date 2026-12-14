@@ -110,12 +110,14 @@ const Planner = (() => {
     return yz.length >= 3 ? { yz, bb: G.bbox2(yz) } : null;
   }
 
+  const polyBB = new WeakMap(); // tool polygon -> its box (polygons are not changed after they are built)
   function hitDepth(yz, bb, polys, dy, dz) {
     let worst = 0;
+    dy = dy || 0; dz = dz || 0;
     for (const poly of polys) {
+      let pb = polyBB.get(poly); if (!pb) { pb = G.bbox2(poly); polyBB.set(poly, pb); }
+      if (bb[2] < pb[0] + dy || bb[0] > pb[2] + dy || bb[3] < pb[1] + dz || bb[1] > pb[3] + dz) continue;
       const P = (dy || dz) ? poly.map(p => [p[0] + dy, p[1] + dz]) : poly;
-      const pb = G.bbox2(P);
-      if (bb[2] < pb[0] || bb[0] > pb[2] || bb[3] < pb[1] || bb[1] > pb[3]) continue;
       const d = G.satDepth(yz, P);
       if (d > worst) worst = d;
     }
@@ -210,7 +212,10 @@ const Planner = (() => {
       else if (e.x0 >= b1 - 0.5) f1 = Math.min(f1, e.x0);
       else hard = true;
     }
-    const maxLen = Math.min(total, f1 - f0 - 2 * CLEAR, stn ? +stn.len || 0 : Infinity);
+    // the bend can't be longer than the machine (punch segments may add up to more than the bed)
+    const bedL = +M.length || 4000;
+    if (L > bedL + 0.5) { res.ok = false; res.issues.push({ code: 'bedLong', v: G.r1(L), m: bedL }); }
+    const maxLen = Math.min(total, bedL, f1 - f0 - 2 * CLEAR, stn ? +stn.len || 0 : Infinity);
     let fit = G.segFit(segs, L, maxLen, L);
     // walls at the bend ends: a punch slightly shorter than the bend (within the corner zone) is normal
     if (!fit) fit = G.segFit(segs, L - 2 * (b.r + t) - 2 * CLEAR - 1, maxLen, L);
@@ -324,7 +329,7 @@ const Planner = (() => {
     }
     const BEAM = N > 10 ? 5 : 8;
     let beam = [{ done: new Set(), steps: [], cost: 0, prev: null }];
-    let evals = 0;
+    let evals = 0, lastYield = Date.now();
     for (let stepI = 0; stepI < N; stepI++) {
       const next = [];
       for (const node of beam) {
@@ -347,7 +352,8 @@ const Planner = (() => {
             next.push({ node, op, o, c });
           }
         }
-        if (onProgress && evals % 6 === 0) { onProgress(stepI / N); await new Promise(r => setTimeout(r, 0)); }
+        // report progress and let messages (cancel) through about every 50 ms; browsers make each pause cost at least 4 ms
+        if (onProgress && Date.now() - lastYield > 50) { onProgress(stepI / N); await new Promise(r => setTimeout(r, 0)); lastYield = Date.now(); }
       }
       next.sort((a, b) => a.c - b.c);
       const seen = new Set(), nb = [];

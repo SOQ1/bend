@@ -530,3 +530,55 @@ test('photo import: request shape, answer to part, errors', async () => {
   assert.equal((await Photo.ask('k', { type: 'image/jpeg', data: 'A' }, '', reply(200, { stop_reason: 'max_tokens', content: [] }))).error, 'phCut');
   assert.equal((await Photo.ask('k', { type: 'image/jpeg', data: 'A' }, '', async () => { throw new Error('offline'); })).error, 'phNet');
 });
+
+// ---------------- audit regressions ----------------
+test('tiny or empty base size gives an error, never a crash', () => {
+  for (const x of [1, 0.01, 0, -5, '']) {
+    const D = derive({ x, y: 1000, t: 0.9, edges: { L: [[50]], R: [[50]] } });
+    assert.ok(D.errors.length > 0, 'x=' + x);
+  }
+});
+
+test('angle 0 or out of range is an error, empty means 90', () => {
+  assert.ok(derive({ ...CASES.U, edges: { R: [[20, 0]] } }).errors.some(e => e.code === 'angleRange'));
+  assert.ok(derive({ ...CASES.U, edges: { R: [[20, 200]] } }).errors.some(e => e.code === 'angleRange'));
+  const D = derive({ ...CASES.U, edges: { R: [[20, '']] } });
+  assert.equal(D.errors.length, 0); assert.equal(D.bends[0].theta, 90);
+});
+
+test('thickness 0 is an error', () => {
+  assert.ok(derive({ ...CASES.U, t: 0 }).errors.some(e => e.code === 'thick'));
+});
+
+test('bend longer than the 4 m machine fails', async () => {
+  const P = await Planner.plan(derive({ x: 100, y: 5000, t: 1, edges: { R: [[50]] } }));
+  assert.equal(P.ok, false);
+  assert.ok(P.steps[0].issues.some(i => i.code === 'bedLong'));
+  assert.ok((await Planner.plan(derive({ x: 100, y: 3000, t: 1, edges: { R: [[50]] } }))).ok);
+});
+
+test('estimated springback scales with the bend angle', () => {
+  const D = derive({ ...CASES.U, edges: { L: [[50, 90]], R: [[50, 135]] } });
+  const [b90, b45] = [D.bends.find(b => b.theta === 90), D.bends.find(b => b.theta === 45)];
+  const s = b => Model.springback(D.part, b, b.tool.die.id, b.tool.punch.id).sb;
+  near(s(b45) / s(b90), 0.5, 0.01);
+});
+
+const dxfText = ents => ['0', 'SECTION', '2', 'ENTITIES', ...ents.flat(), '0', 'ENDSEC', '0', 'EOF'].join('\n');
+const dxfLine = (layer, a, b) => ['0', 'LINE', '8', layer, '10', a[0], '20', a[1], '11', b[0], '21', b[1]].map(String);
+const rect = (w, h, layer = 'OUTLINE') => [[0, 0], [w, 0], [w, h], [0, h]].map((p, i, A) => dxfLine(layer, p, A[(i + 1) % 4]));
+
+test('DXF: repeated polyline vertex with a bulge gives no NaN', () => {
+  const poly = ['0', 'LWPOLYLINE', '8', 'OUTLINE', '90', '5', '70', '1',
+    '10', '0', '20', '0', '42', '0.5', '10', '0', '20', '0', '10', '200', '20', '0', '10', '200', '20', '100', '10', '0', '20', '100'];
+  const R = DXF.parse(dxfText([poly]));
+  assert.ok(R.segs.every(q => [...q.a, ...q.b].every(Number.isFinite)));
+  const A = DXF.analyze(R);
+  assert.ok(Number.isFinite(A.W) && Number.isFinite(A.H));
+});
+
+test('DXF: one diagonal bend line does not rotate the blank', () => {
+  const A = DXF.analyze(DXF.parse(dxfText([...rect(200, 1000), dxfLine('BEND_UP', [0, 0], [200, 1000])])));
+  near(A.W, 200, 0.01); near(A.H, 1000, 0.01);
+  assert.ok(A.warns.includes('diagonal'));
+});

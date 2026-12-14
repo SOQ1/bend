@@ -58,7 +58,7 @@ const Model = (() => {
   function springback(part, b, dieId, punchId) {
     const c = Tools.calFor(part.material, +part.t, dieId, punchId);
     if (c && c.sbr != null) return { sb: c.sbr * b.theta, learned: true, n: c.nSb };
-    return { sb: Tools.mat(part.material).sb * (1 + 0.04 * b.r / part.t), learned: false, n: 0 };
+    return { sb: Tools.mat(part.material).sb * (1 + 0.04 * b.r / part.t) * Math.min(b.theta, 180) / 90, learned: false, n: 0 };
   }
 
   const kFactor = (r, t) => {
@@ -148,6 +148,7 @@ const Model = (() => {
 
   function derive(part) {
     const t = +part.t, errors = [], warns = [], out = part.dimMode !== 'in';
+    if (!(t > 0)) errors.push({ edge: 'base', code: 'thick' });
     const dedOf = (theta, r) => {
       const th = G.rad(theta);
       if (theta <= 90.0001) return Math.tan(th / 2) * (r + (out ? t : 0));
@@ -201,7 +202,11 @@ const Model = (() => {
           if (hs === 'tear') { r = Math.max(0.05, (+fl.bulb || 2 * t) / 2); theta = 180; }
           else if (hs === 'roll') { r = Math.max(t, +fl.roll || 5); theta = G.clamp(+fl.rollAng || 270, 180, 330); }
           else { r = Math.max(0.01, (hs === 'open' ? +fl.gap || 0 : 0) / 2); theta = 180; }
-        } else theta = G.clamp(180 - (+fl.angle || 90), 0.5, 179);
+        } else {
+          const A = fl.angle === '' || fl.angle == null ? 90 : +fl.angle;
+          if (!(A >= 1 && A <= 179)) errors.push({ edge: E, idx: i, code: 'angleRange' });
+          theta = G.clamp(180 - (Number.isFinite(A) ? A : 90), 1, 179);
+        }
         b.theta = theta;
         let K = kFactor(Math.max(r, 0.01), t);
         // measured test bends for this material / thickness / die / punch replace the formula
@@ -274,7 +279,7 @@ const Model = (() => {
       const cs = cuts[cornerKey(E, ch.s)], ce = cuts[cornerKey(E, ch.e)];
       const lo = cs ? e0 + cutAlong(cs, ch.a[0]) : -Infinity, hi = ce ? e0 + side - cutAlong(ce, ch.a[0]) : Infinity;
       spans = spans.map(sp => [Math.max(sp[0], lo), Math.min(sp[1], hi)]).filter(sp => sp[1] - sp[0] > 0.05);
-      if (!spans.length && ch.bends.length) { errors.push({ edge: E, code: 'widthSmall' }); spans = [[0, Math.max(ch.len, 1)]]; }
+      if (!spans.length) { if (ch.bends.length) errors.push({ edge: E, code: 'widthSmall' }); spans = [[0, Math.max(ch.len, 1)]]; }
       ch.spans = spans; ch.w0 = spans[0][0]; ch.w1 = spans[spans.length - 1][1];
       ch.mlen = spans.reduce((s, sp) => s + sp[1] - sp[0], 0);
       ch.blen = ch.w1 - ch.w0; // length the punch has to cover

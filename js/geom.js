@@ -94,23 +94,42 @@ const G = (() => {
   function bbox2(P) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const p of P) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; } return [x0, y0, x1, y1]; }
 
   // subset sum: choose segments (array of {len, name}) to get total in [lo, hi], closest to target. Returns {sum, parts}
-  function segFit(segs, lo, hi, target) {
+  // The reachable sums depend only on the segment set, so they are built once per set and kept sorted.
+  // (Sums above `hi` never lead to sums below it, so filtering afterwards gives the same answer as pruning.)
+  const sumCache = new Map();
+  function segSums(segs) {
+    const key = segs.map(x => x.len).join(',');
+    let L = sumCache.get(key);
+    if (L) return L;
     const best = new Map(); best.set(0, []);
     for (let i = 0; i < segs.length; i++) {
       const entries = Array.from(best.entries());
       for (const [s, parts] of entries) {
         const ns = Math.round((s + segs[i].len) * 10) / 10;
-        if (ns > hi + 1e-6) continue;
         if (!best.has(ns)) best.set(ns, parts.concat(i));
       }
     }
+    let ord = 0;
+    L = Array.from(best, ([s, parts]) => ({ s, parts, ord: ord++ })).filter(e => e.s !== 0).sort((a, b) => a.s - b.s);
+    if (sumCache.size > 50) sumCache.clear();
+    sumCache.set(key, L);
+    return L;
+  }
+  function segFit(segs, lo, hi, target) {
+    const L = segSums(segs), lo2 = lo - 1e-6, hi2 = hi + 1e-6;
+    // first index with s >= x
+    const at = x => { let a = 0, b = L.length; while (a < b) { const m = (a + b) >> 1; if (L[m].s < x) a = m + 1; else b = m; } return a; };
+    // the closest allowed sum is the nearest one at or below the target, or at or above it (clamped to [lo, hi])
+    const cands = [];
+    const i = at(Math.max(target, lo2)); if (i < L.length && L[i].s <= hi2 && L[i].s >= lo2) cands.push(L[i]);
+    const j = at(Math.min(target, hi2) + 1e-12) - 1; if (j >= 0 && L[j].s >= lo2 && L[j].s <= hi2) cands.push(L[j]);
     let pick = null;
-    for (const [s, parts] of best) {
-      if (s < lo - 1e-6 || s === 0) continue;
-      if (!pick || Math.abs(s - target) < Math.abs(pick.sum - target) || (Math.abs(s - target) === Math.abs(pick.sum - target) && parts.length < pick.parts.length)) pick = { sum: s, parts };
+    // same rule as a scan in build order: closer wins, then fewer pieces, then the one found first
+    for (const e of cands.sort((a, b) => a.ord - b.ord)) {
+      if (!pick || Math.abs(e.s - target) < Math.abs(pick.s - target) || (Math.abs(e.s - target) === Math.abs(pick.s - target) && e.parts.length < pick.parts.length)) pick = e;
     }
     if (!pick) return null;
-    return { sum: pick.sum, parts: pick.parts.map(i => segs[i]) };
+    return { sum: pick.s, parts: pick.parts.map(k => segs[k]) };
   }
 
   const deg = r => r * 180 / Math.PI, rad = d => d * Math.PI / 180;
