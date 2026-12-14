@@ -77,7 +77,8 @@ A press brake bending simulator for phones. It runs in the browser with no serve
 Each punch and die has a live side-profile preview. Gooseneck punches have editable body width, throat depth and throat height; dies have V, angle, height and width. The machine card has the finger R range and finger face height.
 
 The default library comes from your tool list. Please check these values against the real tools:
-- **"V-opening 3mm":** V3 is very small. If it is really V8 or V6, edit it. Thin 0.9 mm sheet currently uses V3, because V32 is too big (r ≈ 5 mm, minimum flange ≈ 23 mm).
+- **V8 die:** height 30 mm and width 22 mm are assumed; enter the real ones. With V8 in the library, 0.9–2 mm sheet now uses V8 instead of V32 (smaller radius ≈ 1.3 mm, minimum flange ≈ 6 mm), so thin-part flat sizes come out about 0.25 mm shorter per bend than before. Untick V8 on the Check screen to go back.
+- **"V-opening 3mm":** V3 is very small. If it is really V6, edit it.
 - **Punch height 65 mm, from your list:** with this height, U channels with walls above about 50 mm hit the clamp. The simulator reports this in red. If the real punches are taller, enter the real height.
 - **Die angle, height and width, and clamp width:** typical values are assumed (86°). Enter the real ones for exact collision results.
 - **Segments:** the default is `835*4, 300, 200, 100H, 100H, 50, 40, 20, 15, 10`, where H means a horn piece.

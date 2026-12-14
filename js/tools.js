@@ -3,7 +3,7 @@
 const Tools = (() => {
   const SEG_DEFAULT = '835*4, 300, 200, 100H, 100H, 50, 40, 20, 15, 10';
   const DEFAULT_LIB = {
-    version: 6,
+    version: 7,
     machine: { name: 'LEK NCP175-40', tonnage: 175, length: 4000, bgMax: 600, bgMin: 5, clampW: 70, beamW: 60, holderW: 80, rMax: 150, fingerH: 30 },
     punches: [
       { id: 'gn30', name: 'Gooseneck R3.0', kind: 'gooseneck', tipR: 3.0, tipAngle: 86, height: 65, segs: SEG_DEFAULT, on: true },
@@ -17,6 +17,7 @@ const Tools = (() => {
     ],
     dies: [
       { id: 'v3', name: 'V3', kind: 'v', V: 3, angle: 86, height: 25, width: 15, segs: SEG_DEFAULT, on: true },
+      { id: 'v8', name: 'V8', kind: 'v', V: 8, angle: 86, height: 30, width: 22, segs: SEG_DEFAULT, on: true },
       { id: 'v32', name: 'V32', kind: 'v', V: 32, angle: 86, height: 45, width: 52, segs: SEG_DEFAULT, on: true },
       { id: 'v40', name: 'V40', kind: 'v', V: 40, angle: 86, height: 50, width: 64, segs: SEG_DEFAULT, on: true },
       { id: 'v48', name: 'V48', kind: 'v', V: 48, angle: 86, height: 55, width: 76, segs: SEG_DEFAULT, on: true },
@@ -52,6 +53,13 @@ const Tools = (() => {
     if (s.version === 5) { // v6 added the offset (joggle) tool
       for (const [k, id] of [['punches', 'off'], ['dies', 'offd']]) if (!s[k].some(x => x.id === id)) s[k].push(JSON.parse(JSON.stringify(DEFAULT_LIB[k].find(x => x.id === id))));
       s.version = 6;
+    }
+    if (s.version === 6) { // v7 added the V8 die
+      if (!s.dies.some(d => d.id === 'v8')) {
+        const i = s.dies.findIndex(d => d.id === 'v3');
+        s.dies.splice(i < 0 ? 0 : i + 1, 0, JSON.parse(JSON.stringify(DEFAULT_LIB.dies.find(d => d.id === 'v8'))));
+      }
+      s.version = 7;
     }
     if (s.version !== DEFAULT_LIB.version) return null;
     // always fill settings added later (keeps the user's values)

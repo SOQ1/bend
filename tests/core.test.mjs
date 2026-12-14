@@ -31,11 +31,11 @@ test('flat length matches the bend-deduction formula (U, 0.9 mm)', () => {
 });
 
 test('flat sizes stay stable (regression snapshot)', () => {
-  near(derive(CASES.U).flat.w, 197.020, 0.01);
-  near(derive(CASES.Z135).flat.w, 135.025, 0.01);
-  near(derive(CASES.Hem).flat.w, 108.749, 0.01);
-  near(derive(CASES.Tray).flat.w, 457.020, 0.01);
-  near(derive(CASES.Tray).flat.h, 357.020, 0.01);
+  near(derive(CASES.U).flat.w, 196.498, 0.01); // V8 die (added v7)
+  near(derive(CASES.Z135).flat.w, 136.539, 0.01);
+  near(derive(CASES.Hem).flat.w, 108.489, 0.01);
+  near(derive(CASES.Tray).flat.w, 456.498, 0.01);
+  near(derive(CASES.Tray).flat.h, 356.498, 0.01);
 });
 
 test('K-factor and radius stay in sane ranges', () => {
@@ -189,10 +189,18 @@ test('handling: heavy blank warns', () => {
   assert.ok(D.warns.some(w => w.code === 'heavy'));
 });
 
+test('v6 library gets the V8 die after V3, edits kept', () => {
+  const v6 = JSON.parse(JSON.stringify(Tools.DEFAULT_LIB)); v6.version = 6; v6.dies = v6.dies.filter(d => d.id !== 'v8'); v6.dies[1].on = false;
+  const L = load(['geom', 'tools'], { storage: { 'bend.lib': JSON.stringify(v6) } }).Tools.lib;
+  assert.equal(L.version, Tools.DEFAULT_LIB.version);
+  assert.equal(L.dies.slice(0, 3).map(d => d.id).join(), 'v3,v8,v32');
+  assert.equal(L.dies.find(d => d.id === 'v32').on, false, 'user edit kept');
+});
+
 test('v4 library gets finger data added', () => {
   const v4 = JSON.parse(JSON.stringify(Tools.DEFAULT_LIB)); v4.version = 4; delete v4.machine.rMax; delete v4.machine.fingerH; v4.machine.tonnage = 160;
   const L = load(['geom', 'tools'], { storage: { 'bend.lib': JSON.stringify(v4) } }).Tools.lib;
-  assert.equal(L.version, 6);
+  assert.equal(L.version, Tools.DEFAULT_LIB.version);
   assert.equal(L.machine.rMax, 150);
   assert.equal(L.machine.tonnage, 160, 'user value kept');
 });
@@ -315,7 +323,7 @@ test('hem styles: blank grows closed < open < teardrop, all plannable', async ()
 });
 
 test('joggle: flange shifted by H and parallel; short = one hit with offset tool', async () => {
-  for (const [H, al, t, one] of [[3, 45, 1.5, true], [1, 30, 0.9, true], [10, 60, 2, true], [40, 90, 1.5, false]]) {
+  for (const [H, al, t, one] of [[3, 45, 1.5, true], [1, 30, 0.9, true], [10, 60, 2, false], [40, 90, 1.5, false]]) {
     const D = Model.derive(mk({ x: 200, y: 800, t, edges: { R: [[30, 0, 'up', 'joggle']] } }, p => Object.assign(p.edges.R.fl[0], { jh: H, jang: al })));
     assert.equal(D.errors.length, 0, JSON.stringify(D.errors));
     const ang = Object.fromEntries(D.bends.map(b => [b.id, b.theta]));
@@ -383,6 +391,12 @@ test('DXF round trip keeps tabs, holes and corner cuts', () => {
 test('controller program: one row per step, Y depth, X, hem stack, CSV', async () => {
   const C = load(['geom', 'tools', 'model', 'planner', 'cnc']);
   const M = C.Model, PL = C.Planner, CNC = C.CNC;
+  // V8 (auto pick for 1.5 mm): the tip stays between just above the die top and half the V
+  const D8 = M.derive(part(M, { x: 250, y: 1000, t: 1.5, edges: { R: [[40]], L: [[40, 135]] } }));
+  const P8 = await PL.plan(D8);
+  assert.ok(P8.ok && P8.steps.every(s => s.die.id === 'v8'));
+  for (const r of CNC.program(D8, P8, D8.part).rows) assert.ok(r.depth > -D8.t && r.depth < 4, 'V8 depth ' + r.depth);
+  C.Tools.lib.prefs.diePref = 'v32'; // the checks below were sized for a V32 die
   const D = M.derive(part(M, { x: 250, y: 1000, t: 1.5, edges: { R: [[40]], L: [[40, 135]] } }));
   const P = await PL.plan(D);
   assert.ok(P.ok);
