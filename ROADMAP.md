@@ -3,20 +3,112 @@
 Effort: **S** = under half a day, **M** = 1–2 days, **L** = 3 days or more.
 Value: ★★★ = changes the result on the shop floor, ★ = nice to have.
 
+Phases 1–5 are done (see below). Phases 6–9 are the next plan, made from the check on 15 Dec 2026.
+
+## Check on 15 Dec 2026
+
+| What | Result |
+|---|---|
+| Tests and CI | 44 tests pass in 0.7 s; CI and Pages green on every push |
+| Live site | Serves the latest build; first load is 125 KB in 14 files |
+| Offline (service worker) | Works on localhost. **Not verified on the live site:** the browser used for checks blocks service workers on every external site (a well-known offline app failed the same way), so it needs a real-phone test |
+| Planner speed (desktop) | Box quick-start 0.8 s; 24 bends 11 s (can be cancelled). A phone is likely 3–5× slower |
+| Storage | Everything is in `localStorage` (about 5 MB). 200 saved parts with photos (~20 KB each) use about 4 MB, so the library is close to full at its own limit |
+| Automated tests | All 44 tests cover the logic (model, planner, DXF, controller, photo, QR). The screens have **no** automated tests; they are checked by hand |
+| Code size | `js/app.js` is 127 KB with 107 functions in one file, and has 42 inline styles |
+| Machine data | Tool shapes are estimated, there are no measured test bends, and the controller model is unknown |
+
 ## Where the app is weak today
 
 | Area | Today | Risk on the shop floor |
 |---|---|---|
-| Flat length | Formula: K-factor and air radius = 0.16·V | Blank can be ±0.3–1 mm off per bend until it is calibrated to your machine |
-| Springback | One number per material | The program angle is only a rough guess |
-| Tool shapes | Punch and die outlines are estimated (65 mm height from your table, the rest assumed) | Collision results can be wrong at the edges (Hat or C returns) |
-| Backgauge | Gauge = the furthest point of the part; no finger height (R axis) and no finger positions | Gauging on an already bent flange is not checked |
-| Part shape | Rectangle base, full-width flanges (trimmed with ext) | No tabs, notches, holes, corner reliefs or joggles |
-| Sequence | Automatic order; the operator can change tools but not the order | Operator cannot force the order they know works |
-| Tool setup | One tool set at a time; every change costs a setup | Real shops stage 2–3 tools along the 4 m bed |
-| Phone use | Needs internet to load; the screen may turn off; no backup | Lost parts if browser data is cleared; no use without wifi |
-| Speed | Planner runs on the main thread | Big parts can freeze a cheap phone for a few seconds |
-| Quality | Tests were run by hand, not stored in the repo | A later change can silently break the flat-length math |
+| Load per metre | ✅ Checked against die, punch and machine ratings (item 26) | The ratings are estimates until the real values are entered |
+| Long parts | No beam deflection or crowning | On 3–4 m bends the middle angle comes out more open than the ends |
+| Real numbers | Tools, radii and springback are estimates until test bends are entered | The blank and the angle can be off until the app is calibrated |
+| Real phone | Checked only in a phone-sized browser window | Gloves, sunlight, offline install and screen wake are untested |
+| Data | Saved parts live on one phone; backup is a manual file | Hits the storage limit at about 200 parts; nothing is shared between phones |
+| Screens | No automated screen tests | A change can break a screen without any test failing |
+| Very complex parts | 20+ bends take 10 s or more | Slow on a cheap phone |
+
+## Phase 6 — Safety and real machine numbers (next)
+
+26. **Load per metre check** — S ★★★ ✅ done (ratings are estimates until the catalog values are entered)
+    Each die gets a rated load in t/m (editable; a default by V opening until the catalog value is known). The machine gets a maximum load per metre. The app warns, and fails the step, when force ÷ bend length goes over either limit. It also suggests a wider V that stays inside both limits. This matters more now that V8 is the automatic pick for thin sheet.
+27. **Real-phone field test** — S ★★★
+    I write a one-page checklist; you run it once on the shop phone:
+    - install to the home screen;
+    - airplane mode;
+    - one full job with gloves, from Part to Operator mode;
+    - reading the screen in sunlight;
+    - the screen stays awake;
+    - reload in the middle of a job.
+    I fix what it finds.
+28. **Seed calibration from first test bends** — S ★★★
+    Enter 3–5 measured bends for the common material, thickness and die. Flat lengths and program angles then use measured values instead of formulas.
+29. **Crowning hint for long parts** — M ★★
+    Estimate how much the beam bends for the force and length, and show a crowning value or a warning on long bends. This needs to know if the NCP175-40 has crowning (manual wedges or CNC).
+
+## Phase 7 — Data that lasts and moves
+
+30. **Move saved parts to IndexedDB** — M ★★
+    Saved parts move to the browser's database automatically, which removes the 5 MB limit. Photos can then be kept larger.
+31. **Send a part to another phone** — S ★★
+    Use the phone's share menu to send the part as a file, with its photo, notes and calibration. The QR link stays for quick viewing.
+32. **Job history** — M ★★
+    Each made batch is logged: date, quantity and the angles measured on the first part. This feeds springback learning without extra typing, and shows when a part was last made.
+33. **Sync between phones** — L ★
+    Only if several operators or phones are used. It needs a small server, and a decision about where the data lives.
+
+## Phase 8 — Business and more shapes
+
+34. **Quote / cost estimate** — M ★★
+    Material cost from weight × price per kg, plus machine time × hourly rate, plus setups, gives a price per part and per batch. Weight and cycle time are already calculated.
+35. **Grain direction and minimum radius warnings** — S ★
+    Warn when a tight bend runs along the rolling direction of stainless or aluminium, because it can crack.
+36. **Free-form blanks and angled-edge flanges from DXF** — L ★★
+    The open part of item 22.
+
+## Phase 9 — Engineering health (keeps future changes safe)
+
+37. **Browser screen tests in CI** — M ★★
+    Run the main flows in a real browser on every push:
+    - Part → Check → Simulate;
+    - operator mode;
+    - Mongolian;
+    - reload in the middle of a job.
+38. **Split `app.js` by screen** — M ★
+    Separate files for the part, check, simulate, sheets and operator mode. Nothing changes for the user; later work gets faster and safer.
+39. **Planner for very complex parts** — M ★
+    Reuse geometry between candidate steps and add a time budget above 16 bends.
+40. **CSS cleanup** — S ★
+    Merge the layered style blocks into one, and add a type and spacing scale. Move the inline styles into classes.
+41. **Audit leftovers** — S ★
+    Library search filters without rebuilding the list; tapping a chip re-draws only its own edge card.
+
+## Suggested order (Phases 6–9)
+
+~~26~~ ✅ → 27 → 28 (when the test bends arrive) → 37 → 30 → 34 → 29 (if the machine has crowning) → the rest by need.
+
+Why this order:
+- 26 is a safety check, and the V8 change makes it more urgent.
+- 27 and 28 turn the estimates into trusted numbers.
+- 37 protects everything after it.
+- 30 is needed before the library reaches about 200 parts.
+- 34 is the first feature that earns money rather than saving time.
+
+## What I need from you
+
+- **Die rated loads (t/m)** from the tooling catalog or the die markings, and the machine's maximum load per metre from the LEK manual → item 26.
+- **The shop phone, for 20 minutes** of the field test → item 27.
+- **3–5 measured test bends** (material, thickness, die, the two leg lengths, the angle) → item 28.
+- **Does the NCP175-40 have crowning?** (manual wedges, CNC, or none) → item 29.
+- **How many phones or operators** use the app → items 31 and 33.
+- **Do you quote jobs?** If so, your material price per kg and the hourly machine rate → item 34.
+- Still open from before: the **controller model** (item 23) and the **tool drawings** (item 9).
+
+---
+
+# Done (Phases 1–5)
 
 ## Phase 1 — Shop-floor ready (quick wins) ✅ done
 
@@ -85,15 +177,3 @@ Done: a generic controller program (Y depth or ram position, X, R, Z, program an
     Possible in the browser with a WebAssembly CAD kernel (about 10 MB download). DXF flat patterns already cover most cases, so this is low priority.
 25. **Photo or PDF drawing → part** ✅
     Claude reads the photo or PDF with the user's own API key and fills the part; a review sheet shows what it read and how sure it is.
-
-## Suggested order
-
-Phase 1 (1–6) → 7, 8, 9 → 12, 14 → 23 (once the controller is known) → 13 → Phase 4 by need.
-
-## What I need from you
-
-- **Controller model** on the LEK NCP175-40 (the screen brand and model) → for item 23.
-- **Tool drawings** or catalog pages for the punches and dies (side profile with dimensions) → for item 9.
-- **A few measured test bends** (material, thickness, die, the two leg lengths, the angle) → to seed items 7 and 8.
-- **Do you stage several tools on the bed at once?** → whether item 13 is worth it.
-- **Typical part size range and the most common jobs** → for the priorities in Phase 4.

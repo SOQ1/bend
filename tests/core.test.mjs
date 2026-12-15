@@ -582,3 +582,41 @@ test('DXF: one diagonal bend line does not rotate the blank', () => {
   near(A.W, 200, 0.01); near(A.H, 1000, 0.01);
   assert.ok(A.warns.includes('diagonal'));
 });
+
+// ---------------- load per metre (die, punch, machine ratings) ----------------
+test('load per metre: auto die choice avoids an overloaded V8', () => {
+  // stainless 2 mm in V8: 68·4/8·650/450 ≈ 49 t/m > V8 rating 40 t/m
+  const D = derive({ x: 100, y: 1000, t: 2, material: 'stainless', edges: { L: [[50]], R: [[50]] } });
+  assert.ok(D.bends.every(b => b.tool.die.id !== 'v8'), D.bends.map(b => b.tool.die.id).join());
+});
+
+test('load per metre: a forced small die fails the step and names a wider one', async () => {
+  const C = load(['geom', 'tools', 'model', 'planner']);
+  C.Tools.lib.prefs.diePref = 'v8';
+  const D = C.Model.derive(part(C.Model, { x: 100, y: 1000, t: 2, material: 'stainless', edges: { R: [[50]] } }));
+  const P = await C.Planner.plan(D), st = P.steps[0];
+  assert.equal(st.die.id, 'v8'); assert.equal(st.ok, false);
+  const i = st.issues.find(x => x.code === 'overLoad' && x.w === 'die');
+  assert.ok(i, JSON.stringify(st.issues)); near(i.v, 49.1, 0.1); assert.equal(i.m, 40); assert.equal(i.s, 'V32');
+});
+
+test('load per metre: heavy hem flattening is over the machine limit', async () => {
+  const P = await Planner.plan(derive({ x: 60, y: 500, t: 2, edges: { R: [[15, 0, 'up', 'hem']] } }));
+  const close = P.steps.find(s => s.op.kind === 'close');
+  assert.ok(close.issues.some(i => i.code === 'overLoad' && i.w === 'machine'), JSON.stringify(close.issues));
+  // a thin hem stays inside every limit
+  const ok = await Planner.plan(derive({ x: 60, y: 500, t: 0.9, edges: { R: [[12, 0, 'up', 'hem']] } }));
+  assert.ok(ok.steps.every(s => !s.issues.some(i => i.code === 'overLoad')));
+});
+
+test('v7 library gets load ratings, edits kept', () => {
+  const v7 = JSON.parse(JSON.stringify(Tools.DEFAULT_LIB)); v7.version = 7; v7.machine.tonnage = 160; delete v7.machine.maxTpm;
+  for (const x of [...v7.punches, ...v7.dies]) delete x.maxLoad;
+  v7.dies.push({ id: 'my12', name: 'V12', kind: 'v', V: 12, angle: 86, height: 40, width: 30, segs: '500', on: true });
+  const L = load(['geom', 'tools'], { storage: { 'bend.lib': JSON.stringify(v7) } }).Tools.lib;
+  assert.equal(L.version, Tools.DEFAULT_LIB.version);
+  assert.equal(L.dies.find(d => d.id === 'v8').maxLoad, 40);
+  assert.equal(L.dies.find(d => d.id === 'my12').maxLoad, 70, 'own die gets a default by V');
+  assert.equal(L.punches.find(p => p.id === 'hem').maxLoad, 100);
+  assert.equal(L.machine.maxTpm, 88); assert.equal(L.machine.tonnage, 160);
+});

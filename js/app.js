@@ -694,7 +694,10 @@
     const lab = k === 'pre' ? T('preOp') : k === 'close' ? (b.hem && b.hem !== 'closed' ? T('hs_' + b.hem) + ' · ' + T('closeOp') : T('closeOp')) : k === 'jog' ? T('jogOp') : b.type === 'joggle' ? T('jogBend') : T('bendOp');
     return `${lab} · ${T('e' + b.edge)} ${b.fi + 1}`;
   }
-  function issueText(i) { return T('i_' + i.code, i); }
+  function issueText(i) {
+    if (i.code === 'overLoad') return T('i_overLoad', Object.assign({}, i, { w: T('lw_' + i.w), s: i.s ? T('tryDie', { s: i.s }) : '' }));
+    return T('i_' + i.code, i);
+  }
   function segText(fit) {
     if (!fit || !fit.parts.length) return f1(fit ? fit.sum : 0) + ' ' + T('mm');
     const c = {}; fit.parts.forEach(p => { const k = p.len + (p.horn ? 'H' : ''); c[k] = (c[k] || 0) + 1; });
@@ -822,7 +825,7 @@
         ${st.station != null && st.station >= 0 ? `<div class="tile wide st-tile"><small>${T('station')}</small><b>${st.station + 1}</b><i>${stationPos(st.station)}</i></div>` : ''}
         <div class="tile"><small>${T('punch')}</small><b>${esc(st.punch.name)}</b><i>${esc(segText(st.punchSegs))}</i></div>
         <div class="tile"><small>${T('die')}</small><b>${esc(st.die.name)}</b><i>${esc(segText(st.dieSegs))}</i></div>
-        <div class="tile"><small>${T('force')}</small><b>${f1(st.force)} ${T('t')}</b><i>/ ${Tools.lib.machine.tonnage} ${T('t')}</i></div>
+        <div class="tile"><small>${T('force')}</small><b>${f1(st.force)} ${T('t')}</b><i>/ ${Tools.lib.machine.tonnage} ${T('t')}${st.tpm ? ` · ${f1(st.tpm)} ${T('t')}/${T('m1')}` : ''}</i></div>
         <div class="tile"><small>${T('handling')}</small><b style="font-size:15px">${esc(hand.join(', '))}</b>${S.part.film !== 'none' ? `<i>${filmInside ? T('filmUp') : T('filmDown')}</i>` : ''}</div>
         ${sb ? `<div class="tile wide"><i>${sbText(incl, sbi)}</i></div>` : ''}
       </div>
@@ -1699,6 +1702,7 @@
     const punchRows = L.punches.map((p, i) => { const g = Tools.gooseDims(p); return `<div class="tool-row"><div class="tr-h"><b>${esc(p.name)}</b><label><input type="checkbox" data-lc="punches.${i}.on" ${p.on ? 'checked' : ''}> ${T('tOn')}</label></div>
       <div class="tool-pv"><canvas data-pv="p${i}"></canvas><div>
       <div class="row3"><label>${T('tHeight')}${inp(`punches.${i}.height`, p.height)}</label><label>${T('tTipR')}${inp(`punches.${i}.tipR`, p.tipR)}</label><label>${T('tAngle')}${inp(`punches.${i}.tipAngle`, p.tipAngle)}</label></div>
+      <div class="row3"><label>${T('tLoad')}${inp(`punches.${i}.maxLoad`, Tools.loadOf(p, true))}</label></div>
       ${p.kind === 'offset' ? `<div class="row3"><label>${T('offMaxH')}${inp(`punches.${i}.maxH`, p.maxH)}</label></div>` : ''}
       ${p.kind === 'gooseneck' ? `<div class="row3"><label>${T('tBodyW')}${inp(`punches.${i}.bodyW`, g.bodyW)}</label><label>${T('tThroat')}${inp(`punches.${i}.throat`, g.throat)}</label><label>${T('tThrZ')}<span class="pair">${inp(`punches.${i}.throatZ0`, g.throatZ0)}${inp(`punches.${i}.throatZ1`, g.throatZ1)}</span></label></div>` : ''}
       </div></div>
@@ -1706,14 +1710,14 @@
     const dieRows = L.dies.map((d, i) => `<div class="tool-row"><div class="tr-h"><b>${esc(d.name)}</b><label><input type="checkbox" data-lc="dies.${i}.on" ${d.on ? 'checked' : ''}> ${T('tOn')}</label></div>
       <div class="tool-pv"><canvas data-pv="d${i}"></canvas><div>
       <div class="row3"><label>${T('tV')}${inp(`dies.${i}.V`, d.V)}</label><label>${T('tAngle')}${inp(`dies.${i}.angle`, d.angle)}</label><label>${T('tHeight')}${inp(`dies.${i}.height`, d.height)}</label></div>
-      <div class="row3"><label>${T('tWidth')}${inp(`dies.${i}.width`, d.width)}</label></div>
+      <div class="row3"><label>${T('tWidth')}${inp(`dies.${i}.width`, d.width)}</label><label>${T('tLoad')}${inp(`dies.${i}.maxLoad`, Tools.loadOf(d, false))}</label></div>
       </div></div>
       <label>${T('tSegs')}${inp(`dies.${i}.segs`, d.segs, 1)}</label></div>`).join('');
     const sel = (path, cur, opts) => `<select class="txt" data-ls="${path}" style="width:100%;height:44px;border-radius:10px">${opts.map(([v, l]) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
     openSheet(T('tools'), `
       <div class="tool-row"><div class="tr-h"><b>${T('mName')}: ${esc(m.name)}</b></div>
         <div class="row3"><label>${T('mTon')}${inp('machine.tonnage', m.tonnage)}</label><label>${T('mLen')}${inp('machine.length', m.length)}</label><label>${T('mBg')}${inp('machine.bgMax', m.bgMax)}</label></div>
-        <div class="row3"><label>${T('mRmax')}${inp('machine.rMax', m.rMax)}</label><label>${T('mFingerH')}${inp('machine.fingerH', m.fingerH)}</label></div>
+        <div class="row3"><label>${T('mRmax')}${inp('machine.rMax', m.rMax)}</label><label>${T('mFingerH')}${inp('machine.fingerH', m.fingerH)}</label><label>${T('mMaxTpm')}${inp('machine.maxTpm', m.maxTpm)}</label></div>
         <p class="hint">${T('toolDataHint')}</p></div>
       <div class="tool-row"><div class="tr-h"><b>⏱ ${T('timesTitle')}</b></div>
         <div class="row3"><label>${T('tmLoad')}${inp('prefs.tLoad', L.prefs.tLoad)}</label><label>${T('tmPos')}${inp('prefs.tPos', L.prefs.tPos)}</label><label>${T('tmStroke')}${inp('prefs.tStroke', L.prefs.tStroke)}</label></div>

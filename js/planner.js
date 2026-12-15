@@ -273,14 +273,32 @@ const Planner = (() => {
     if (op.kind === 'close') tpm = 56.7 * t * mat.uts / 450;
     if (jog) tpm = 25 * t * mat.uts / 450;
     if (b.type === 'radius') tpm *= 1.3;
-    res.force = tpm * Lm;
+    res.force = tpm * Lm; res.tpm = tpm;
     if (res.force > M.tonnage) { res.ok = false; res.issues.push({ code: 'overForce', v: G.r1(res.force) }); }
+    // load per metre: a short heavy bend can break a small die, the punch or overload the middle of the beam
+    // far below the total tonnage. (Hem flattening bears on the flat top of the die, so the V rating does not apply.)
+    for (const issue of loadIssues(D, tpm, punch, op.kind === 'close' ? null : die)) { res.ok = false; res.issues.push(issue); }
     // cost
     res.cost += place === 'front' ? 2 : 0;
     res.cost += (res.gauge || 0) / 400;
     res.cost += res.issues.filter(i => i.code === 'punchShort' || i.code === 'flangeShort').length * 6;
     if (punch !== b.tool.punch) res.cost += 3;
     return res;
+  }
+  // force per metre for this sheet in a V die (t/m), the formula used above
+  const tpmIn = (D, V) => 68 * D.t * D.t / V * (Tools.mat(D.part.material).uts / 450);
+  function loadIssues(D, tpm, punch, die) {
+    const out = [], M = Tools.lib.machine, over = (w, lim) => out.push({ code: 'overLoad', v: G.r1(tpm), m: G.r1(lim), w });
+    if (die && tpm > Tools.loadOf(die, false) + 1e-6) over('die', Tools.loadOf(die, false));
+    if (tpm > Tools.loadOf(punch, true) + 1e-6) over('punch', Tools.loadOf(punch, true));
+    if (+M.maxTpm > 0 && tpm > +M.maxTpm + 1e-6) over('machine', +M.maxTpm);
+    // a wider V needs less force: name the smallest one that stays inside every limit
+    if (out.length && die && die.kind === 'v') {
+      const alt = Model.availTools(D.part).Dz.filter(d => d.kind === 'v' && d.V > die.V).sort((a, b) => a.V - b.V)
+        .find(d => { const q = tpmIn(D, d.V); return q <= Tools.loadOf(d, false) && q <= Tools.loadOf(punch, true) && (!(+M.maxTpm > 0) || q <= +M.maxTpm); });
+      if (alt) out.forEach(o => { o.s = alt.name; });
+    }
+    return out;
   }
   function addHit(res, code, e) {
     res.ok = false;
@@ -402,7 +420,7 @@ const Planner = (() => {
   function reasonOf(r, skipShort) {
     const c = r.issues.map(i => i.code).filter(x => !(skipShort && x === 'flangeShort'));
     if (c.some(x => /^hit/.test(x))) return 'hit';
-    for (const k of ['gaugeFar', 'punchNoFit', 'overForce', 'flangeShort']) if (c.includes(k)) return k;
+    for (const k of ['gaugeFar', 'punchNoFit', 'overForce', 'overLoad', 'flangeShort']) if (c.includes(k)) return k;
     return r.ok || skipShort ? null : 'bad';
   }
   function toolOptions(D, st) {

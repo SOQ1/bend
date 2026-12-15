@@ -911,11 +911,11 @@ const I18N = {
     holesW: '{n} hole(s)/cutout(s) found and added', diagW: 'Diagonal bend lines are not supported and were skipped', secW: 'Some bend lines are on a flange of a flange (not supported) and were skipped',
     noOutline: 'No outline found in this DXF', noBends: 'No bend lines found. Pick the layer that holds the bend lines.', doImport: 'Use this part', dxfThick: 'Thickness (DXF has none)',
     importedOk: 'Imported — check dimensions', dxfErr: 'Could not read DXF', srcNote: 'note', srcLayer: 'layer', srcDefault: 'default — check!',
-    newPart: 'New part', sure: 'Discard current part?', mm: 'mm', t: 't',
+    newPart: 'New part', sure: 'Discard current part?', mm: 'mm', t: 't', m1: 'm',
     speed: 'Speed', fixFirst: 'Fix the red items first',
     e_angleRange: 'Angle must be 1–179°', e_thick: 'Enter a thickness above 0', e_lenMissing: 'Enter a length', e_tooShort: 'Too short for this bend (flat part {v} mm)', e_baseMissing: 'Enter base size', e_baseSmall: 'Base is too small for these bends', e_widthSmall: 'Flange width is too small',
     w_radiusSub: 'Closest radius tool used', w_noTool: 'No suitable tool in library', w_shortFlange: 'Flange shorter than die allows (min ≈0.72·V)',
-    i_gaugeFar: 'Backgauge out of range ({v} mm)', i_flangeShort: 'Flange may fall into die (X={v} mm)', i_punchShort: 'Punch {v} mm shorter than bend {L} mm', i_bedLong: 'Bend {v} mm is longer than the {m} mm machine', i_punchNoFit: 'Punch does not fit between flanges (space {v} mm)',
+    i_gaugeFar: 'Backgauge out of range ({v} mm)', i_flangeShort: 'Flange may fall into die (X={v} mm)', i_punchShort: 'Punch {v} mm shorter than bend {L} mm', i_overLoad: 'Load {v} t/m is over the {w} rating of {m} t/m{s}', lw_die: 'die', lw_punch: 'punch', lw_machine: 'machine', tryDie: ' — use {s}', mMaxTpm: 'Max load t/m', tLoad: 'Rated load t/m', why_overLoad: 'over t/m rating', i_bedLong: 'Bend {v} mm is longer than the {m} mm machine', i_punchNoFit: 'Punch does not fit between flanges (space {v} mm)',
     i_hitPunch: 'Part hits the punch', i_hitRam: 'Part hits the ram / clamp', i_hitDie: 'Part hits the die', i_hitTable: 'Part hits the lower table', i_overForce: 'Force {v} t exceeds machine',
     tplL: 'L angle', tplU: 'U channel', tplZ: 'Z profile', tplHat: 'Hat', tplC: 'C + returns', tplTray: 'Tray', tplBox: 'Box + returns', tplHem: 'Hem trim',
     segs: 'segments', horn: 'horn', lenShort: 'L', total: 'Total',
@@ -1049,11 +1049,11 @@ const I18N = {
     holesW: '{n} нүх/зүсэлт олдож нэмэгдлээ', diagW: 'Ташуу нугалах шугам дэмжихгүй, алгассан', secW: 'Зарим шугам нугалаан дээрх нугалаа тул алгассан',
     noOutline: 'DXF-д контур олдсонгүй', noBends: 'Нугалах шугам олдсонгүй. Давхаргаа сонго.', doImport: 'Энэ эдийг ашиглах', dxfThick: 'Зузаан (DXF-д байхгүй)',
     importedOk: 'Оруулсан — хэмжээг шалга', dxfErr: 'DXF уншиж чадсангүй', srcNote: 'тэмдэглэл', srcLayer: 'давхарга', srcDefault: 'анхдагч — шалга!',
-    newPart: 'Шинэ эд', sure: 'Одоогийн эдийг устгах уу?', mm: 'мм', t: 'т',
+    newPart: 'Шинэ эд', sure: 'Одоогийн эдийг устгах уу?', m1: 'м', mm: 'мм', t: 'т',
     speed: 'Хурд', fixFirst: 'Эхлээд улаан алдааг засна уу',
     e_angleRange: 'Өнцөг 1–179° байх ёстой', e_thick: '0-ээс их зузаан оруул', e_lenMissing: 'Урт оруул', e_tooShort: 'Энэ нугалаанд хэт богино (хавтгай {v} мм)', e_baseMissing: 'Суурийн хэмжээ оруул', e_baseSmall: 'Суурь хэт жижиг', e_widthSmall: 'Нугалааны өргөн хэт бага',
     w_radiusSub: 'Ойрын радиус хутга сонгосон', w_noTool: 'Тохирох хутга алга', w_shortFlange: 'Нугалаа доод хутганд хэт богино (≈0.72·V)',
-    i_gaugeFar: 'Арын зогсоол хүрэхгүй ({v} мм)', i_flangeShort: 'Нугалаа V-д унаж магадгүй (X={v} мм)', i_punchShort: 'Хутга {v} мм < нугалаа {L} мм', i_bedLong: 'Нугалаа {v} мм машинаас ({m} мм) урт', i_punchNoFit: 'Хутга ханануудын хооронд багтахгүй ({v} мм)',
+    i_gaugeFar: 'Арын зогсоол хүрэхгүй ({v} мм)', i_flangeShort: 'Нугалаа V-д унаж магадгүй (X={v} мм)', i_punchShort: 'Хутга {v} мм < нугалаа {L} мм', i_overLoad: 'Ачаалал {v} т/м нь {w}-ийн {m} т/м-ээс их{s}', lw_die: 'доод хутга', lw_punch: 'дээд хутга', lw_machine: 'машин', tryDie: ' — {s} ашигла', mMaxTpm: 'Дээд ачаалал т/м', tLoad: 'Зөвшөөрөх ачаалал т/м', why_overLoad: 'т/м хэтэрнэ', i_bedLong: 'Нугалаа {v} мм машинаас ({m} мм) урт', i_punchNoFit: 'Хутга ханануудын хооронд багтахгүй ({v} мм)',
     i_hitPunch: 'Эд дээд хутгад тулна', i_hitRam: 'Эд дээд биед тулна', i_hitDie: 'Эд доод хутгад тулна', i_hitTable: 'Эд доод ширээнд тулна', i_overForce: 'Хүч {v} т машинаас их',
     tplL: 'L өнцөг', tplU: 'U суваг', tplZ: 'Z профиль', tplHat: 'Малгай', tplC: 'C + буцаалт', tplTray: 'Тавиур', tplBox: 'Хайрцаг', tplHem: 'Дугтуйтай',
     segs: 'хэсэг', horn: 'эвэр', lenShort: 'L', total: 'Нийт',
@@ -1073,29 +1073,29 @@ function T(k, vars) {
 const Tools = (() => {
   const SEG_DEFAULT = '835*4, 300, 200, 100H, 100H, 50, 40, 20, 15, 10';
   const DEFAULT_LIB = {
-    version: 7,
-    machine: { name: 'LEK NCP175-40', tonnage: 175, length: 4000, bgMax: 600, bgMin: 5, clampW: 70, beamW: 60, holderW: 80, rMax: 150, fingerH: 30 },
+    version: 8,
+    machine: { name: 'LEK NCP175-40', tonnage: 175, length: 4000, bgMax: 600, bgMin: 5, clampW: 70, beamW: 60, holderW: 80, rMax: 150, fingerH: 30, maxTpm: 88 }, // maxTpm: rule of thumb, full tonnage spread over at least half the bed (check the LEK manual)
     punches: [
-      { id: 'gn30', name: 'Gooseneck R3.0', kind: 'gooseneck', tipR: 3.0, tipAngle: 86, height: 65, segs: SEG_DEFAULT, on: true },
-      { id: 'gn05', name: 'Gooseneck R0.5', kind: 'gooseneck', tipR: 0.5, tipAngle: 86, height: 65, segs: SEG_DEFAULT, on: true },
-      { id: 'gn02', name: 'Gooseneck R0.2', kind: 'gooseneck', tipR: 0.2, tipAngle: 86, height: 65, segs: SEG_DEFAULT, on: true },
-      { id: 'acute', name: 'Acute punch 30°', kind: 'acute', tipR: 0.2, tipAngle: 30, height: 65, segs: SEG_DEFAULT, on: true },
-      { id: 'hem', name: 'Hemming punch (flat)', kind: 'hem', tipR: 0, tipAngle: 180, height: 65, segs: SEG_DEFAULT, on: true },
-      { id: 'r20', name: 'Radius punch R20', kind: 'radius', tipR: 20, tipAngle: 180, height: 65, segs: SEG_DEFAULT, on: true },
-      { id: 'r25', name: 'Radius punch R25', kind: 'radius', tipR: 25, tipAngle: 180, height: 65, segs: SEG_DEFAULT, on: true },
-      { id: 'off', name: 'Offset punch (joggle)', kind: 'offset', tipR: 0, tipAngle: 180, height: 65, maxH: 10, segs: SEG_DEFAULT, on: true },
+      { id: 'gn30', name: 'Gooseneck R3.0', kind: 'gooseneck', tipR: 3.0, tipAngle: 86, height: 65, maxLoad: 50, segs: SEG_DEFAULT, on: true },
+      { id: 'gn05', name: 'Gooseneck R0.5', kind: 'gooseneck', tipR: 0.5, tipAngle: 86, height: 65, maxLoad: 50, segs: SEG_DEFAULT, on: true },
+      { id: 'gn02', name: 'Gooseneck R0.2', kind: 'gooseneck', tipR: 0.2, tipAngle: 86, height: 65, maxLoad: 40, segs: SEG_DEFAULT, on: true },
+      { id: 'acute', name: 'Acute punch 30°', kind: 'acute', tipR: 0.2, tipAngle: 30, height: 65, maxLoad: 30, segs: SEG_DEFAULT, on: true },
+      { id: 'hem', name: 'Hemming punch (flat)', kind: 'hem', tipR: 0, tipAngle: 180, height: 65, maxLoad: 100, segs: SEG_DEFAULT, on: true },
+      { id: 'r20', name: 'Radius punch R20', kind: 'radius', tipR: 20, tipAngle: 180, height: 65, maxLoad: 100, segs: SEG_DEFAULT, on: true },
+      { id: 'r25', name: 'Radius punch R25', kind: 'radius', tipR: 25, tipAngle: 180, height: 65, maxLoad: 100, segs: SEG_DEFAULT, on: true },
+      { id: 'off', name: 'Offset punch (joggle)', kind: 'offset', tipR: 0, tipAngle: 180, height: 65, maxH: 10, maxLoad: 60, segs: SEG_DEFAULT, on: true },
     ],
     dies: [
-      { id: 'v3', name: 'V3', kind: 'v', V: 3, angle: 86, height: 25, width: 15, segs: SEG_DEFAULT, on: true },
-      { id: 'v8', name: 'V8', kind: 'v', V: 8, angle: 86, height: 30, width: 22, segs: SEG_DEFAULT, on: true },
-      { id: 'v32', name: 'V32', kind: 'v', V: 32, angle: 86, height: 45, width: 52, segs: SEG_DEFAULT, on: true },
-      { id: 'v40', name: 'V40', kind: 'v', V: 40, angle: 86, height: 50, width: 64, segs: SEG_DEFAULT, on: true },
-      { id: 'v48', name: 'V48', kind: 'v', V: 48, angle: 86, height: 55, width: 76, segs: SEG_DEFAULT, on: true },
-      { id: 'v50', name: 'V50', kind: 'v', V: 50, angle: 86, height: 55, width: 80, segs: SEG_DEFAULT, on: true },
-      { id: 'v60', name: 'V60', kind: 'v', V: 60, angle: 86, height: 60, width: 96, segs: SEG_DEFAULT, on: true },
-      { id: 'r20d', name: 'Radius die R20', kind: 'radius', V: 58, angle: 88, height: 60, width: 90, forPunch: 'r20', segs: SEG_DEFAULT, on: true },
-      { id: 'r25d', name: 'Radius die R25', kind: 'radius', V: 70, angle: 88, height: 60, width: 100, forPunch: 'r25', segs: SEG_DEFAULT, on: true },
-      { id: 'offd', name: 'Offset die (joggle)', kind: 'offset', V: 10, angle: 90, height: 50, width: 60, forPunch: 'off', segs: SEG_DEFAULT, on: true },
+      { id: 'v3', name: 'V3', kind: 'v', V: 3, angle: 86, height: 25, width: 15, maxLoad: 20, segs: SEG_DEFAULT, on: true },
+      { id: 'v8', name: 'V8', kind: 'v', V: 8, angle: 86, height: 30, width: 22, maxLoad: 40, segs: SEG_DEFAULT, on: true },
+      { id: 'v32', name: 'V32', kind: 'v', V: 32, angle: 86, height: 45, width: 52, maxLoad: 100, segs: SEG_DEFAULT, on: true },
+      { id: 'v40', name: 'V40', kind: 'v', V: 40, angle: 86, height: 50, width: 64, maxLoad: 100, segs: SEG_DEFAULT, on: true },
+      { id: 'v48', name: 'V48', kind: 'v', V: 48, angle: 86, height: 55, width: 76, maxLoad: 100, segs: SEG_DEFAULT, on: true },
+      { id: 'v50', name: 'V50', kind: 'v', V: 50, angle: 86, height: 55, width: 80, maxLoad: 100, segs: SEG_DEFAULT, on: true },
+      { id: 'v60', name: 'V60', kind: 'v', V: 60, angle: 86, height: 60, width: 96, maxLoad: 100, segs: SEG_DEFAULT, on: true },
+      { id: 'r20d', name: 'Radius die R20', kind: 'radius', V: 58, angle: 88, height: 60, width: 90, forPunch: 'r20', maxLoad: 80, segs: SEG_DEFAULT, on: true },
+      { id: 'r25d', name: 'Radius die R25', kind: 'radius', V: 70, angle: 88, height: 60, width: 100, forPunch: 'r25', maxLoad: 80, segs: SEG_DEFAULT, on: true },
+      { id: 'offd', name: 'Offset die (joggle)', kind: 'offset', V: 10, angle: 90, height: 50, width: 60, forPunch: 'off', maxLoad: 60, segs: SEG_DEFAULT, on: true },
     ],
     materials: {
       steel: { uts: 400, air: 0.16, rho: 7.85, sb: 1.5 },
@@ -1106,6 +1106,15 @@ const Tools = (() => {
     prefs: { kOverride: null, punchPref: 'auto', diePref: 'auto', tLoad: 5, tPos: 2, tStroke: 3, tFlip: 4, tTurn: 3, tUnload: 3, tSetup: 240, tWalk: 3, cncYMode: 'depth', cncY0: 0, cncH0: 115, cncSpeed: 10, cncMute: 5, cncOpen: 50, cncXoff: 0 },
   };
 
+  // rated load in tonnes per metre. Estimates by tool type until the catalog / die marking value is entered.
+  function defLoad(x, isPunch) {
+    const d = (DEFAULT_LIB[isPunch ? 'punches' : 'dies']).find(y => y.id === x.id);
+    if (d && d.maxLoad) return d.maxLoad;
+    if (isPunch) return { gooseneck: 50, acute: 30, hem: 100, radius: 100, offset: 60 }[x.kind] || 50;
+    if (x.kind === 'v') return x.V < 6 ? 20 : x.V < 12 ? 40 : x.V < 24 ? 70 : 100;
+    return x.kind === 'radius' ? 80 : 60;
+  }
+  const loadOf = (x, isPunch) => +x.maxLoad > 0 ? +x.maxLoad : defLoad(x, isPunch);
   // bring an older saved library up to the current version (keeps the user's edits); null if unusable
   function migrate(s) {
     if (!s || !Array.isArray(s.punches) || !Array.isArray(s.dies)) return null;
@@ -1130,6 +1139,10 @@ const Tools = (() => {
         s.dies.splice(i < 0 ? 0 : i + 1, 0, JSON.parse(JSON.stringify(DEFAULT_LIB.dies.find(d => d.id === 'v8'))));
       }
       s.version = 7;
+    }
+    if (s.version === 7) { // v8 added rated loads per metre (die, punch, machine)
+      for (const k of ['punches', 'dies']) for (const x of s[k]) if (x.maxLoad == null) x.maxLoad = defLoad(x, k === 'punches');
+      s.version = 8;
     }
     if (s.version !== DEFAULT_LIB.version) return null;
     // always fill settings added later (keeps the user's values)
@@ -1262,7 +1275,7 @@ const Tools = (() => {
   const punches = () => lib.punches.filter(p => p.on);
   const dies = () => lib.dies.filter(d => d.on);
   const byId = id => lib.punches.find(p => p.id === id) || lib.dies.find(d => d.id === id);
-  return { get lib() { return lib; }, get cal() { return cal; }, setCal, addCal, delCal, calFor, gooseDims, save, reset, setLib, migrate, parseSegs, punchShape, dieShape, machineBoxes, mat, punches, dies, byId, DEFAULT_LIB };
+  return { loadOf, defLoad, get lib() { return lib; }, get cal() { return cal; }, setCal, addCal, delCal, calFor, gooseDims, save, reset, setLib, migrate, parseSegs, punchShape, dieShape, machineBoxes, mat, punches, dies, byId, DEFAULT_LIB };
 })();
 
 </script>
@@ -1338,6 +1351,11 @@ const Model = (() => {
   // ------- tool choice per bend -------
   function chooseTooling(part, fl, flatHint, bid) {
     const t = part.t, mat = Tools.mat(part.material), pref = toolPref(part, bid);
+    // force per metre in this die over the die's, the punch's or the machine's rating
+    const overLoaded = (d, p) => {
+      const q = 68 * t * t / d.V * (mat.uts / 450), mt = +Tools.lib.machine.maxTpm;
+      return q > Tools.loadOf(d, false) || (p && q > Tools.loadOf(p, true)) || (mt > 0 && q > mt);
+    };
     const { P, Dz } = availTools(part);
     if (fl.type === 'radius') {
       const rp = P.filter(p => p.kind === 'radius');
@@ -1359,6 +1377,7 @@ const Model = (() => {
         let s = Math.abs(Math.log(x.d.V / (8 * t)));
         if (x.d.V < 4 * t) s += 0.5; if (x.d.V < 2.5 * t) s += 6;
         if (flatHint && flatHint < 0.72 * x.d.V) s += 4;
+        if (overLoaded(x.d, x.p)) s += 8;
         s += Math.abs(Math.log(Math.max(x.p.tipR, 0.3) / t)) * 0.5;
         if (x.p.kind === 'gooseneck' && x.p.tipR > Math.max(0.25 * x.d.V, 0.25)) s += 5;
         if (s < bs) { bs = s; pick = x; }
@@ -1376,6 +1395,7 @@ const Model = (() => {
       let s = Math.abs(Math.log(d.V / (8 * t)));
       if (d.V < 4 * t) s += 0.5; if (d.V < 2.5 * t) s += 6;
       if (flatHint && flatHint < 0.72 * d.V) s += 4;
+      if (overLoaded(d, null)) s += 8;
       if (s < best) { best = s; die = d; }
     }
     if (!die) return { punch: P[0], die: Dz[0], r: t, warn: 'noTool' };
@@ -2194,14 +2214,32 @@ const Planner = (() => {
     if (op.kind === 'close') tpm = 56.7 * t * mat.uts / 450;
     if (jog) tpm = 25 * t * mat.uts / 450;
     if (b.type === 'radius') tpm *= 1.3;
-    res.force = tpm * Lm;
+    res.force = tpm * Lm; res.tpm = tpm;
     if (res.force > M.tonnage) { res.ok = false; res.issues.push({ code: 'overForce', v: G.r1(res.force) }); }
+    // load per metre: a short heavy bend can break a small die, the punch or overload the middle of the beam
+    // far below the total tonnage. (Hem flattening bears on the flat top of the die, so the V rating does not apply.)
+    for (const issue of loadIssues(D, tpm, punch, op.kind === 'close' ? null : die)) { res.ok = false; res.issues.push(issue); }
     // cost
     res.cost += place === 'front' ? 2 : 0;
     res.cost += (res.gauge || 0) / 400;
     res.cost += res.issues.filter(i => i.code === 'punchShort' || i.code === 'flangeShort').length * 6;
     if (punch !== b.tool.punch) res.cost += 3;
     return res;
+  }
+  // force per metre for this sheet in a V die (t/m), the formula used above
+  const tpmIn = (D, V) => 68 * D.t * D.t / V * (Tools.mat(D.part.material).uts / 450);
+  function loadIssues(D, tpm, punch, die) {
+    const out = [], M = Tools.lib.machine, over = (w, lim) => out.push({ code: 'overLoad', v: G.r1(tpm), m: G.r1(lim), w });
+    if (die && tpm > Tools.loadOf(die, false) + 1e-6) over('die', Tools.loadOf(die, false));
+    if (tpm > Tools.loadOf(punch, true) + 1e-6) over('punch', Tools.loadOf(punch, true));
+    if (+M.maxTpm > 0 && tpm > +M.maxTpm + 1e-6) over('machine', +M.maxTpm);
+    // a wider V needs less force: name the smallest one that stays inside every limit
+    if (out.length && die && die.kind === 'v') {
+      const alt = Model.availTools(D.part).Dz.filter(d => d.kind === 'v' && d.V > die.V).sort((a, b) => a.V - b.V)
+        .find(d => { const q = tpmIn(D, d.V); return q <= Tools.loadOf(d, false) && q <= Tools.loadOf(punch, true) && (!(+M.maxTpm > 0) || q <= +M.maxTpm); });
+      if (alt) out.forEach(o => { o.s = alt.name; });
+    }
+    return out;
   }
   function addHit(res, code, e) {
     res.ok = false;
@@ -2323,7 +2361,7 @@ const Planner = (() => {
   function reasonOf(r, skipShort) {
     const c = r.issues.map(i => i.code).filter(x => !(skipShort && x === 'flangeShort'));
     if (c.some(x => /^hit/.test(x))) return 'hit';
-    for (const k of ['gaugeFar', 'punchNoFit', 'overForce', 'flangeShort']) if (c.includes(k)) return k;
+    for (const k of ['gaugeFar', 'punchNoFit', 'overForce', 'overLoad', 'flangeShort']) if (c.includes(k)) return k;
     return r.ok || skipShort ? null : 'bad';
   }
   function toolOptions(D, st) {
@@ -4344,7 +4382,10 @@ Rules:
     const lab = k === 'pre' ? T('preOp') : k === 'close' ? (b.hem && b.hem !== 'closed' ? T('hs_' + b.hem) + ' · ' + T('closeOp') : T('closeOp')) : k === 'jog' ? T('jogOp') : b.type === 'joggle' ? T('jogBend') : T('bendOp');
     return `${lab} · ${T('e' + b.edge)} ${b.fi + 1}`;
   }
-  function issueText(i) { return T('i_' + i.code, i); }
+  function issueText(i) {
+    if (i.code === 'overLoad') return T('i_overLoad', Object.assign({}, i, { w: T('lw_' + i.w), s: i.s ? T('tryDie', { s: i.s }) : '' }));
+    return T('i_' + i.code, i);
+  }
   function segText(fit) {
     if (!fit || !fit.parts.length) return f1(fit ? fit.sum : 0) + ' ' + T('mm');
     const c = {}; fit.parts.forEach(p => { const k = p.len + (p.horn ? 'H' : ''); c[k] = (c[k] || 0) + 1; });
@@ -4472,7 +4513,7 @@ Rules:
         ${st.station != null && st.station >= 0 ? `<div class="tile wide st-tile"><small>${T('station')}</small><b>${st.station + 1}</b><i>${stationPos(st.station)}</i></div>` : ''}
         <div class="tile"><small>${T('punch')}</small><b>${esc(st.punch.name)}</b><i>${esc(segText(st.punchSegs))}</i></div>
         <div class="tile"><small>${T('die')}</small><b>${esc(st.die.name)}</b><i>${esc(segText(st.dieSegs))}</i></div>
-        <div class="tile"><small>${T('force')}</small><b>${f1(st.force)} ${T('t')}</b><i>/ ${Tools.lib.machine.tonnage} ${T('t')}</i></div>
+        <div class="tile"><small>${T('force')}</small><b>${f1(st.force)} ${T('t')}</b><i>/ ${Tools.lib.machine.tonnage} ${T('t')}${st.tpm ? ` · ${f1(st.tpm)} ${T('t')}/${T('m1')}` : ''}</i></div>
         <div class="tile"><small>${T('handling')}</small><b style="font-size:15px">${esc(hand.join(', '))}</b>${S.part.film !== 'none' ? `<i>${filmInside ? T('filmUp') : T('filmDown')}</i>` : ''}</div>
         ${sb ? `<div class="tile wide"><i>${sbText(incl, sbi)}</i></div>` : ''}
       </div>
@@ -5349,6 +5390,7 @@ Rules:
     const punchRows = L.punches.map((p, i) => { const g = Tools.gooseDims(p); return `<div class="tool-row"><div class="tr-h"><b>${esc(p.name)}</b><label><input type="checkbox" data-lc="punches.${i}.on" ${p.on ? 'checked' : ''}> ${T('tOn')}</label></div>
       <div class="tool-pv"><canvas data-pv="p${i}"></canvas><div>
       <div class="row3"><label>${T('tHeight')}${inp(`punches.${i}.height`, p.height)}</label><label>${T('tTipR')}${inp(`punches.${i}.tipR`, p.tipR)}</label><label>${T('tAngle')}${inp(`punches.${i}.tipAngle`, p.tipAngle)}</label></div>
+      <div class="row3"><label>${T('tLoad')}${inp(`punches.${i}.maxLoad`, Tools.loadOf(p, true))}</label></div>
       ${p.kind === 'offset' ? `<div class="row3"><label>${T('offMaxH')}${inp(`punches.${i}.maxH`, p.maxH)}</label></div>` : ''}
       ${p.kind === 'gooseneck' ? `<div class="row3"><label>${T('tBodyW')}${inp(`punches.${i}.bodyW`, g.bodyW)}</label><label>${T('tThroat')}${inp(`punches.${i}.throat`, g.throat)}</label><label>${T('tThrZ')}<span class="pair">${inp(`punches.${i}.throatZ0`, g.throatZ0)}${inp(`punches.${i}.throatZ1`, g.throatZ1)}</span></label></div>` : ''}
       </div></div>
@@ -5356,14 +5398,14 @@ Rules:
     const dieRows = L.dies.map((d, i) => `<div class="tool-row"><div class="tr-h"><b>${esc(d.name)}</b><label><input type="checkbox" data-lc="dies.${i}.on" ${d.on ? 'checked' : ''}> ${T('tOn')}</label></div>
       <div class="tool-pv"><canvas data-pv="d${i}"></canvas><div>
       <div class="row3"><label>${T('tV')}${inp(`dies.${i}.V`, d.V)}</label><label>${T('tAngle')}${inp(`dies.${i}.angle`, d.angle)}</label><label>${T('tHeight')}${inp(`dies.${i}.height`, d.height)}</label></div>
-      <div class="row3"><label>${T('tWidth')}${inp(`dies.${i}.width`, d.width)}</label></div>
+      <div class="row3"><label>${T('tWidth')}${inp(`dies.${i}.width`, d.width)}</label><label>${T('tLoad')}${inp(`dies.${i}.maxLoad`, Tools.loadOf(d, false))}</label></div>
       </div></div>
       <label>${T('tSegs')}${inp(`dies.${i}.segs`, d.segs, 1)}</label></div>`).join('');
     const sel = (path, cur, opts) => `<select class="txt" data-ls="${path}" style="width:100%;height:44px;border-radius:10px">${opts.map(([v, l]) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
     openSheet(T('tools'), `
       <div class="tool-row"><div class="tr-h"><b>${T('mName')}: ${esc(m.name)}</b></div>
         <div class="row3"><label>${T('mTon')}${inp('machine.tonnage', m.tonnage)}</label><label>${T('mLen')}${inp('machine.length', m.length)}</label><label>${T('mBg')}${inp('machine.bgMax', m.bgMax)}</label></div>
-        <div class="row3"><label>${T('mRmax')}${inp('machine.rMax', m.rMax)}</label><label>${T('mFingerH')}${inp('machine.fingerH', m.fingerH)}</label></div>
+        <div class="row3"><label>${T('mRmax')}${inp('machine.rMax', m.rMax)}</label><label>${T('mFingerH')}${inp('machine.fingerH', m.fingerH)}</label><label>${T('mMaxTpm')}${inp('machine.maxTpm', m.maxTpm)}</label></div>
         <p class="hint">${T('toolDataHint')}</p></div>
       <div class="tool-row"><div class="tr-h"><b>⏱ ${T('timesTitle')}</b></div>
         <div class="row3"><label>${T('tmLoad')}${inp('prefs.tLoad', L.prefs.tLoad)}</label><label>${T('tmPos')}${inp('prefs.tPos', L.prefs.tPos)}</label><label>${T('tmStroke')}${inp('prefs.tStroke', L.prefs.tStroke)}</label></div>
@@ -5614,29 +5656,29 @@ const G = (() => {
 const Tools = (() => {
   const SEG_DEFAULT = '835*4, 300, 200, 100H, 100H, 50, 40, 20, 15, 10';
   const DEFAULT_LIB = {
-    version: 7,
-    machine: { name: 'LEK NCP175-40', tonnage: 175, length: 4000, bgMax: 600, bgMin: 5, clampW: 70, beamW: 60, holderW: 80, rMax: 150, fingerH: 30 },
+    version: 8,
+    machine: { name: 'LEK NCP175-40', tonnage: 175, length: 4000, bgMax: 600, bgMin: 5, clampW: 70, beamW: 60, holderW: 80, rMax: 150, fingerH: 30, maxTpm: 88 }, // maxTpm: rule of thumb, full tonnage spread over at least half the bed (check the LEK manual)
     punches: [
-      { id: 'gn30', name: 'Gooseneck R3.0', kind: 'gooseneck', tipR: 3.0, tipAngle: 86, height: 65, segs: SEG_DEFAULT, on: true },
-      { id: 'gn05', name: 'Gooseneck R0.5', kind: 'gooseneck', tipR: 0.5, tipAngle: 86, height: 65, segs: SEG_DEFAULT, on: true },
-      { id: 'gn02', name: 'Gooseneck R0.2', kind: 'gooseneck', tipR: 0.2, tipAngle: 86, height: 65, segs: SEG_DEFAULT, on: true },
-      { id: 'acute', name: 'Acute punch 30°', kind: 'acute', tipR: 0.2, tipAngle: 30, height: 65, segs: SEG_DEFAULT, on: true },
-      { id: 'hem', name: 'Hemming punch (flat)', kind: 'hem', tipR: 0, tipAngle: 180, height: 65, segs: SEG_DEFAULT, on: true },
-      { id: 'r20', name: 'Radius punch R20', kind: 'radius', tipR: 20, tipAngle: 180, height: 65, segs: SEG_DEFAULT, on: true },
-      { id: 'r25', name: 'Radius punch R25', kind: 'radius', tipR: 25, tipAngle: 180, height: 65, segs: SEG_DEFAULT, on: true },
-      { id: 'off', name: 'Offset punch (joggle)', kind: 'offset', tipR: 0, tipAngle: 180, height: 65, maxH: 10, segs: SEG_DEFAULT, on: true },
+      { id: 'gn30', name: 'Gooseneck R3.0', kind: 'gooseneck', tipR: 3.0, tipAngle: 86, height: 65, maxLoad: 50, segs: SEG_DEFAULT, on: true },
+      { id: 'gn05', name: 'Gooseneck R0.5', kind: 'gooseneck', tipR: 0.5, tipAngle: 86, height: 65, maxLoad: 50, segs: SEG_DEFAULT, on: true },
+      { id: 'gn02', name: 'Gooseneck R0.2', kind: 'gooseneck', tipR: 0.2, tipAngle: 86, height: 65, maxLoad: 40, segs: SEG_DEFAULT, on: true },
+      { id: 'acute', name: 'Acute punch 30°', kind: 'acute', tipR: 0.2, tipAngle: 30, height: 65, maxLoad: 30, segs: SEG_DEFAULT, on: true },
+      { id: 'hem', name: 'Hemming punch (flat)', kind: 'hem', tipR: 0, tipAngle: 180, height: 65, maxLoad: 100, segs: SEG_DEFAULT, on: true },
+      { id: 'r20', name: 'Radius punch R20', kind: 'radius', tipR: 20, tipAngle: 180, height: 65, maxLoad: 100, segs: SEG_DEFAULT, on: true },
+      { id: 'r25', name: 'Radius punch R25', kind: 'radius', tipR: 25, tipAngle: 180, height: 65, maxLoad: 100, segs: SEG_DEFAULT, on: true },
+      { id: 'off', name: 'Offset punch (joggle)', kind: 'offset', tipR: 0, tipAngle: 180, height: 65, maxH: 10, maxLoad: 60, segs: SEG_DEFAULT, on: true },
     ],
     dies: [
-      { id: 'v3', name: 'V3', kind: 'v', V: 3, angle: 86, height: 25, width: 15, segs: SEG_DEFAULT, on: true },
-      { id: 'v8', name: 'V8', kind: 'v', V: 8, angle: 86, height: 30, width: 22, segs: SEG_DEFAULT, on: true },
-      { id: 'v32', name: 'V32', kind: 'v', V: 32, angle: 86, height: 45, width: 52, segs: SEG_DEFAULT, on: true },
-      { id: 'v40', name: 'V40', kind: 'v', V: 40, angle: 86, height: 50, width: 64, segs: SEG_DEFAULT, on: true },
-      { id: 'v48', name: 'V48', kind: 'v', V: 48, angle: 86, height: 55, width: 76, segs: SEG_DEFAULT, on: true },
-      { id: 'v50', name: 'V50', kind: 'v', V: 50, angle: 86, height: 55, width: 80, segs: SEG_DEFAULT, on: true },
-      { id: 'v60', name: 'V60', kind: 'v', V: 60, angle: 86, height: 60, width: 96, segs: SEG_DEFAULT, on: true },
-      { id: 'r20d', name: 'Radius die R20', kind: 'radius', V: 58, angle: 88, height: 60, width: 90, forPunch: 'r20', segs: SEG_DEFAULT, on: true },
-      { id: 'r25d', name: 'Radius die R25', kind: 'radius', V: 70, angle: 88, height: 60, width: 100, forPunch: 'r25', segs: SEG_DEFAULT, on: true },
-      { id: 'offd', name: 'Offset die (joggle)', kind: 'offset', V: 10, angle: 90, height: 50, width: 60, forPunch: 'off', segs: SEG_DEFAULT, on: true },
+      { id: 'v3', name: 'V3', kind: 'v', V: 3, angle: 86, height: 25, width: 15, maxLoad: 20, segs: SEG_DEFAULT, on: true },
+      { id: 'v8', name: 'V8', kind: 'v', V: 8, angle: 86, height: 30, width: 22, maxLoad: 40, segs: SEG_DEFAULT, on: true },
+      { id: 'v32', name: 'V32', kind: 'v', V: 32, angle: 86, height: 45, width: 52, maxLoad: 100, segs: SEG_DEFAULT, on: true },
+      { id: 'v40', name: 'V40', kind: 'v', V: 40, angle: 86, height: 50, width: 64, maxLoad: 100, segs: SEG_DEFAULT, on: true },
+      { id: 'v48', name: 'V48', kind: 'v', V: 48, angle: 86, height: 55, width: 76, maxLoad: 100, segs: SEG_DEFAULT, on: true },
+      { id: 'v50', name: 'V50', kind: 'v', V: 50, angle: 86, height: 55, width: 80, maxLoad: 100, segs: SEG_DEFAULT, on: true },
+      { id: 'v60', name: 'V60', kind: 'v', V: 60, angle: 86, height: 60, width: 96, maxLoad: 100, segs: SEG_DEFAULT, on: true },
+      { id: 'r20d', name: 'Radius die R20', kind: 'radius', V: 58, angle: 88, height: 60, width: 90, forPunch: 'r20', maxLoad: 80, segs: SEG_DEFAULT, on: true },
+      { id: 'r25d', name: 'Radius die R25', kind: 'radius', V: 70, angle: 88, height: 60, width: 100, forPunch: 'r25', maxLoad: 80, segs: SEG_DEFAULT, on: true },
+      { id: 'offd', name: 'Offset die (joggle)', kind: 'offset', V: 10, angle: 90, height: 50, width: 60, forPunch: 'off', maxLoad: 60, segs: SEG_DEFAULT, on: true },
     ],
     materials: {
       steel: { uts: 400, air: 0.16, rho: 7.85, sb: 1.5 },
@@ -5647,6 +5689,15 @@ const Tools = (() => {
     prefs: { kOverride: null, punchPref: 'auto', diePref: 'auto', tLoad: 5, tPos: 2, tStroke: 3, tFlip: 4, tTurn: 3, tUnload: 3, tSetup: 240, tWalk: 3, cncYMode: 'depth', cncY0: 0, cncH0: 115, cncSpeed: 10, cncMute: 5, cncOpen: 50, cncXoff: 0 },
   };
 
+  // rated load in tonnes per metre. Estimates by tool type until the catalog / die marking value is entered.
+  function defLoad(x, isPunch) {
+    const d = (DEFAULT_LIB[isPunch ? 'punches' : 'dies']).find(y => y.id === x.id);
+    if (d && d.maxLoad) return d.maxLoad;
+    if (isPunch) return { gooseneck: 50, acute: 30, hem: 100, radius: 100, offset: 60 }[x.kind] || 50;
+    if (x.kind === 'v') return x.V < 6 ? 20 : x.V < 12 ? 40 : x.V < 24 ? 70 : 100;
+    return x.kind === 'radius' ? 80 : 60;
+  }
+  const loadOf = (x, isPunch) => +x.maxLoad > 0 ? +x.maxLoad : defLoad(x, isPunch);
   // bring an older saved library up to the current version (keeps the user's edits); null if unusable
   function migrate(s) {
     if (!s || !Array.isArray(s.punches) || !Array.isArray(s.dies)) return null;
@@ -5671,6 +5722,10 @@ const Tools = (() => {
         s.dies.splice(i < 0 ? 0 : i + 1, 0, JSON.parse(JSON.stringify(DEFAULT_LIB.dies.find(d => d.id === 'v8'))));
       }
       s.version = 7;
+    }
+    if (s.version === 7) { // v8 added rated loads per metre (die, punch, machine)
+      for (const k of ['punches', 'dies']) for (const x of s[k]) if (x.maxLoad == null) x.maxLoad = defLoad(x, k === 'punches');
+      s.version = 8;
     }
     if (s.version !== DEFAULT_LIB.version) return null;
     // always fill settings added later (keeps the user's values)
@@ -5803,7 +5858,7 @@ const Tools = (() => {
   const punches = () => lib.punches.filter(p => p.on);
   const dies = () => lib.dies.filter(d => d.on);
   const byId = id => lib.punches.find(p => p.id === id) || lib.dies.find(d => d.id === id);
-  return { get lib() { return lib; }, get cal() { return cal; }, setCal, addCal, delCal, calFor, gooseDims, save, reset, setLib, migrate, parseSegs, punchShape, dieShape, machineBoxes, mat, punches, dies, byId, DEFAULT_LIB };
+  return { loadOf, defLoad, get lib() { return lib; }, get cal() { return cal; }, setCal, addCal, delCal, calFor, gooseDims, save, reset, setLib, migrate, parseSegs, punchShape, dieShape, machineBoxes, mat, punches, dies, byId, DEFAULT_LIB };
 })();
 
 ;
@@ -5878,6 +5933,11 @@ const Model = (() => {
   // ------- tool choice per bend -------
   function chooseTooling(part, fl, flatHint, bid) {
     const t = part.t, mat = Tools.mat(part.material), pref = toolPref(part, bid);
+    // force per metre in this die over the die's, the punch's or the machine's rating
+    const overLoaded = (d, p) => {
+      const q = 68 * t * t / d.V * (mat.uts / 450), mt = +Tools.lib.machine.maxTpm;
+      return q > Tools.loadOf(d, false) || (p && q > Tools.loadOf(p, true)) || (mt > 0 && q > mt);
+    };
     const { P, Dz } = availTools(part);
     if (fl.type === 'radius') {
       const rp = P.filter(p => p.kind === 'radius');
@@ -5899,6 +5959,7 @@ const Model = (() => {
         let s = Math.abs(Math.log(x.d.V / (8 * t)));
         if (x.d.V < 4 * t) s += 0.5; if (x.d.V < 2.5 * t) s += 6;
         if (flatHint && flatHint < 0.72 * x.d.V) s += 4;
+        if (overLoaded(x.d, x.p)) s += 8;
         s += Math.abs(Math.log(Math.max(x.p.tipR, 0.3) / t)) * 0.5;
         if (x.p.kind === 'gooseneck' && x.p.tipR > Math.max(0.25 * x.d.V, 0.25)) s += 5;
         if (s < bs) { bs = s; pick = x; }
@@ -5916,6 +5977,7 @@ const Model = (() => {
       let s = Math.abs(Math.log(d.V / (8 * t)));
       if (d.V < 4 * t) s += 0.5; if (d.V < 2.5 * t) s += 6;
       if (flatHint && flatHint < 0.72 * d.V) s += 4;
+      if (overLoaded(d, null)) s += 8;
       if (s < best) { best = s; die = d; }
     }
     if (!die) return { punch: P[0], die: Dz[0], r: t, warn: 'noTool' };
@@ -6733,14 +6795,32 @@ const Planner = (() => {
     if (op.kind === 'close') tpm = 56.7 * t * mat.uts / 450;
     if (jog) tpm = 25 * t * mat.uts / 450;
     if (b.type === 'radius') tpm *= 1.3;
-    res.force = tpm * Lm;
+    res.force = tpm * Lm; res.tpm = tpm;
     if (res.force > M.tonnage) { res.ok = false; res.issues.push({ code: 'overForce', v: G.r1(res.force) }); }
+    // load per metre: a short heavy bend can break a small die, the punch or overload the middle of the beam
+    // far below the total tonnage. (Hem flattening bears on the flat top of the die, so the V rating does not apply.)
+    for (const issue of loadIssues(D, tpm, punch, op.kind === 'close' ? null : die)) { res.ok = false; res.issues.push(issue); }
     // cost
     res.cost += place === 'front' ? 2 : 0;
     res.cost += (res.gauge || 0) / 400;
     res.cost += res.issues.filter(i => i.code === 'punchShort' || i.code === 'flangeShort').length * 6;
     if (punch !== b.tool.punch) res.cost += 3;
     return res;
+  }
+  // force per metre for this sheet in a V die (t/m), the formula used above
+  const tpmIn = (D, V) => 68 * D.t * D.t / V * (Tools.mat(D.part.material).uts / 450);
+  function loadIssues(D, tpm, punch, die) {
+    const out = [], M = Tools.lib.machine, over = (w, lim) => out.push({ code: 'overLoad', v: G.r1(tpm), m: G.r1(lim), w });
+    if (die && tpm > Tools.loadOf(die, false) + 1e-6) over('die', Tools.loadOf(die, false));
+    if (tpm > Tools.loadOf(punch, true) + 1e-6) over('punch', Tools.loadOf(punch, true));
+    if (+M.maxTpm > 0 && tpm > +M.maxTpm + 1e-6) over('machine', +M.maxTpm);
+    // a wider V needs less force: name the smallest one that stays inside every limit
+    if (out.length && die && die.kind === 'v') {
+      const alt = Model.availTools(D.part).Dz.filter(d => d.kind === 'v' && d.V > die.V).sort((a, b) => a.V - b.V)
+        .find(d => { const q = tpmIn(D, d.V); return q <= Tools.loadOf(d, false) && q <= Tools.loadOf(punch, true) && (!(+M.maxTpm > 0) || q <= +M.maxTpm); });
+      if (alt) out.forEach(o => { o.s = alt.name; });
+    }
+    return out;
   }
   function addHit(res, code, e) {
     res.ok = false;
@@ -6862,7 +6942,7 @@ const Planner = (() => {
   function reasonOf(r, skipShort) {
     const c = r.issues.map(i => i.code).filter(x => !(skipShort && x === 'flangeShort'));
     if (c.some(x => /^hit/.test(x))) return 'hit';
-    for (const k of ['gaugeFar', 'punchNoFit', 'overForce', 'flangeShort']) if (c.includes(k)) return k;
+    for (const k of ['gaugeFar', 'punchNoFit', 'overForce', 'overLoad', 'flangeShort']) if (c.includes(k)) return k;
     return r.ok || skipShort ? null : 'bad';
   }
   function toolOptions(D, st) {

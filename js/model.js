@@ -69,6 +69,11 @@ const Model = (() => {
   // ------- tool choice per bend -------
   function chooseTooling(part, fl, flatHint, bid) {
     const t = part.t, mat = Tools.mat(part.material), pref = toolPref(part, bid);
+    // force per metre in this die over the die's, the punch's or the machine's rating
+    const overLoaded = (d, p) => {
+      const q = 68 * t * t / d.V * (mat.uts / 450), mt = +Tools.lib.machine.maxTpm;
+      return q > Tools.loadOf(d, false) || (p && q > Tools.loadOf(p, true)) || (mt > 0 && q > mt);
+    };
     const { P, Dz } = availTools(part);
     if (fl.type === 'radius') {
       const rp = P.filter(p => p.kind === 'radius');
@@ -90,6 +95,7 @@ const Model = (() => {
         let s = Math.abs(Math.log(x.d.V / (8 * t)));
         if (x.d.V < 4 * t) s += 0.5; if (x.d.V < 2.5 * t) s += 6;
         if (flatHint && flatHint < 0.72 * x.d.V) s += 4;
+        if (overLoaded(x.d, x.p)) s += 8;
         s += Math.abs(Math.log(Math.max(x.p.tipR, 0.3) / t)) * 0.5;
         if (x.p.kind === 'gooseneck' && x.p.tipR > Math.max(0.25 * x.d.V, 0.25)) s += 5;
         if (s < bs) { bs = s; pick = x; }
@@ -107,6 +113,7 @@ const Model = (() => {
       let s = Math.abs(Math.log(d.V / (8 * t)));
       if (d.V < 4 * t) s += 0.5; if (d.V < 2.5 * t) s += 6;
       if (flatHint && flatHint < 0.72 * d.V) s += 4;
+      if (overLoaded(d, null)) s += 8;
       if (s < best) { best = s; die = d; }
     }
     if (!die) return { punch: P[0], die: Dz[0], r: t, warn: 'noTool' };

@@ -70,6 +70,7 @@ A press brake bending simulator for phones. It runs in the browser with no serve
 - **Die choice:** only ticked dies are considered; a per-step pick wins. Otherwise it aims for V ≈ 8·t, needs the flange to be at least 0.72·V, and penalizes V below 4·t. The punch tip radius is matched to t and must fit the V.
 - **Force:** 68·t²/V·(UTS/450) t/m. Hem flattening is about 5× that.
 - **Springback (estimate):** the material value is for a 90° bend and scales with the bend angle (a 45° bend gets half). Measured test bends replace it.
+- **Load per metre:** force ÷ bend length is checked against the die's rated load, the punch's rated load and the machine's maximum t/m (Menu → Tools). Over any limit the step fails and names the smallest wider V that fits; the automatic die choice avoids overloaded dies. Hem flattening is checked against the punch and the machine only. **The ratings are estimates** (V3 20, V8 40, V32+ 100 t/m; gooseneck 50, R0.2 40, acute 30; machine 88 t/m = full tonnage over half the bed): enter the catalog / die-marking values and the LEK manual value.
 - **Machine length:** a bend longer than the 4 m machine fails the plan, even if the punch segments add up to more.
 - **Angles:** an empty angle means 90°; anything outside 1–179° is an error.
 - **Hem:** pre-bend in the V die to the die angle, then close with the hemming punch.
