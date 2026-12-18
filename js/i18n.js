@@ -2,6 +2,7 @@
 'use strict';
 const I18N = {
   en: {
+    tName: 'Name', tKind: 'Type', dup: 'Copy', addPunch: 'Add punch', addDie: 'Add die', toolAdded: 'Added: {n}', forPunch: 'For punch', tRad: 'Radius mm', toolAddHint: 'Add every punch and die you have. Tick the ones on hand; the planner picks the best one for each bend (V size, tip radius, angle, load, collisions).', k_gooseneck: 'Gooseneck', k_straight: 'Straight punch', k_acute: 'Acute punch', k_radius: 'Radius', k_hem: 'Hemming (flat)', k_offset: 'Offset (joggle)', k_v: 'V die', why_angle: 'angle too wide', keepOne: 'This is the last bending punch or V die — add another first',
     aLang: 'Language', aMenu: 'Menu', aUndo: 'Undo', aRedo: 'Redo', aPrev: 'Previous step', aPlay: 'Play or pause', aNext: 'Next step', aProg: 'Bend progress', aReplay: 'Replay this step', menuT: 'Menu', kg: 'kg', errorT: 'Error', partN: 'Part', link: 'Link', xy: 'X × Y',
     app: 'Bend Simulator', part: 'Part', check: 'Check', sim: 'Simulate',
     templates: 'Quick start', material: 'Material', thickness: 'Thickness (mm)', film: 'Laser film', dims: 'Dimensions are',
@@ -140,6 +141,7 @@ const I18N = {
     segs: 'segments', horn: 'horn', lenShort: 'L', total: 'Total',
   },
   mn: {
+    tName: 'Нэр', tKind: 'Төрөл', dup: 'Хуулах', addPunch: 'Дээд хутга нэмэх', addDie: 'Доод хутга нэмэх', toolAdded: 'Нэмлээ: {n}', forPunch: 'Аль хутганд', tRad: 'Радиус мм', toolAddHint: 'Байгаа бүх дээд, доод хутгаа нэм. Бэлэн байгааг нь тэмдэглэ; нугалаа бүрт хамгийн тохирохыг (V, үзүүрийн радиус, өнцөг, ачаалал, мөргөлт) автоматаар сонгоно.', k_gooseneck: 'Галуун хүзүү', k_straight: 'Шулуун хутга', k_acute: 'Хурц хутга', k_radius: 'Радиус', k_hem: 'Хавтгайлах', k_offset: 'Шаталсан (joggle)', k_v: 'V доод хутга', why_angle: 'өнцөг хэт өргөн', keepOne: 'Энэ бол сүүлчийн нугалах дээд эсвэл V доод хутга — эхлээд өөр нэгийг нэм',
     aLang: 'Хэл', aMenu: 'Цэс', aUndo: 'Буцаах', aRedo: 'Дахин хийх', aPrev: 'Өмнөх алхам', aPlay: 'Тоглуулах эсвэл зогсоох', aNext: 'Дараагийн алхам', aProg: 'Нугалалтын явц', aReplay: 'Энэ алхмыг дахин үзүүлэх', menuT: 'Цэс', kg: 'кг', errorT: 'Алдаа', partN: 'Эд анги', link: 'Холбоос', xy: 'X × Y',
     app: 'Нугалах симулятор', part: 'Эд анги', check: 'Шалгах', sim: 'Симуляц',
     templates: 'Загвар', material: 'Материал', thickness: 'Зузаан (мм)', film: 'Хальс', dims: 'Хэмжээ',

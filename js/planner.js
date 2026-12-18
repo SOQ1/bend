@@ -32,7 +32,7 @@ const Planner = (() => {
     const b = op.bend, P = Model.availTools(D.part).P, ST = Model.stationsOf(D.part);
     if (ST) {
       const fits = p => op.kind === 'close' ? p.kind === 'hem' : op.kind === 'jog' ? p.kind === 'offset' : b.type === 'radius' ? p.kind === 'radius'
-        : (p.kind === 'gooseneck' || p.kind === 'acute') && tipFits(p, b.tool.die);
+        : Tools.isBendPunch(p) && tipFits(p, b.tool.die) && angFits(p.tipAngle, b);
       const out = [];
       ST.forEach((s, i) => { const p = Tools.byId(s.punch); if (p && s.die === b.tool.die.id && fits(p)) out.push({ punch: p, st: i }); });
       out.sort((x, y) => (y.st === b.tool.station) - (x.st === b.tool.station));
@@ -46,8 +46,11 @@ const Planner = (() => {
     if (b.type === 'radius') return [{ punch: b.tool.punch, st: null }];
     const list = [b.tool.punch];
     if (Model.toolPref(D.part, b.id).punchPref === 'auto') {
-      P.filter(p => p.kind === 'gooseneck' && p !== b.tool.punch && p.tipR <= Math.max(0.25 * b.tool.die.V, 0.25)).forEach(p => list.push(p));
-      P.filter(p => p.kind === 'acute').forEach(p => list.push(p));
+      // every other bending punch that fits the V and the angle: goosenecks first, then straight, then acute
+      const order = { gooseneck: 0, straight: 1, acute: 2 };
+      P.filter(p => Tools.isBendPunch(p) && p !== b.tool.punch && tipFits(p, b.tool.die) && angFits(p.tipAngle, b))
+        .sort((x, y) => order[x.kind] - order[y.kind] || Math.abs(x.tipR - b.tool.punch.tipR) - Math.abs(y.tipR - b.tool.punch.tipR))
+        .forEach(p => list.push(p));
     }
     return list.map(p => ({ punch: p, st: null }));
   }
@@ -416,7 +419,9 @@ const Planner = (() => {
   }
 
   // ------ which tools can do this step (for the step card picker) ------
-  const tipFits = (p, die) => p.kind !== 'gooseneck' || p.tipR <= Math.max(0.25 * die.V, 0.25);
+  const tipFits = (p, die) => !Tools.isBendPunch(p) || p.tipR <= Math.max(0.25 * die.V, 0.25);
+  // a tool angle must be smaller than the inside angle of a normal bend (others: no limit here)
+  const angFits = (toolAng, b) => (b.type && b.type !== 'std') || !(+toolAng > 180 - b.theta - 2);
   function reasonOf(r, skipShort) {
     const c = r.issues.map(i => i.code).filter(x => !(skipShort && x === 'flangeShort'));
     if (c.some(x => /^hit/.test(x))) return 'hit';
@@ -438,10 +443,11 @@ const Planner = (() => {
     if (Model.stationsOf(D.part)) { out.fixed = true; out.stations = true; return out; }
     if (fixed) return out;
     const AV = Model.availTools(D.part);
-    for (const p of Tools.punches().filter(p => p.kind === 'gooseneck' || p.kind === 'acute')) {
+    for (const p of Tools.punches().filter(Tools.isBendPunch)) {
       let why = null;
       if (!AV.P.includes(p)) why = 'notAvail';
       else if (!tipFits(p, st.die)) why = 'tip';
+      else if (!angFits(p.tipAngle, b)) why = 'angle';
       else if (p !== st.punch) why = reasonOf(evalOp(D, op, st.before, p, 'back'), true);
       out.punches.push({ tool: p, ok: !why, why });
     }
@@ -449,6 +455,7 @@ const Planner = (() => {
       let why = null;
       if (!AV.Dz.includes(d)) why = 'notAvail';
       else if (d.V < 2.5 * t) why = 'small';
+      else if (!angFits(d.angle, b)) why = 'angle';
       else if (d !== st.die) {
         const p2 = JSON.parse(JSON.stringify(D.part));
         p2.stepTool = Object.assign({}, p2.stepTool, { [b.id]: Object.assign({}, cur, { die: d.id }) });

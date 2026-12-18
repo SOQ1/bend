@@ -28,7 +28,7 @@ const Model = (() => {
     return { punchPref: pick('punch', 'punchPref'), diePref: pick('die', 'diePref') };
   }
   // tools the operator ticked as available (gooseneck/acute punches, V-dies). Hem and radius tools are always available.
-  const isChoice = x => x.kind === 'gooseneck' || x.kind === 'acute' || x.kind === 'v';
+  const isChoice = x => Tools.isBendPunch(x) || x.kind === 'v';
   // staged tooling: several punch+die stations set up along the bed at once
   const stationsOf = part => (part && part.useStations && Array.isArray(part.stations) && part.stations.length) ? part.stations : null;
   function stationLayout(part, bedLen) {
@@ -69,6 +69,11 @@ const Model = (() => {
   // ------- tool choice per bend -------
   function chooseTooling(part, fl, flatHint, bid) {
     const t = part.t, mat = Tools.mat(part.material), pref = toolPref(part, bid);
+    // inside angle of a normal bend (90 = right angle, 45 = acute). The die and punch angle must be smaller
+    // than this or the sheet hits the tools; other flange types are not limited here.
+    const A = (!fl.type || fl.type === 'std') && fl.angle !== '' && fl.angle != null && +fl.angle > 0 ? +fl.angle : 90;
+    const angPen = (toolAng, acuteKind) => (toolAng > A - 2 ? 6 : 0) + (acuteKind && A >= 80 ? 1 : 0);
+    const tipOk = (p, d) => !Tools.isBendPunch(p) || p.tipR <= Math.max(0.25 * d.V, 0.25);
     // force per metre in this die over the die's, the punch's or the machine's rating
     const overLoaded = (d, p) => {
       const q = 68 * t * t / d.V * (mat.uts / 450), mt = +Tools.lib.machine.maxTpm;
@@ -87,7 +92,7 @@ const Model = (() => {
     const ST = stationsOf(part);
     if (ST) {
       let pairs = ST.map((s, i) => ({ p: Tools.byId(s.punch), d: Tools.byId(s.die), i }))
-        .filter(x => x.p && x.d && x.d.kind === 'v' && (x.p.kind === 'gooseneck' || x.p.kind === 'acute'));
+        .filter(x => x.p && x.d && x.d.kind === 'v' && Tools.isBendPunch(x.p));
       if (pref.diePref !== 'auto' && pairs.some(x => x.d.id === pref.diePref)) pairs = pairs.filter(x => x.d.id === pref.diePref);
       if (pref.punchPref !== 'auto' && pairs.some(x => x.p.id === pref.punchPref)) pairs = pairs.filter(x => x.p.id === pref.punchPref);
       let pick = null, bs = Infinity;
@@ -97,7 +102,8 @@ const Model = (() => {
         if (flatHint && flatHint < 0.72 * x.d.V) s += 4;
         if (overLoaded(x.d, x.p)) s += 8;
         s += Math.abs(Math.log(Math.max(x.p.tipR, 0.3) / t)) * 0.5;
-        if (x.p.kind === 'gooseneck' && x.p.tipR > Math.max(0.25 * x.d.V, 0.25)) s += 5;
+        if (!tipOk(x.p, x.d)) s += 5;
+        s += angPen(+x.d.angle, +x.d.angle < 60) + angPen(+x.p.tipAngle, x.p.kind === 'acute');
         if (s < bs) { bs = s; pick = x; }
       }
       if (pick) {
@@ -114,18 +120,20 @@ const Model = (() => {
       if (d.V < 4 * t) s += 0.5; if (d.V < 2.5 * t) s += 6;
       if (flatHint && flatHint < 0.72 * d.V) s += 4;
       if (overLoaded(d, null)) s += 8;
+      s += angPen(+d.angle, +d.angle < 60);
       if (s < best) { best = s; die = d; }
     }
     if (!die) return { punch: P[0], die: Dz[0], r: t, warn: 'noTool' };
     if (flatHint && flatHint < 0.72 * die.V) warn = 'shortFlange';
     else if (forcedDie && die.V < 4 * t) warn = 'dieOdd';
-    let gp = P.filter(p => p.kind === 'gooseneck');
-    if (!gp.length) gp = P.filter(p => p.kind === 'acute');
-    if (pref.punchPref !== 'auto') { const f = P.find(p => p.id === pref.punchPref); if (f && (f.kind !== 'gooseneck' || f.tipR <= Math.max(0.25 * die.V, 0.25))) gp = [f]; }
+    let gp = P.filter(Tools.isBendPunch);
+    if (pref.punchPref !== 'auto') { const f = P.find(p => p.id === pref.punchPref); if (f && tipOk(f, die)) gp = [f]; }
     let punch = null; best = Infinity;
     for (const p of gp) {
       let s = Math.abs(Math.log(Math.max(p.tipR, 0.3) / t));
-      if (p.tipR > Math.max(0.25 * die.V, 0.25)) s += 5;
+      if (!tipOk(p, die)) s += 5;
+      s += angPen(+p.tipAngle, p.kind === 'acute');
+      if (p.kind === 'straight') s += 0.2; // gooseneck first: more room for return flanges; the planner tries the others on a hit
       if (s < best) { best = s; punch = p; }
     }
     punch = punch || P[0];

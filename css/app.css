@@ -514,6 +514,15 @@ body.op .scr.on > * { animation: none; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .mark .m-fl { transform: rotate(-90deg); }
 }
+/* tool editor: name, type, copy / delete, add bar */
+.tool-row .tr-h { gap: 8px; }
+.tool-row .tr-name { flex: 1; min-width: 0; height: 44px; font-weight: 700; font-size: 16px; }
+.tool-row .tr-on { white-space: nowrap; min-height: 44px; display: flex; align-items: center; gap: 6px; }
+.tool-row .tr-sub { display: flex; align-items: center; gap: 8px; margin: 6px 0 8px; }
+.tool-row .tr-kind { flex: 1 1 auto; min-width: 0; color: var(--ink2); font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tool-row .tr-sub .btn { flex: 0 0 auto; width: auto; min-width: 44px; padding: 0 12px; }
+.tool-add { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 4px 0 8px; }
+.tool-add select { height: 44px; border-radius: 10px; }
 @media print { .splash { display: none !important; } }
 /* keyboard focus: visible ring, never on touch taps */
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }

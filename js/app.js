@@ -977,7 +977,7 @@
       const b = e.target.closest('button'); if (!b) return;
       if (b.id === 'stGo') return regen();
       if (b.id === 'stSug') { S.part.stations = suggestStations(); savePart(); renderStations(); return; }
-      if (b.id === 'stAdd') { const p = pun.find(x => x.kind === 'gooseneck') || pun[0], d = dies.find(x => x.kind === 'v') || dies[0]; (S.part.stations = S.part.stations || []).push({ punch: p.id, die: d.id, len: 500 }); savePart(); renderStations(); return; }
+      if (b.id === 'stAdd') { const p = pun.find(x => x.kind === 'gooseneck') || pun.find(Tools.isBendPunch) || pun[0], d = dies.find(x => x.kind === 'v') || dies[0]; (S.part.stations = S.part.stations || []).push({ punch: p.id, die: d.id, len: 500 }); savePart(); renderStations(); return; }
       if (b.dataset.sx != null) { S.part.stations.splice(+b.dataset.sx, 1); savePart(); renderStations(); }
     };
   }
@@ -1422,7 +1422,7 @@
   // ---- calibration: test bends -> K-factor / radius, springback ----
   function calSheet(pre) {
     const L = Tools.lib, mats = Object.keys(L.materials);
-    const dies = L.dies.filter(d => d.on && d.kind === 'v'), pun = L.punches.filter(p => p.on && (p.kind === 'gooseneck' || p.kind === 'acute'));
+    const dies = L.dies.filter(d => d.on && d.kind === 'v'), pun = L.punches.filter(p => p.on && Tools.isBendPunch(p));
     const b0 = S.D && S.D.bends.find(b => b.type === 'std' && !b.cal) || (S.D && S.D.bends.find(b => b.type === 'std'));
     const p = Object.assign({ material: S.part.material, t: S.part.t, die: b0 ? b0.tool.die.id : dies[0].id, punch: b0 ? b0.tool.punch.id : pun[0].id }, pre);
     const opt = (list, cur, lab) => list.map(x => `<option value="${x}" ${x === cur ? 'selected' : ''}>${esc(lab(x))}</option>`).join('');
@@ -1699,21 +1699,35 @@
   function toolsEditor() {
     const L = Tools.lib, m = L.machine;
     const inp = (path, v, w) => `<input class="txt" data-lp="${path}" value="${esc(v == null ? '' : v)}" ${w ? '' : 'inputmode="decimal"'}>`;
-    const punchRows = L.punches.map((p, i) => { const g = Tools.gooseDims(p); return `<div class="tool-row"><div class="tr-h"><b>${esc(p.name)}</b><label><input type="checkbox" data-lc="punches.${i}.on" ${p.on ? 'checked' : ''}> ${T('tOn')}</label></div>
-      <div class="tool-pv"><canvas data-pv="p${i}"></canvas><div>
-      <div class="row3"><label>${T('tHeight')}${inp(`punches.${i}.height`, p.height)}</label><label>${T('tTipR')}${inp(`punches.${i}.tipR`, p.tipR)}</label><label>${T('tAngle')}${inp(`punches.${i}.tipAngle`, p.tipAngle)}</label></div>
-      <div class="row3"><label>${T('tLoad')}${inp(`punches.${i}.maxLoad`, Tools.loadOf(p, true))}</label></div>
-      ${p.kind === 'offset' ? `<div class="row3"><label>${T('offMaxH')}${inp(`punches.${i}.maxH`, p.maxH)}</label></div>` : ''}
-      ${p.kind === 'gooseneck' ? `<div class="row3"><label>${T('tBodyW')}${inp(`punches.${i}.bodyW`, g.bodyW)}</label><label>${T('tThroat')}${inp(`punches.${i}.throat`, g.throat)}</label><label>${T('tThrZ')}<span class="pair">${inp(`punches.${i}.throatZ0`, g.throatZ0)}${inp(`punches.${i}.throatZ1`, g.throatZ1)}</span></label></div>` : ''}
-      </div></div>
-      <label>${T('tSegs')}${inp(`punches.${i}.segs`, p.segs, 1)}</label></div>`; }).join('');
-    const dieRows = L.dies.map((d, i) => `<div class="tool-row"><div class="tr-h"><b>${esc(d.name)}</b><label><input type="checkbox" data-lc="dies.${i}.on" ${d.on ? 'checked' : ''}> ${T('tOn')}</label></div>
-      <div class="tool-pv"><canvas data-pv="d${i}"></canvas><div>
-      <div class="row3"><label>${T('tV')}${inp(`dies.${i}.V`, d.V)}</label><label>${T('tAngle')}${inp(`dies.${i}.angle`, d.angle)}</label><label>${T('tHeight')}${inp(`dies.${i}.height`, d.height)}</label></div>
-      <div class="row3"><label>${T('tWidth')}${inp(`dies.${i}.width`, d.width)}</label><label>${T('tLoad')}${inp(`dies.${i}.maxLoad`, Tools.loadOf(d, false))}</label></div>
-      </div></div>
-      <label>${T('tSegs')}${inp(`dies.${i}.segs`, d.segs, 1)}</label></div>`).join('');
     const sel = (path, cur, opts) => `<select class="txt" data-ls="${path}" style="width:100%;height:44px;border-radius:10px">${opts.map(([v, l]) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+    const L2 = (a, b) => `<label>${a}${b}</label>`;
+    const head = (k, i, x) => `<div class="tr-h"><input class="txt tr-name" data-lp="${k}.${i}.name" value="${esc(x.name)}" aria-label="${T('tName')}">
+        <label class="tr-on"><input type="checkbox" data-lc="${k}.${i}.on" ${x.on ? 'checked' : ''}> ${T('tOn')}</label></div>
+      <div class="tr-sub"><span class="tr-kind">${esc(T('k_' + x.kind))}</span>
+        <button class="btn small ghost" data-tdup="${k}:${i}">⧉ ${T('dup')}</button><button class="btn small ghost" data-tdel="${k}:${i}" aria-label="${T('del')}">🗑</button></div>`;
+    const punchRows = L.punches.map((p, i) => {
+      const g = Tools.gooseDims(p), k = `punches.${i}`, bend = Tools.isBendPunch(p);
+      return `<div class="tool-row" data-tool="${esc(p.id)}">${head('punches', i, p)}
+      <div class="tool-pv"><canvas data-pv="p${i}"></canvas><div>
+      <div class="row3">${L2(T('tHeight'), inp(k + '.height', p.height))}${L2(p.kind === 'radius' ? T('tRad') : T('tTipR'), inp(k + '.tipR', p.tipR))}${bend ? L2(T('tAngle'), inp(k + '.tipAngle', p.tipAngle)) : ''}</div>
+      <div class="row3">${L2(T('tLoad'), inp(k + '.maxLoad', Tools.loadOf(p, true)))}${p.kind === 'straight' ? L2(T('tBodyW'), inp(k + '.bodyW', p.bodyW || 26)) : ''}${p.kind === 'offset' ? L2(T('offMaxH'), inp(k + '.maxH', p.maxH)) : ''}</div>
+      ${p.kind === 'gooseneck' ? `<div class="row3">${L2(T('tBodyW'), inp(k + '.bodyW', g.bodyW))}${L2(T('tThroat'), inp(k + '.throat', g.throat))}<label>${T('tThrZ')}<span class="pair">${inp(k + '.throatZ0', g.throatZ0)}${inp(k + '.throatZ1', g.throatZ1)}</span></label></div>` : ''}
+      </div></div>
+      ${L2(T('tSegs'), inp(k + '.segs', p.segs, 1))}</div>`;
+    }).join('');
+    const radPunches = L.punches.filter(p => p.kind === 'radius');
+    const dieRows = L.dies.map((d, i) => {
+      const k = `dies.${i}`;
+      return `<div class="tool-row" data-tool="${esc(d.id)}">${head('dies', i, d)}
+      <div class="tool-pv"><canvas data-pv="d${i}"></canvas><div>
+      <div class="row3">${d.kind !== 'offset' ? L2(T('tV'), inp(k + '.V', d.V)) : ''}${d.kind === 'v' ? L2(T('tAngle'), inp(k + '.angle', d.angle)) : ''}${L2(T('tHeight'), inp(k + '.height', d.height))}</div>
+      <div class="row3">${L2(T('tWidth'), inp(k + '.width', d.width))}${L2(T('tLoad'), inp(k + '.maxLoad', Tools.loadOf(d, false)))}</div>
+      ${d.kind === 'radius' ? L2(T('forPunch'), sel(k + '.forPunch', d.forPunch || '', [['', '—']].concat(radPunches.map(p => [p.id, p.name])))) : ''}
+      </div></div>
+      ${L2(T('tSegs'), inp(k + '.segs', d.segs, 1))}</div>`;
+    }).join('');
+    const addBar = (isP) => `<div class="tool-add"><select class="txt" id="${isP ? 'addPk' : 'addDk'}" aria-label="${T('tKind')}">${(isP ? Tools.PUNCH_KINDS : Tools.DIE_KINDS).map(x => `<option value="${x}">${esc(T('k_' + x))}</option>`).join('')}</select>
+      <button class="btn" data-tadd="${isP ? 'p' : 'd'}">＋ ${T(isP ? 'addPunch' : 'addDie')}</button></div>`;
     openSheet(T('tools'), `
       <div class="tool-row"><div class="tr-h"><b>${T('mName')}: ${esc(m.name)}</b></div>
         <div class="row3"><label>${T('mTon')}${inp('machine.tonnage', m.tonnage)}</label><label>${T('mLen')}${inp('machine.length', m.length)}</label><label>${T('mBg')}${inp('machine.bgMax', m.bgMax)}</label></div>
@@ -1723,21 +1737,35 @@
         <div class="row3"><label>${T('tmLoad')}${inp('prefs.tLoad', L.prefs.tLoad)}</label><label>${T('tmPos')}${inp('prefs.tPos', L.prefs.tPos)}</label><label>${T('tmStroke')}${inp('prefs.tStroke', L.prefs.tStroke)}</label></div>
         <div class="row3"><label>${T('tmFlip')}${inp('prefs.tFlip', L.prefs.tFlip)}</label><label>${T('tmTurn')}${inp('prefs.tTurn', L.prefs.tTurn)}</label><label>${T('tmUnload')}${inp('prefs.tUnload', L.prefs.tUnload)}</label></div>
         <div class="row3"><label>${T('tmSetup')}${inp('prefs.tSetup', L.prefs.tSetup)}</label><label>${T('tmWalk')}${inp('prefs.tWalk', L.prefs.tWalk)}</label></div></div>
-      <div class="tool-row"><div class="row"><label>${T('punchPref')}${sel('prefs.punchPref', L.prefs.punchPref, [['auto', T('auto')]].concat(L.punches.filter(p => p.kind === 'gooseneck').map(p => [p.id, p.name])))}</label>
+      <div class="tool-row"><div class="row"><label>${T('punchPref')}${sel('prefs.punchPref', L.prefs.punchPref, [['auto', T('auto')]].concat(L.punches.filter(Tools.isBendPunch).map(p => [p.id, p.name])))}</label>
         <label>${T('diePref')}${sel('prefs.diePref', L.prefs.diePref, [['auto', T('auto')]].concat(L.dies.filter(d => d.kind === 'v').map(d => [d.id, d.name])))}</label></div>
         <label>${T('kfac')}${inp('prefs.kOverride', L.prefs.kOverride)}</label></div>
-      <div class="lbl" style="margin-top:12px">${T('punch')}</div>${punchRows}
-      <div class="lbl" style="margin-top:12px">${T('die')}</div>${dieRows}
+      <p class="hint" style="margin-top:12px">${T('toolAddHint')}</p>
+      <div class="lbl" style="margin-top:12px">${T('punch')}</div>${punchRows}${addBar(true)}
+      <div class="lbl" style="margin-top:12px">${T('die')}</div>${dieRows}${addBar(false)}
       <button class="btn danger" style="width:100%;margin-top:8px" id="libReset">${T('reset')}</button>`, body => {
       const setL = (path, val) => { const ks = path.split('.'); let o = Tools.lib; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = val; Tools.save(); derive(); afterChange(); drawToolPreviews(body); };
       requestAnimationFrame(() => drawToolPreviews(body));
       body.addEventListener('change', e => {
         const el = e.target;
-        if (el.dataset.lp) { const isStr = /segs$/.test(el.dataset.lp); let v = isStr ? el.value : parseFloat(el.value.replace(',', '.')); if (!isStr && Number.isNaN(v)) v = el.dataset.lp === 'prefs.kOverride' ? null : 0; setL(el.dataset.lp, v); }
+        if (el.dataset.lp) { const isStr = /(segs|name)$/.test(el.dataset.lp); let v = isStr ? el.value : parseFloat(el.value.replace(',', '.')); if (!isStr && Number.isNaN(v)) v = el.dataset.lp === 'prefs.kOverride' ? null : 0; setL(el.dataset.lp, v); }
         if (el.dataset.lc) setL(el.dataset.lc, el.checked);
         if (el.dataset.ls) setL(el.dataset.ls, el.value);
       });
       body.querySelector('#libReset').onclick = () => { Tools.reset(); derive(); afterChange(); toolsEditor(); };
+      // add / duplicate / delete tools; the editor re-opens and scrolls to the changed row
+      const reopen = id => { derive(); afterChange(); toolsEditor(); if (id) requestAnimationFrame(() => { const r = $(`#sheetBody [data-tool="${id}"]`); if (r) { r.scrollIntoView({ block: 'center' }); const n = r.querySelector('.tr-name'); if (n) n.focus({ preventScroll: true }); } }); };
+      body.addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.tadd) { const isP = b.dataset.tadd === 'p', kind = body.querySelector(isP ? '#addPk' : '#addDk').value; const x = Tools.addTool(isP, Tools.newTool(kind, isP)); toast(T('toolAdded', { n: x.name })); reopen(x.id); }
+        else if (b.dataset.tdup) { const [k, i] = b.dataset.tdup.split(':'); const x = Tools.dupTool(k === 'punches', +i); reopen(x.id); }
+        else if (b.dataset.tdel) {
+          const [k, i] = b.dataset.tdel.split(':'), x = Tools.lib[k][+i];
+          if (!confirm(T('confirmDel', { n: x.name }))) return;
+          if (!Tools.delTool(k === 'punches', +i)) { toast(T('keepOne')); return; }
+          reopen(null);
+        }
+      });
     });
   }
 

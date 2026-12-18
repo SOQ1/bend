@@ -620,3 +620,42 @@ test('v7 library gets load ratings, edits kept', () => {
   assert.equal(L.punches.find(p => p.id === 'hem').maxLoad, 100);
   assert.equal(L.machine.maxTpm, 88); assert.equal(L.machine.tonnage, 160);
 });
+
+// ---------------- tools added by hand ----------------
+test('added acute die lets the planner make sharp bends', async () => {
+  const C = load(['geom', 'tools', 'model', 'planner']), T = C.Tools;
+  const mk = a => C.Model.derive(part(C.Model, { x: 40, y: 500, t: 1, edges: { R: [[30, a]] } }));
+  assert.equal((await C.Planner.plan(mk(45))).ok, false, '86° dies cannot make 45°');
+  const d = T.newTool('v', false); Object.assign(d, { V: 10, angle: 30, height: 50, width: 26 }); d.name = T.autoName(d, false); T.addTool(false, d);
+  assert.equal(d.name, 'V10 30°'); assert.equal(d.maxLoad, 70);
+  for (const a of [60, 45]) {
+    const P = await C.Planner.plan(mk(a)), st = P.steps[0];
+    assert.ok(P.ok, a + ': ' + st.issues.map(i => i.code).join());
+    assert.equal(st.die.id, d.id); assert.equal(st.punch.kind, 'acute');
+  }
+  // a right angle still uses the normal 86° tooling
+  const P90 = await C.Planner.plan(mk(90));
+  assert.notEqual(P90.steps[0].die.id, d.id);
+});
+
+test('straight punch: picked when it is the only bending punch, outline is closed', async () => {
+  const C = load(['geom', 'tools', 'model', 'planner']), T = C.Tools;
+  const s = T.addTool(true, T.newTool('straight', true));
+  assert.equal(s.name, 'Straight punch 86° R0.8');
+  const o = T.punchShape(s).outline; assert.ok(o.length > 6 && o.every(p => p.every(Number.isFinite)));
+  T.lib.punches.forEach(p => { if (p.kind === 'gooseneck' || p.kind === 'acute') p.on = false; });
+  const D = C.Model.derive(part(C.Model, { x: 100, y: 500, t: 1, edges: { L: [[25]], R: [[25]] } }));
+  assert.ok(D.bends.every(b => b.tool.punch.id === s.id));
+  assert.ok((await C.Planner.plan(D)).ok);
+});
+
+test('copy and delete tools; the last V die cannot be deleted', () => {
+  const T = load(['geom', 'tools']).Tools, L = T.lib;
+  const n = L.punches.length, c = T.dupTool(true, 0);
+  assert.equal(L.punches.length, n + 1); assert.notEqual(c.id, L.punches[0].id); assert.equal(L.punches[1].id, c.id);
+  L.prefs.diePref = 'v32';
+  assert.ok(T.delTool(false, L.dies.findIndex(d => d.id === 'v32'))); assert.equal(L.prefs.diePref, 'auto');
+  while (L.dies.filter(d => d.kind === 'v').length > 1) assert.ok(T.delTool(false, L.dies.findIndex(d => d.kind === 'v')));
+  assert.equal(T.delTool(false, L.dies.findIndex(d => d.kind === 'v')), false);
+  assert.ok(T.delTool(false, L.dies.findIndex(d => d.kind === 'offset')), 'non-V dies can go');
+});

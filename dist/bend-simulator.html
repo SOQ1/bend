@@ -524,6 +524,15 @@ body.op .scr.on > * { animation: none; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .mark .m-fl { transform: rotate(-90deg); }
 }
+/* tool editor: name, type, copy / delete, add bar */
+.tool-row .tr-h { gap: 8px; }
+.tool-row .tr-name { flex: 1; min-width: 0; height: 44px; font-weight: 700; font-size: 16px; }
+.tool-row .tr-on { white-space: nowrap; min-height: 44px; display: flex; align-items: center; gap: 6px; }
+.tool-row .tr-sub { display: flex; align-items: center; gap: 8px; margin: 6px 0 8px; }
+.tool-row .tr-kind { flex: 1 1 auto; min-width: 0; color: var(--ink2); font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tool-row .tr-sub .btn { flex: 0 0 auto; width: auto; min-width: 44px; padding: 0 12px; }
+.tool-add { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 4px 0 8px; }
+.tool-add select { height: 44px; border-radius: 10px; }
 @media print { .splash { display: none !important; } }
 /* keyboard focus: visible ring, never on touch taps */
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
@@ -783,6 +792,7 @@ const G = (() => {
 'use strict';
 const I18N = {
   en: {
+    tName: 'Name', tKind: 'Type', dup: 'Copy', addPunch: 'Add punch', addDie: 'Add die', toolAdded: 'Added: {n}', forPunch: 'For punch', tRad: 'Radius mm', toolAddHint: 'Add every punch and die you have. Tick the ones on hand; the planner picks the best one for each bend (V size, tip radius, angle, load, collisions).', k_gooseneck: 'Gooseneck', k_straight: 'Straight punch', k_acute: 'Acute punch', k_radius: 'Radius', k_hem: 'Hemming (flat)', k_offset: 'Offset (joggle)', k_v: 'V die', why_angle: 'angle too wide', keepOne: 'This is the last bending punch or V die — add another first',
     aLang: 'Language', aMenu: 'Menu', aUndo: 'Undo', aRedo: 'Redo', aPrev: 'Previous step', aPlay: 'Play or pause', aNext: 'Next step', aProg: 'Bend progress', aReplay: 'Replay this step', menuT: 'Menu', kg: 'kg', errorT: 'Error', partN: 'Part', link: 'Link', xy: 'X × Y',
     app: 'Bend Simulator', part: 'Part', check: 'Check', sim: 'Simulate',
     templates: 'Quick start', material: 'Material', thickness: 'Thickness (mm)', film: 'Laser film', dims: 'Dimensions are',
@@ -921,6 +931,7 @@ const I18N = {
     segs: 'segments', horn: 'horn', lenShort: 'L', total: 'Total',
   },
   mn: {
+    tName: 'Нэр', tKind: 'Төрөл', dup: 'Хуулах', addPunch: 'Дээд хутга нэмэх', addDie: 'Доод хутга нэмэх', toolAdded: 'Нэмлээ: {n}', forPunch: 'Аль хутганд', tRad: 'Радиус мм', toolAddHint: 'Байгаа бүх дээд, доод хутгаа нэм. Бэлэн байгааг нь тэмдэглэ; нугалаа бүрт хамгийн тохирохыг (V, үзүүрийн радиус, өнцөг, ачаалал, мөргөлт) автоматаар сонгоно.', k_gooseneck: 'Галуун хүзүү', k_straight: 'Шулуун хутга', k_acute: 'Хурц хутга', k_radius: 'Радиус', k_hem: 'Хавтгайлах', k_offset: 'Шаталсан (joggle)', k_v: 'V доод хутга', why_angle: 'өнцөг хэт өргөн', keepOne: 'Энэ бол сүүлчийн нугалах дээд эсвэл V доод хутга — эхлээд өөр нэгийг нэм',
     aLang: 'Хэл', aMenu: 'Цэс', aUndo: 'Буцаах', aRedo: 'Дахин хийх', aPrev: 'Өмнөх алхам', aPlay: 'Тоглуулах эсвэл зогсоох', aNext: 'Дараагийн алхам', aProg: 'Нугалалтын явц', aReplay: 'Энэ алхмыг дахин үзүүлэх', menuT: 'Цэс', kg: 'кг', errorT: 'Алдаа', partN: 'Эд анги', link: 'Холбоос', xy: 'X × Y',
     app: 'Нугалах симулятор', part: 'Эд анги', check: 'Шалгах', sim: 'Симуляц',
     templates: 'Загвар', material: 'Материал', thickness: 'Зузаан (мм)', film: 'Хальс', dims: 'Хэмжээ',
@@ -1110,11 +1121,73 @@ const Tools = (() => {
   function defLoad(x, isPunch) {
     const d = (DEFAULT_LIB[isPunch ? 'punches' : 'dies']).find(y => y.id === x.id);
     if (d && d.maxLoad) return d.maxLoad;
-    if (isPunch) return { gooseneck: 50, acute: 30, hem: 100, radius: 100, offset: 60 }[x.kind] || 50;
+    if (isPunch) return { gooseneck: 50, straight: 60, acute: 30, hem: 100, radius: 100, offset: 60 }[x.kind] || 50;
     if (x.kind === 'v') return x.V < 6 ? 20 : x.V < 12 ? 40 : x.V < 24 ? 70 : 100;
     return x.kind === 'radius' ? 80 : 60;
   }
   const loadOf = (x, isPunch) => +x.maxLoad > 0 ? +x.maxLoad : defLoad(x, isPunch);
+
+  // ---- tools the user adds by hand: any kind, any size ----
+  // punches that air-bend (the planner may pick any of these for a normal bend)
+  const BEND_PUNCH = ['gooseneck', 'straight', 'acute'];
+  const isBendPunch = p => !!p && BEND_PUNCH.includes(p.kind);
+  const PUNCH_KINDS = ['gooseneck', 'straight', 'acute', 'radius', 'hem', 'offset'], DIE_KINDS = ['v', 'radius', 'offset'];
+  const KIND_NAME = { gooseneck: 'Gooseneck', straight: 'Straight punch', acute: 'Acute punch', radius: 'Radius punch', hem: 'Hemming punch', offset: 'Offset punch' };
+  const r1 = x => Math.round(x * 100) / 100;
+  // a readable name from the sizes (the user can rename it)
+  function autoName(x, isPunch) {
+    if (isPunch) {
+      if (x.kind === 'radius') return 'Radius punch R' + r1(+x.tipR);
+      if (x.kind === 'acute') return 'Acute ' + r1(+x.tipAngle) + '° R' + r1(+x.tipR);
+      if (x.kind === 'gooseneck' || x.kind === 'straight') return KIND_NAME[x.kind] + ' ' + r1(+x.tipAngle) + '° R' + r1(+x.tipR);
+      return KIND_NAME[x.kind] || x.kind;
+    }
+    if (x.kind === 'radius') return 'Radius die V' + r1(+x.V);
+    if (x.kind === 'offset') return 'Offset die';
+    return 'V' + r1(+x.V) + (Math.abs(+x.angle - 86) > 3 ? ' ' + r1(+x.angle) + '°' : '');
+  }
+  const uid = p => p + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+  function newTool(kind, isPunch) {
+    let x;
+    if (isPunch) {
+      const base = { height: 67, segs: SEG_DEFAULT, on: true };
+      x = Object.assign(base, {
+        gooseneck: { tipR: 0.8, tipAngle: 86, bodyW: 26, throat: 17 },
+        straight: { tipR: 0.8, tipAngle: 86, bodyW: 26 },
+        acute: { tipR: 0.2, tipAngle: 30 },
+        radius: { tipR: 10, tipAngle: 180 },
+        hem: { tipR: 0, tipAngle: 180 },
+        offset: { tipR: 0, tipAngle: 180, maxH: 10 },
+      }[kind] || {}, { kind });
+    } else {
+      x = Object.assign({ segs: SEG_DEFAULT, on: true }, {
+        v: { V: 12, angle: 86, height: 50, width: 30 },
+        radius: { V: 30, angle: 88, height: 60, width: 70, forPunch: (lib.punches.find(p => p.kind === 'radius') || {}).id || '' },
+        offset: { V: 10, angle: 90, height: 50, width: 60 },
+      }[kind] || {}, { kind });
+    }
+    x.id = uid(isPunch ? 'p' : 'd');
+    x.maxLoad = defLoad(x, isPunch);
+    x.name = autoName(x, isPunch);
+    return x;
+  }
+  function addTool(isPunch, x) { lib[isPunch ? 'punches' : 'dies'].push(x); save(); return x; }
+  function dupTool(isPunch, i) {
+    const list = lib[isPunch ? 'punches' : 'dies'], c = JSON.parse(JSON.stringify(list[i]));
+    c.id = uid(isPunch ? 'p' : 'd'); c.name = c.name + ' (2)';
+    list.splice(i + 1, 0, c); save(); return c;
+  }
+  // false when it is the last bending punch / V die (the planner needs one of each)
+  function delTool(isPunch, i) {
+    const list = lib[isPunch ? 'punches' : 'dies'], x = list[i]; if (!x) return false;
+    const need = isPunch ? isBendPunch : (d => d.kind === 'v');
+    if (need(x) && list.filter(need).length <= 1) return false;
+    list.splice(i, 1);
+    const P = lib.prefs;
+    if (P.punchPref === x.id) P.punchPref = 'auto';
+    if (P.diePref === x.id) P.diePref = 'auto';
+    save(); return true;
+  }
   // bring an older saved library up to the current version (keeps the user's edits); null if unusable
   function migrate(s) {
     if (!s || !Array.isArray(s.punches) || !Array.isArray(s.dies)) return null;
@@ -1200,6 +1273,12 @@ const Tools = (() => {
       pts.push([-13, H]); pts.push([-13, Math.max(zw + 10, H * 0.7)]); pts.push([-7, zw]);
       return pts;
     }
+    if (p.kind === 'straight') { // standard straight punch: flanks at the tip angle, then a straight body
+      const bw = Math.max(10, +p.bodyW || 26) / 2;
+      const zb = end[1] + Math.max(0, bw - end[0]) / Math.tan(h);
+      pts.push([bw, Math.min(zb, H - 2)]); pts.push([bw, H]); pts.push([-bw, H]); pts.push([-bw, Math.min(zb, H - 2)]);
+      return pts;
+    }
     // gooseneck: neck recess (throat) on the front (-Y) side. Editable: body width, throat depth, throat bottom/top height
     const g = gooseDims(p), bw = g.bodyW / 2, thrY = g.throat - bw;
     const z9 = end[1] + (9 - end[0]) / Math.tan(h);
@@ -1275,7 +1354,7 @@ const Tools = (() => {
   const punches = () => lib.punches.filter(p => p.on);
   const dies = () => lib.dies.filter(d => d.on);
   const byId = id => lib.punches.find(p => p.id === id) || lib.dies.find(d => d.id === id);
-  return { loadOf, defLoad, get lib() { return lib; }, get cal() { return cal; }, setCal, addCal, delCal, calFor, gooseDims, save, reset, setLib, migrate, parseSegs, punchShape, dieShape, machineBoxes, mat, punches, dies, byId, DEFAULT_LIB };
+  return { loadOf, defLoad, isBendPunch, PUNCH_KINDS, DIE_KINDS, newTool, addTool, dupTool, delTool, autoName, get lib() { return lib; }, get cal() { return cal; }, setCal, addCal, delCal, calFor, gooseDims, save, reset, setLib, migrate, parseSegs, punchShape, dieShape, machineBoxes, mat, punches, dies, byId, DEFAULT_LIB };
 })();
 
 </script>
@@ -1310,7 +1389,7 @@ const Model = (() => {
     return { punchPref: pick('punch', 'punchPref'), diePref: pick('die', 'diePref') };
   }
   // tools the operator ticked as available (gooseneck/acute punches, V-dies). Hem and radius tools are always available.
-  const isChoice = x => x.kind === 'gooseneck' || x.kind === 'acute' || x.kind === 'v';
+  const isChoice = x => Tools.isBendPunch(x) || x.kind === 'v';
   // staged tooling: several punch+die stations set up along the bed at once
   const stationsOf = part => (part && part.useStations && Array.isArray(part.stations) && part.stations.length) ? part.stations : null;
   function stationLayout(part, bedLen) {
@@ -1351,6 +1430,11 @@ const Model = (() => {
   // ------- tool choice per bend -------
   function chooseTooling(part, fl, flatHint, bid) {
     const t = part.t, mat = Tools.mat(part.material), pref = toolPref(part, bid);
+    // inside angle of a normal bend (90 = right angle, 45 = acute). The die and punch angle must be smaller
+    // than this or the sheet hits the tools; other flange types are not limited here.
+    const A = (!fl.type || fl.type === 'std') && fl.angle !== '' && fl.angle != null && +fl.angle > 0 ? +fl.angle : 90;
+    const angPen = (toolAng, acuteKind) => (toolAng > A - 2 ? 6 : 0) + (acuteKind && A >= 80 ? 1 : 0);
+    const tipOk = (p, d) => !Tools.isBendPunch(p) || p.tipR <= Math.max(0.25 * d.V, 0.25);
     // force per metre in this die over the die's, the punch's or the machine's rating
     const overLoaded = (d, p) => {
       const q = 68 * t * t / d.V * (mat.uts / 450), mt = +Tools.lib.machine.maxTpm;
@@ -1369,7 +1453,7 @@ const Model = (() => {
     const ST = stationsOf(part);
     if (ST) {
       let pairs = ST.map((s, i) => ({ p: Tools.byId(s.punch), d: Tools.byId(s.die), i }))
-        .filter(x => x.p && x.d && x.d.kind === 'v' && (x.p.kind === 'gooseneck' || x.p.kind === 'acute'));
+        .filter(x => x.p && x.d && x.d.kind === 'v' && Tools.isBendPunch(x.p));
       if (pref.diePref !== 'auto' && pairs.some(x => x.d.id === pref.diePref)) pairs = pairs.filter(x => x.d.id === pref.diePref);
       if (pref.punchPref !== 'auto' && pairs.some(x => x.p.id === pref.punchPref)) pairs = pairs.filter(x => x.p.id === pref.punchPref);
       let pick = null, bs = Infinity;
@@ -1379,7 +1463,8 @@ const Model = (() => {
         if (flatHint && flatHint < 0.72 * x.d.V) s += 4;
         if (overLoaded(x.d, x.p)) s += 8;
         s += Math.abs(Math.log(Math.max(x.p.tipR, 0.3) / t)) * 0.5;
-        if (x.p.kind === 'gooseneck' && x.p.tipR > Math.max(0.25 * x.d.V, 0.25)) s += 5;
+        if (!tipOk(x.p, x.d)) s += 5;
+        s += angPen(+x.d.angle, +x.d.angle < 60) + angPen(+x.p.tipAngle, x.p.kind === 'acute');
         if (s < bs) { bs = s; pick = x; }
       }
       if (pick) {
@@ -1396,18 +1481,20 @@ const Model = (() => {
       if (d.V < 4 * t) s += 0.5; if (d.V < 2.5 * t) s += 6;
       if (flatHint && flatHint < 0.72 * d.V) s += 4;
       if (overLoaded(d, null)) s += 8;
+      s += angPen(+d.angle, +d.angle < 60);
       if (s < best) { best = s; die = d; }
     }
     if (!die) return { punch: P[0], die: Dz[0], r: t, warn: 'noTool' };
     if (flatHint && flatHint < 0.72 * die.V) warn = 'shortFlange';
     else if (forcedDie && die.V < 4 * t) warn = 'dieOdd';
-    let gp = P.filter(p => p.kind === 'gooseneck');
-    if (!gp.length) gp = P.filter(p => p.kind === 'acute');
-    if (pref.punchPref !== 'auto') { const f = P.find(p => p.id === pref.punchPref); if (f && (f.kind !== 'gooseneck' || f.tipR <= Math.max(0.25 * die.V, 0.25))) gp = [f]; }
+    let gp = P.filter(Tools.isBendPunch);
+    if (pref.punchPref !== 'auto') { const f = P.find(p => p.id === pref.punchPref); if (f && tipOk(f, die)) gp = [f]; }
     let punch = null; best = Infinity;
     for (const p of gp) {
       let s = Math.abs(Math.log(Math.max(p.tipR, 0.3) / t));
-      if (p.tipR > Math.max(0.25 * die.V, 0.25)) s += 5;
+      if (!tipOk(p, die)) s += 5;
+      s += angPen(+p.tipAngle, p.kind === 'acute');
+      if (p.kind === 'straight') s += 0.2; // gooseneck first: more room for return flanges; the planner tries the others on a hit
       if (s < best) { best = s; punch = p; }
     }
     punch = punch || P[0];
@@ -1973,7 +2060,7 @@ const Planner = (() => {
     const b = op.bend, P = Model.availTools(D.part).P, ST = Model.stationsOf(D.part);
     if (ST) {
       const fits = p => op.kind === 'close' ? p.kind === 'hem' : op.kind === 'jog' ? p.kind === 'offset' : b.type === 'radius' ? p.kind === 'radius'
-        : (p.kind === 'gooseneck' || p.kind === 'acute') && tipFits(p, b.tool.die);
+        : Tools.isBendPunch(p) && tipFits(p, b.tool.die) && angFits(p.tipAngle, b);
       const out = [];
       ST.forEach((s, i) => { const p = Tools.byId(s.punch); if (p && s.die === b.tool.die.id && fits(p)) out.push({ punch: p, st: i }); });
       out.sort((x, y) => (y.st === b.tool.station) - (x.st === b.tool.station));
@@ -1987,8 +2074,11 @@ const Planner = (() => {
     if (b.type === 'radius') return [{ punch: b.tool.punch, st: null }];
     const list = [b.tool.punch];
     if (Model.toolPref(D.part, b.id).punchPref === 'auto') {
-      P.filter(p => p.kind === 'gooseneck' && p !== b.tool.punch && p.tipR <= Math.max(0.25 * b.tool.die.V, 0.25)).forEach(p => list.push(p));
-      P.filter(p => p.kind === 'acute').forEach(p => list.push(p));
+      // every other bending punch that fits the V and the angle: goosenecks first, then straight, then acute
+      const order = { gooseneck: 0, straight: 1, acute: 2 };
+      P.filter(p => Tools.isBendPunch(p) && p !== b.tool.punch && tipFits(p, b.tool.die) && angFits(p.tipAngle, b))
+        .sort((x, y) => order[x.kind] - order[y.kind] || Math.abs(x.tipR - b.tool.punch.tipR) - Math.abs(y.tipR - b.tool.punch.tipR))
+        .forEach(p => list.push(p));
     }
     return list.map(p => ({ punch: p, st: null }));
   }
@@ -2357,7 +2447,9 @@ const Planner = (() => {
   }
 
   // ------ which tools can do this step (for the step card picker) ------
-  const tipFits = (p, die) => p.kind !== 'gooseneck' || p.tipR <= Math.max(0.25 * die.V, 0.25);
+  const tipFits = (p, die) => !Tools.isBendPunch(p) || p.tipR <= Math.max(0.25 * die.V, 0.25);
+  // a tool angle must be smaller than the inside angle of a normal bend (others: no limit here)
+  const angFits = (toolAng, b) => (b.type && b.type !== 'std') || !(+toolAng > 180 - b.theta - 2);
   function reasonOf(r, skipShort) {
     const c = r.issues.map(i => i.code).filter(x => !(skipShort && x === 'flangeShort'));
     if (c.some(x => /^hit/.test(x))) return 'hit';
@@ -2379,10 +2471,11 @@ const Planner = (() => {
     if (Model.stationsOf(D.part)) { out.fixed = true; out.stations = true; return out; }
     if (fixed) return out;
     const AV = Model.availTools(D.part);
-    for (const p of Tools.punches().filter(p => p.kind === 'gooseneck' || p.kind === 'acute')) {
+    for (const p of Tools.punches().filter(Tools.isBendPunch)) {
       let why = null;
       if (!AV.P.includes(p)) why = 'notAvail';
       else if (!tipFits(p, st.die)) why = 'tip';
+      else if (!angFits(p.tipAngle, b)) why = 'angle';
       else if (p !== st.punch) why = reasonOf(evalOp(D, op, st.before, p, 'back'), true);
       out.punches.push({ tool: p, ok: !why, why });
     }
@@ -2390,6 +2483,7 @@ const Planner = (() => {
       let why = null;
       if (!AV.Dz.includes(d)) why = 'notAvail';
       else if (d.V < 2.5 * t) why = 'small';
+      else if (!angFits(d.angle, b)) why = 'angle';
       else if (d !== st.die) {
         const p2 = JSON.parse(JSON.stringify(D.part));
         p2.stepTool = Object.assign({}, p2.stepTool, { [b.id]: Object.assign({}, cur, { die: d.id }) });
@@ -4665,7 +4759,7 @@ Rules:
       const b = e.target.closest('button'); if (!b) return;
       if (b.id === 'stGo') return regen();
       if (b.id === 'stSug') { S.part.stations = suggestStations(); savePart(); renderStations(); return; }
-      if (b.id === 'stAdd') { const p = pun.find(x => x.kind === 'gooseneck') || pun[0], d = dies.find(x => x.kind === 'v') || dies[0]; (S.part.stations = S.part.stations || []).push({ punch: p.id, die: d.id, len: 500 }); savePart(); renderStations(); return; }
+      if (b.id === 'stAdd') { const p = pun.find(x => x.kind === 'gooseneck') || pun.find(Tools.isBendPunch) || pun[0], d = dies.find(x => x.kind === 'v') || dies[0]; (S.part.stations = S.part.stations || []).push({ punch: p.id, die: d.id, len: 500 }); savePart(); renderStations(); return; }
       if (b.dataset.sx != null) { S.part.stations.splice(+b.dataset.sx, 1); savePart(); renderStations(); }
     };
   }
@@ -5110,7 +5204,7 @@ Rules:
   // ---- calibration: test bends -> K-factor / radius, springback ----
   function calSheet(pre) {
     const L = Tools.lib, mats = Object.keys(L.materials);
-    const dies = L.dies.filter(d => d.on && d.kind === 'v'), pun = L.punches.filter(p => p.on && (p.kind === 'gooseneck' || p.kind === 'acute'));
+    const dies = L.dies.filter(d => d.on && d.kind === 'v'), pun = L.punches.filter(p => p.on && Tools.isBendPunch(p));
     const b0 = S.D && S.D.bends.find(b => b.type === 'std' && !b.cal) || (S.D && S.D.bends.find(b => b.type === 'std'));
     const p = Object.assign({ material: S.part.material, t: S.part.t, die: b0 ? b0.tool.die.id : dies[0].id, punch: b0 ? b0.tool.punch.id : pun[0].id }, pre);
     const opt = (list, cur, lab) => list.map(x => `<option value="${x}" ${x === cur ? 'selected' : ''}>${esc(lab(x))}</option>`).join('');
@@ -5387,21 +5481,35 @@ Rules:
   function toolsEditor() {
     const L = Tools.lib, m = L.machine;
     const inp = (path, v, w) => `<input class="txt" data-lp="${path}" value="${esc(v == null ? '' : v)}" ${w ? '' : 'inputmode="decimal"'}>`;
-    const punchRows = L.punches.map((p, i) => { const g = Tools.gooseDims(p); return `<div class="tool-row"><div class="tr-h"><b>${esc(p.name)}</b><label><input type="checkbox" data-lc="punches.${i}.on" ${p.on ? 'checked' : ''}> ${T('tOn')}</label></div>
-      <div class="tool-pv"><canvas data-pv="p${i}"></canvas><div>
-      <div class="row3"><label>${T('tHeight')}${inp(`punches.${i}.height`, p.height)}</label><label>${T('tTipR')}${inp(`punches.${i}.tipR`, p.tipR)}</label><label>${T('tAngle')}${inp(`punches.${i}.tipAngle`, p.tipAngle)}</label></div>
-      <div class="row3"><label>${T('tLoad')}${inp(`punches.${i}.maxLoad`, Tools.loadOf(p, true))}</label></div>
-      ${p.kind === 'offset' ? `<div class="row3"><label>${T('offMaxH')}${inp(`punches.${i}.maxH`, p.maxH)}</label></div>` : ''}
-      ${p.kind === 'gooseneck' ? `<div class="row3"><label>${T('tBodyW')}${inp(`punches.${i}.bodyW`, g.bodyW)}</label><label>${T('tThroat')}${inp(`punches.${i}.throat`, g.throat)}</label><label>${T('tThrZ')}<span class="pair">${inp(`punches.${i}.throatZ0`, g.throatZ0)}${inp(`punches.${i}.throatZ1`, g.throatZ1)}</span></label></div>` : ''}
-      </div></div>
-      <label>${T('tSegs')}${inp(`punches.${i}.segs`, p.segs, 1)}</label></div>`; }).join('');
-    const dieRows = L.dies.map((d, i) => `<div class="tool-row"><div class="tr-h"><b>${esc(d.name)}</b><label><input type="checkbox" data-lc="dies.${i}.on" ${d.on ? 'checked' : ''}> ${T('tOn')}</label></div>
-      <div class="tool-pv"><canvas data-pv="d${i}"></canvas><div>
-      <div class="row3"><label>${T('tV')}${inp(`dies.${i}.V`, d.V)}</label><label>${T('tAngle')}${inp(`dies.${i}.angle`, d.angle)}</label><label>${T('tHeight')}${inp(`dies.${i}.height`, d.height)}</label></div>
-      <div class="row3"><label>${T('tWidth')}${inp(`dies.${i}.width`, d.width)}</label><label>${T('tLoad')}${inp(`dies.${i}.maxLoad`, Tools.loadOf(d, false))}</label></div>
-      </div></div>
-      <label>${T('tSegs')}${inp(`dies.${i}.segs`, d.segs, 1)}</label></div>`).join('');
     const sel = (path, cur, opts) => `<select class="txt" data-ls="${path}" style="width:100%;height:44px;border-radius:10px">${opts.map(([v, l]) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+    const L2 = (a, b) => `<label>${a}${b}</label>`;
+    const head = (k, i, x) => `<div class="tr-h"><input class="txt tr-name" data-lp="${k}.${i}.name" value="${esc(x.name)}" aria-label="${T('tName')}">
+        <label class="tr-on"><input type="checkbox" data-lc="${k}.${i}.on" ${x.on ? 'checked' : ''}> ${T('tOn')}</label></div>
+      <div class="tr-sub"><span class="tr-kind">${esc(T('k_' + x.kind))}</span>
+        <button class="btn small ghost" data-tdup="${k}:${i}">⧉ ${T('dup')}</button><button class="btn small ghost" data-tdel="${k}:${i}" aria-label="${T('del')}">🗑</button></div>`;
+    const punchRows = L.punches.map((p, i) => {
+      const g = Tools.gooseDims(p), k = `punches.${i}`, bend = Tools.isBendPunch(p);
+      return `<div class="tool-row" data-tool="${esc(p.id)}">${head('punches', i, p)}
+      <div class="tool-pv"><canvas data-pv="p${i}"></canvas><div>
+      <div class="row3">${L2(T('tHeight'), inp(k + '.height', p.height))}${L2(p.kind === 'radius' ? T('tRad') : T('tTipR'), inp(k + '.tipR', p.tipR))}${bend ? L2(T('tAngle'), inp(k + '.tipAngle', p.tipAngle)) : ''}</div>
+      <div class="row3">${L2(T('tLoad'), inp(k + '.maxLoad', Tools.loadOf(p, true)))}${p.kind === 'straight' ? L2(T('tBodyW'), inp(k + '.bodyW', p.bodyW || 26)) : ''}${p.kind === 'offset' ? L2(T('offMaxH'), inp(k + '.maxH', p.maxH)) : ''}</div>
+      ${p.kind === 'gooseneck' ? `<div class="row3">${L2(T('tBodyW'), inp(k + '.bodyW', g.bodyW))}${L2(T('tThroat'), inp(k + '.throat', g.throat))}<label>${T('tThrZ')}<span class="pair">${inp(k + '.throatZ0', g.throatZ0)}${inp(k + '.throatZ1', g.throatZ1)}</span></label></div>` : ''}
+      </div></div>
+      ${L2(T('tSegs'), inp(k + '.segs', p.segs, 1))}</div>`;
+    }).join('');
+    const radPunches = L.punches.filter(p => p.kind === 'radius');
+    const dieRows = L.dies.map((d, i) => {
+      const k = `dies.${i}`;
+      return `<div class="tool-row" data-tool="${esc(d.id)}">${head('dies', i, d)}
+      <div class="tool-pv"><canvas data-pv="d${i}"></canvas><div>
+      <div class="row3">${d.kind !== 'offset' ? L2(T('tV'), inp(k + '.V', d.V)) : ''}${d.kind === 'v' ? L2(T('tAngle'), inp(k + '.angle', d.angle)) : ''}${L2(T('tHeight'), inp(k + '.height', d.height))}</div>
+      <div class="row3">${L2(T('tWidth'), inp(k + '.width', d.width))}${L2(T('tLoad'), inp(k + '.maxLoad', Tools.loadOf(d, false)))}</div>
+      ${d.kind === 'radius' ? L2(T('forPunch'), sel(k + '.forPunch', d.forPunch || '', [['', '—']].concat(radPunches.map(p => [p.id, p.name])))) : ''}
+      </div></div>
+      ${L2(T('tSegs'), inp(k + '.segs', d.segs, 1))}</div>`;
+    }).join('');
+    const addBar = (isP) => `<div class="tool-add"><select class="txt" id="${isP ? 'addPk' : 'addDk'}" aria-label="${T('tKind')}">${(isP ? Tools.PUNCH_KINDS : Tools.DIE_KINDS).map(x => `<option value="${x}">${esc(T('k_' + x))}</option>`).join('')}</select>
+      <button class="btn" data-tadd="${isP ? 'p' : 'd'}">＋ ${T(isP ? 'addPunch' : 'addDie')}</button></div>`;
     openSheet(T('tools'), `
       <div class="tool-row"><div class="tr-h"><b>${T('mName')}: ${esc(m.name)}</b></div>
         <div class="row3"><label>${T('mTon')}${inp('machine.tonnage', m.tonnage)}</label><label>${T('mLen')}${inp('machine.length', m.length)}</label><label>${T('mBg')}${inp('machine.bgMax', m.bgMax)}</label></div>
@@ -5411,21 +5519,35 @@ Rules:
         <div class="row3"><label>${T('tmLoad')}${inp('prefs.tLoad', L.prefs.tLoad)}</label><label>${T('tmPos')}${inp('prefs.tPos', L.prefs.tPos)}</label><label>${T('tmStroke')}${inp('prefs.tStroke', L.prefs.tStroke)}</label></div>
         <div class="row3"><label>${T('tmFlip')}${inp('prefs.tFlip', L.prefs.tFlip)}</label><label>${T('tmTurn')}${inp('prefs.tTurn', L.prefs.tTurn)}</label><label>${T('tmUnload')}${inp('prefs.tUnload', L.prefs.tUnload)}</label></div>
         <div class="row3"><label>${T('tmSetup')}${inp('prefs.tSetup', L.prefs.tSetup)}</label><label>${T('tmWalk')}${inp('prefs.tWalk', L.prefs.tWalk)}</label></div></div>
-      <div class="tool-row"><div class="row"><label>${T('punchPref')}${sel('prefs.punchPref', L.prefs.punchPref, [['auto', T('auto')]].concat(L.punches.filter(p => p.kind === 'gooseneck').map(p => [p.id, p.name])))}</label>
+      <div class="tool-row"><div class="row"><label>${T('punchPref')}${sel('prefs.punchPref', L.prefs.punchPref, [['auto', T('auto')]].concat(L.punches.filter(Tools.isBendPunch).map(p => [p.id, p.name])))}</label>
         <label>${T('diePref')}${sel('prefs.diePref', L.prefs.diePref, [['auto', T('auto')]].concat(L.dies.filter(d => d.kind === 'v').map(d => [d.id, d.name])))}</label></div>
         <label>${T('kfac')}${inp('prefs.kOverride', L.prefs.kOverride)}</label></div>
-      <div class="lbl" style="margin-top:12px">${T('punch')}</div>${punchRows}
-      <div class="lbl" style="margin-top:12px">${T('die')}</div>${dieRows}
+      <p class="hint" style="margin-top:12px">${T('toolAddHint')}</p>
+      <div class="lbl" style="margin-top:12px">${T('punch')}</div>${punchRows}${addBar(true)}
+      <div class="lbl" style="margin-top:12px">${T('die')}</div>${dieRows}${addBar(false)}
       <button class="btn danger" style="width:100%;margin-top:8px" id="libReset">${T('reset')}</button>`, body => {
       const setL = (path, val) => { const ks = path.split('.'); let o = Tools.lib; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = val; Tools.save(); derive(); afterChange(); drawToolPreviews(body); };
       requestAnimationFrame(() => drawToolPreviews(body));
       body.addEventListener('change', e => {
         const el = e.target;
-        if (el.dataset.lp) { const isStr = /segs$/.test(el.dataset.lp); let v = isStr ? el.value : parseFloat(el.value.replace(',', '.')); if (!isStr && Number.isNaN(v)) v = el.dataset.lp === 'prefs.kOverride' ? null : 0; setL(el.dataset.lp, v); }
+        if (el.dataset.lp) { const isStr = /(segs|name)$/.test(el.dataset.lp); let v = isStr ? el.value : parseFloat(el.value.replace(',', '.')); if (!isStr && Number.isNaN(v)) v = el.dataset.lp === 'prefs.kOverride' ? null : 0; setL(el.dataset.lp, v); }
         if (el.dataset.lc) setL(el.dataset.lc, el.checked);
         if (el.dataset.ls) setL(el.dataset.ls, el.value);
       });
       body.querySelector('#libReset').onclick = () => { Tools.reset(); derive(); afterChange(); toolsEditor(); };
+      // add / duplicate / delete tools; the editor re-opens and scrolls to the changed row
+      const reopen = id => { derive(); afterChange(); toolsEditor(); if (id) requestAnimationFrame(() => { const r = $(`#sheetBody [data-tool="${id}"]`); if (r) { r.scrollIntoView({ block: 'center' }); const n = r.querySelector('.tr-name'); if (n) n.focus({ preventScroll: true }); } }); };
+      body.addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.tadd) { const isP = b.dataset.tadd === 'p', kind = body.querySelector(isP ? '#addPk' : '#addDk').value; const x = Tools.addTool(isP, Tools.newTool(kind, isP)); toast(T('toolAdded', { n: x.name })); reopen(x.id); }
+        else if (b.dataset.tdup) { const [k, i] = b.dataset.tdup.split(':'); const x = Tools.dupTool(k === 'punches', +i); reopen(x.id); }
+        else if (b.dataset.tdel) {
+          const [k, i] = b.dataset.tdel.split(':'), x = Tools.lib[k][+i];
+          if (!confirm(T('confirmDel', { n: x.name }))) return;
+          if (!Tools.delTool(k === 'punches', +i)) { toast(T('keepOne')); return; }
+          reopen(null);
+        }
+      });
     });
   }
 
@@ -5693,11 +5815,73 @@ const Tools = (() => {
   function defLoad(x, isPunch) {
     const d = (DEFAULT_LIB[isPunch ? 'punches' : 'dies']).find(y => y.id === x.id);
     if (d && d.maxLoad) return d.maxLoad;
-    if (isPunch) return { gooseneck: 50, acute: 30, hem: 100, radius: 100, offset: 60 }[x.kind] || 50;
+    if (isPunch) return { gooseneck: 50, straight: 60, acute: 30, hem: 100, radius: 100, offset: 60 }[x.kind] || 50;
     if (x.kind === 'v') return x.V < 6 ? 20 : x.V < 12 ? 40 : x.V < 24 ? 70 : 100;
     return x.kind === 'radius' ? 80 : 60;
   }
   const loadOf = (x, isPunch) => +x.maxLoad > 0 ? +x.maxLoad : defLoad(x, isPunch);
+
+  // ---- tools the user adds by hand: any kind, any size ----
+  // punches that air-bend (the planner may pick any of these for a normal bend)
+  const BEND_PUNCH = ['gooseneck', 'straight', 'acute'];
+  const isBendPunch = p => !!p && BEND_PUNCH.includes(p.kind);
+  const PUNCH_KINDS = ['gooseneck', 'straight', 'acute', 'radius', 'hem', 'offset'], DIE_KINDS = ['v', 'radius', 'offset'];
+  const KIND_NAME = { gooseneck: 'Gooseneck', straight: 'Straight punch', acute: 'Acute punch', radius: 'Radius punch', hem: 'Hemming punch', offset: 'Offset punch' };
+  const r1 = x => Math.round(x * 100) / 100;
+  // a readable name from the sizes (the user can rename it)
+  function autoName(x, isPunch) {
+    if (isPunch) {
+      if (x.kind === 'radius') return 'Radius punch R' + r1(+x.tipR);
+      if (x.kind === 'acute') return 'Acute ' + r1(+x.tipAngle) + '° R' + r1(+x.tipR);
+      if (x.kind === 'gooseneck' || x.kind === 'straight') return KIND_NAME[x.kind] + ' ' + r1(+x.tipAngle) + '° R' + r1(+x.tipR);
+      return KIND_NAME[x.kind] || x.kind;
+    }
+    if (x.kind === 'radius') return 'Radius die V' + r1(+x.V);
+    if (x.kind === 'offset') return 'Offset die';
+    return 'V' + r1(+x.V) + (Math.abs(+x.angle - 86) > 3 ? ' ' + r1(+x.angle) + '°' : '');
+  }
+  const uid = p => p + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+  function newTool(kind, isPunch) {
+    let x;
+    if (isPunch) {
+      const base = { height: 67, segs: SEG_DEFAULT, on: true };
+      x = Object.assign(base, {
+        gooseneck: { tipR: 0.8, tipAngle: 86, bodyW: 26, throat: 17 },
+        straight: { tipR: 0.8, tipAngle: 86, bodyW: 26 },
+        acute: { tipR: 0.2, tipAngle: 30 },
+        radius: { tipR: 10, tipAngle: 180 },
+        hem: { tipR: 0, tipAngle: 180 },
+        offset: { tipR: 0, tipAngle: 180, maxH: 10 },
+      }[kind] || {}, { kind });
+    } else {
+      x = Object.assign({ segs: SEG_DEFAULT, on: true }, {
+        v: { V: 12, angle: 86, height: 50, width: 30 },
+        radius: { V: 30, angle: 88, height: 60, width: 70, forPunch: (lib.punches.find(p => p.kind === 'radius') || {}).id || '' },
+        offset: { V: 10, angle: 90, height: 50, width: 60 },
+      }[kind] || {}, { kind });
+    }
+    x.id = uid(isPunch ? 'p' : 'd');
+    x.maxLoad = defLoad(x, isPunch);
+    x.name = autoName(x, isPunch);
+    return x;
+  }
+  function addTool(isPunch, x) { lib[isPunch ? 'punches' : 'dies'].push(x); save(); return x; }
+  function dupTool(isPunch, i) {
+    const list = lib[isPunch ? 'punches' : 'dies'], c = JSON.parse(JSON.stringify(list[i]));
+    c.id = uid(isPunch ? 'p' : 'd'); c.name = c.name + ' (2)';
+    list.splice(i + 1, 0, c); save(); return c;
+  }
+  // false when it is the last bending punch / V die (the planner needs one of each)
+  function delTool(isPunch, i) {
+    const list = lib[isPunch ? 'punches' : 'dies'], x = list[i]; if (!x) return false;
+    const need = isPunch ? isBendPunch : (d => d.kind === 'v');
+    if (need(x) && list.filter(need).length <= 1) return false;
+    list.splice(i, 1);
+    const P = lib.prefs;
+    if (P.punchPref === x.id) P.punchPref = 'auto';
+    if (P.diePref === x.id) P.diePref = 'auto';
+    save(); return true;
+  }
   // bring an older saved library up to the current version (keeps the user's edits); null if unusable
   function migrate(s) {
     if (!s || !Array.isArray(s.punches) || !Array.isArray(s.dies)) return null;
@@ -5783,6 +5967,12 @@ const Tools = (() => {
       pts.push([-13, H]); pts.push([-13, Math.max(zw + 10, H * 0.7)]); pts.push([-7, zw]);
       return pts;
     }
+    if (p.kind === 'straight') { // standard straight punch: flanks at the tip angle, then a straight body
+      const bw = Math.max(10, +p.bodyW || 26) / 2;
+      const zb = end[1] + Math.max(0, bw - end[0]) / Math.tan(h);
+      pts.push([bw, Math.min(zb, H - 2)]); pts.push([bw, H]); pts.push([-bw, H]); pts.push([-bw, Math.min(zb, H - 2)]);
+      return pts;
+    }
     // gooseneck: neck recess (throat) on the front (-Y) side. Editable: body width, throat depth, throat bottom/top height
     const g = gooseDims(p), bw = g.bodyW / 2, thrY = g.throat - bw;
     const z9 = end[1] + (9 - end[0]) / Math.tan(h);
@@ -5858,7 +6048,7 @@ const Tools = (() => {
   const punches = () => lib.punches.filter(p => p.on);
   const dies = () => lib.dies.filter(d => d.on);
   const byId = id => lib.punches.find(p => p.id === id) || lib.dies.find(d => d.id === id);
-  return { loadOf, defLoad, get lib() { return lib; }, get cal() { return cal; }, setCal, addCal, delCal, calFor, gooseDims, save, reset, setLib, migrate, parseSegs, punchShape, dieShape, machineBoxes, mat, punches, dies, byId, DEFAULT_LIB };
+  return { loadOf, defLoad, isBendPunch, PUNCH_KINDS, DIE_KINDS, newTool, addTool, dupTool, delTool, autoName, get lib() { return lib; }, get cal() { return cal; }, setCal, addCal, delCal, calFor, gooseDims, save, reset, setLib, migrate, parseSegs, punchShape, dieShape, machineBoxes, mat, punches, dies, byId, DEFAULT_LIB };
 })();
 
 ;
@@ -5892,7 +6082,7 @@ const Model = (() => {
     return { punchPref: pick('punch', 'punchPref'), diePref: pick('die', 'diePref') };
   }
   // tools the operator ticked as available (gooseneck/acute punches, V-dies). Hem and radius tools are always available.
-  const isChoice = x => x.kind === 'gooseneck' || x.kind === 'acute' || x.kind === 'v';
+  const isChoice = x => Tools.isBendPunch(x) || x.kind === 'v';
   // staged tooling: several punch+die stations set up along the bed at once
   const stationsOf = part => (part && part.useStations && Array.isArray(part.stations) && part.stations.length) ? part.stations : null;
   function stationLayout(part, bedLen) {
@@ -5933,6 +6123,11 @@ const Model = (() => {
   // ------- tool choice per bend -------
   function chooseTooling(part, fl, flatHint, bid) {
     const t = part.t, mat = Tools.mat(part.material), pref = toolPref(part, bid);
+    // inside angle of a normal bend (90 = right angle, 45 = acute). The die and punch angle must be smaller
+    // than this or the sheet hits the tools; other flange types are not limited here.
+    const A = (!fl.type || fl.type === 'std') && fl.angle !== '' && fl.angle != null && +fl.angle > 0 ? +fl.angle : 90;
+    const angPen = (toolAng, acuteKind) => (toolAng > A - 2 ? 6 : 0) + (acuteKind && A >= 80 ? 1 : 0);
+    const tipOk = (p, d) => !Tools.isBendPunch(p) || p.tipR <= Math.max(0.25 * d.V, 0.25);
     // force per metre in this die over the die's, the punch's or the machine's rating
     const overLoaded = (d, p) => {
       const q = 68 * t * t / d.V * (mat.uts / 450), mt = +Tools.lib.machine.maxTpm;
@@ -5951,7 +6146,7 @@ const Model = (() => {
     const ST = stationsOf(part);
     if (ST) {
       let pairs = ST.map((s, i) => ({ p: Tools.byId(s.punch), d: Tools.byId(s.die), i }))
-        .filter(x => x.p && x.d && x.d.kind === 'v' && (x.p.kind === 'gooseneck' || x.p.kind === 'acute'));
+        .filter(x => x.p && x.d && x.d.kind === 'v' && Tools.isBendPunch(x.p));
       if (pref.diePref !== 'auto' && pairs.some(x => x.d.id === pref.diePref)) pairs = pairs.filter(x => x.d.id === pref.diePref);
       if (pref.punchPref !== 'auto' && pairs.some(x => x.p.id === pref.punchPref)) pairs = pairs.filter(x => x.p.id === pref.punchPref);
       let pick = null, bs = Infinity;
@@ -5961,7 +6156,8 @@ const Model = (() => {
         if (flatHint && flatHint < 0.72 * x.d.V) s += 4;
         if (overLoaded(x.d, x.p)) s += 8;
         s += Math.abs(Math.log(Math.max(x.p.tipR, 0.3) / t)) * 0.5;
-        if (x.p.kind === 'gooseneck' && x.p.tipR > Math.max(0.25 * x.d.V, 0.25)) s += 5;
+        if (!tipOk(x.p, x.d)) s += 5;
+        s += angPen(+x.d.angle, +x.d.angle < 60) + angPen(+x.p.tipAngle, x.p.kind === 'acute');
         if (s < bs) { bs = s; pick = x; }
       }
       if (pick) {
@@ -5978,18 +6174,20 @@ const Model = (() => {
       if (d.V < 4 * t) s += 0.5; if (d.V < 2.5 * t) s += 6;
       if (flatHint && flatHint < 0.72 * d.V) s += 4;
       if (overLoaded(d, null)) s += 8;
+      s += angPen(+d.angle, +d.angle < 60);
       if (s < best) { best = s; die = d; }
     }
     if (!die) return { punch: P[0], die: Dz[0], r: t, warn: 'noTool' };
     if (flatHint && flatHint < 0.72 * die.V) warn = 'shortFlange';
     else if (forcedDie && die.V < 4 * t) warn = 'dieOdd';
-    let gp = P.filter(p => p.kind === 'gooseneck');
-    if (!gp.length) gp = P.filter(p => p.kind === 'acute');
-    if (pref.punchPref !== 'auto') { const f = P.find(p => p.id === pref.punchPref); if (f && (f.kind !== 'gooseneck' || f.tipR <= Math.max(0.25 * die.V, 0.25))) gp = [f]; }
+    let gp = P.filter(Tools.isBendPunch);
+    if (pref.punchPref !== 'auto') { const f = P.find(p => p.id === pref.punchPref); if (f && tipOk(f, die)) gp = [f]; }
     let punch = null; best = Infinity;
     for (const p of gp) {
       let s = Math.abs(Math.log(Math.max(p.tipR, 0.3) / t));
-      if (p.tipR > Math.max(0.25 * die.V, 0.25)) s += 5;
+      if (!tipOk(p, die)) s += 5;
+      s += angPen(+p.tipAngle, p.kind === 'acute');
+      if (p.kind === 'straight') s += 0.2; // gooseneck first: more room for return flanges; the planner tries the others on a hit
       if (s < best) { best = s; punch = p; }
     }
     punch = punch || P[0];
@@ -6554,7 +6752,7 @@ const Planner = (() => {
     const b = op.bend, P = Model.availTools(D.part).P, ST = Model.stationsOf(D.part);
     if (ST) {
       const fits = p => op.kind === 'close' ? p.kind === 'hem' : op.kind === 'jog' ? p.kind === 'offset' : b.type === 'radius' ? p.kind === 'radius'
-        : (p.kind === 'gooseneck' || p.kind === 'acute') && tipFits(p, b.tool.die);
+        : Tools.isBendPunch(p) && tipFits(p, b.tool.die) && angFits(p.tipAngle, b);
       const out = [];
       ST.forEach((s, i) => { const p = Tools.byId(s.punch); if (p && s.die === b.tool.die.id && fits(p)) out.push({ punch: p, st: i }); });
       out.sort((x, y) => (y.st === b.tool.station) - (x.st === b.tool.station));
@@ -6568,8 +6766,11 @@ const Planner = (() => {
     if (b.type === 'radius') return [{ punch: b.tool.punch, st: null }];
     const list = [b.tool.punch];
     if (Model.toolPref(D.part, b.id).punchPref === 'auto') {
-      P.filter(p => p.kind === 'gooseneck' && p !== b.tool.punch && p.tipR <= Math.max(0.25 * b.tool.die.V, 0.25)).forEach(p => list.push(p));
-      P.filter(p => p.kind === 'acute').forEach(p => list.push(p));
+      // every other bending punch that fits the V and the angle: goosenecks first, then straight, then acute
+      const order = { gooseneck: 0, straight: 1, acute: 2 };
+      P.filter(p => Tools.isBendPunch(p) && p !== b.tool.punch && tipFits(p, b.tool.die) && angFits(p.tipAngle, b))
+        .sort((x, y) => order[x.kind] - order[y.kind] || Math.abs(x.tipR - b.tool.punch.tipR) - Math.abs(y.tipR - b.tool.punch.tipR))
+        .forEach(p => list.push(p));
     }
     return list.map(p => ({ punch: p, st: null }));
   }
@@ -6938,7 +7139,9 @@ const Planner = (() => {
   }
 
   // ------ which tools can do this step (for the step card picker) ------
-  const tipFits = (p, die) => p.kind !== 'gooseneck' || p.tipR <= Math.max(0.25 * die.V, 0.25);
+  const tipFits = (p, die) => !Tools.isBendPunch(p) || p.tipR <= Math.max(0.25 * die.V, 0.25);
+  // a tool angle must be smaller than the inside angle of a normal bend (others: no limit here)
+  const angFits = (toolAng, b) => (b.type && b.type !== 'std') || !(+toolAng > 180 - b.theta - 2);
   function reasonOf(r, skipShort) {
     const c = r.issues.map(i => i.code).filter(x => !(skipShort && x === 'flangeShort'));
     if (c.some(x => /^hit/.test(x))) return 'hit';
@@ -6960,10 +7163,11 @@ const Planner = (() => {
     if (Model.stationsOf(D.part)) { out.fixed = true; out.stations = true; return out; }
     if (fixed) return out;
     const AV = Model.availTools(D.part);
-    for (const p of Tools.punches().filter(p => p.kind === 'gooseneck' || p.kind === 'acute')) {
+    for (const p of Tools.punches().filter(Tools.isBendPunch)) {
       let why = null;
       if (!AV.P.includes(p)) why = 'notAvail';
       else if (!tipFits(p, st.die)) why = 'tip';
+      else if (!angFits(p.tipAngle, b)) why = 'angle';
       else if (p !== st.punch) why = reasonOf(evalOp(D, op, st.before, p, 'back'), true);
       out.punches.push({ tool: p, ok: !why, why });
     }
@@ -6971,6 +7175,7 @@ const Planner = (() => {
       let why = null;
       if (!AV.Dz.includes(d)) why = 'notAvail';
       else if (d.V < 2.5 * t) why = 'small';
+      else if (!angFits(d.angle, b)) why = 'angle';
       else if (d !== st.die) {
         const p2 = JSON.parse(JSON.stringify(D.part));
         p2.stepTool = Object.assign({}, p2.stepTool, { [b.id]: Object.assign({}, cur, { die: d.id }) });

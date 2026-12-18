@@ -40,11 +40,73 @@ const Tools = (() => {
   function defLoad(x, isPunch) {
     const d = (DEFAULT_LIB[isPunch ? 'punches' : 'dies']).find(y => y.id === x.id);
     if (d && d.maxLoad) return d.maxLoad;
-    if (isPunch) return { gooseneck: 50, acute: 30, hem: 100, radius: 100, offset: 60 }[x.kind] || 50;
+    if (isPunch) return { gooseneck: 50, straight: 60, acute: 30, hem: 100, radius: 100, offset: 60 }[x.kind] || 50;
     if (x.kind === 'v') return x.V < 6 ? 20 : x.V < 12 ? 40 : x.V < 24 ? 70 : 100;
     return x.kind === 'radius' ? 80 : 60;
   }
   const loadOf = (x, isPunch) => +x.maxLoad > 0 ? +x.maxLoad : defLoad(x, isPunch);
+
+  // ---- tools the user adds by hand: any kind, any size ----
+  // punches that air-bend (the planner may pick any of these for a normal bend)
+  const BEND_PUNCH = ['gooseneck', 'straight', 'acute'];
+  const isBendPunch = p => !!p && BEND_PUNCH.includes(p.kind);
+  const PUNCH_KINDS = ['gooseneck', 'straight', 'acute', 'radius', 'hem', 'offset'], DIE_KINDS = ['v', 'radius', 'offset'];
+  const KIND_NAME = { gooseneck: 'Gooseneck', straight: 'Straight punch', acute: 'Acute punch', radius: 'Radius punch', hem: 'Hemming punch', offset: 'Offset punch' };
+  const r1 = x => Math.round(x * 100) / 100;
+  // a readable name from the sizes (the user can rename it)
+  function autoName(x, isPunch) {
+    if (isPunch) {
+      if (x.kind === 'radius') return 'Radius punch R' + r1(+x.tipR);
+      if (x.kind === 'acute') return 'Acute ' + r1(+x.tipAngle) + '° R' + r1(+x.tipR);
+      if (x.kind === 'gooseneck' || x.kind === 'straight') return KIND_NAME[x.kind] + ' ' + r1(+x.tipAngle) + '° R' + r1(+x.tipR);
+      return KIND_NAME[x.kind] || x.kind;
+    }
+    if (x.kind === 'radius') return 'Radius die V' + r1(+x.V);
+    if (x.kind === 'offset') return 'Offset die';
+    return 'V' + r1(+x.V) + (Math.abs(+x.angle - 86) > 3 ? ' ' + r1(+x.angle) + '°' : '');
+  }
+  const uid = p => p + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+  function newTool(kind, isPunch) {
+    let x;
+    if (isPunch) {
+      const base = { height: 67, segs: SEG_DEFAULT, on: true };
+      x = Object.assign(base, {
+        gooseneck: { tipR: 0.8, tipAngle: 86, bodyW: 26, throat: 17 },
+        straight: { tipR: 0.8, tipAngle: 86, bodyW: 26 },
+        acute: { tipR: 0.2, tipAngle: 30 },
+        radius: { tipR: 10, tipAngle: 180 },
+        hem: { tipR: 0, tipAngle: 180 },
+        offset: { tipR: 0, tipAngle: 180, maxH: 10 },
+      }[kind] || {}, { kind });
+    } else {
+      x = Object.assign({ segs: SEG_DEFAULT, on: true }, {
+        v: { V: 12, angle: 86, height: 50, width: 30 },
+        radius: { V: 30, angle: 88, height: 60, width: 70, forPunch: (lib.punches.find(p => p.kind === 'radius') || {}).id || '' },
+        offset: { V: 10, angle: 90, height: 50, width: 60 },
+      }[kind] || {}, { kind });
+    }
+    x.id = uid(isPunch ? 'p' : 'd');
+    x.maxLoad = defLoad(x, isPunch);
+    x.name = autoName(x, isPunch);
+    return x;
+  }
+  function addTool(isPunch, x) { lib[isPunch ? 'punches' : 'dies'].push(x); save(); return x; }
+  function dupTool(isPunch, i) {
+    const list = lib[isPunch ? 'punches' : 'dies'], c = JSON.parse(JSON.stringify(list[i]));
+    c.id = uid(isPunch ? 'p' : 'd'); c.name = c.name + ' (2)';
+    list.splice(i + 1, 0, c); save(); return c;
+  }
+  // false when it is the last bending punch / V die (the planner needs one of each)
+  function delTool(isPunch, i) {
+    const list = lib[isPunch ? 'punches' : 'dies'], x = list[i]; if (!x) return false;
+    const need = isPunch ? isBendPunch : (d => d.kind === 'v');
+    if (need(x) && list.filter(need).length <= 1) return false;
+    list.splice(i, 1);
+    const P = lib.prefs;
+    if (P.punchPref === x.id) P.punchPref = 'auto';
+    if (P.diePref === x.id) P.diePref = 'auto';
+    save(); return true;
+  }
   // bring an older saved library up to the current version (keeps the user's edits); null if unusable
   function migrate(s) {
     if (!s || !Array.isArray(s.punches) || !Array.isArray(s.dies)) return null;
@@ -130,6 +192,12 @@ const Tools = (() => {
       pts.push([-13, H]); pts.push([-13, Math.max(zw + 10, H * 0.7)]); pts.push([-7, zw]);
       return pts;
     }
+    if (p.kind === 'straight') { // standard straight punch: flanks at the tip angle, then a straight body
+      const bw = Math.max(10, +p.bodyW || 26) / 2;
+      const zb = end[1] + Math.max(0, bw - end[0]) / Math.tan(h);
+      pts.push([bw, Math.min(zb, H - 2)]); pts.push([bw, H]); pts.push([-bw, H]); pts.push([-bw, Math.min(zb, H - 2)]);
+      return pts;
+    }
     // gooseneck: neck recess (throat) on the front (-Y) side. Editable: body width, throat depth, throat bottom/top height
     const g = gooseDims(p), bw = g.bodyW / 2, thrY = g.throat - bw;
     const z9 = end[1] + (9 - end[0]) / Math.tan(h);
@@ -205,5 +273,5 @@ const Tools = (() => {
   const punches = () => lib.punches.filter(p => p.on);
   const dies = () => lib.dies.filter(d => d.on);
   const byId = id => lib.punches.find(p => p.id === id) || lib.dies.find(d => d.id === id);
-  return { loadOf, defLoad, get lib() { return lib; }, get cal() { return cal; }, setCal, addCal, delCal, calFor, gooseDims, save, reset, setLib, migrate, parseSegs, punchShape, dieShape, machineBoxes, mat, punches, dies, byId, DEFAULT_LIB };
+  return { loadOf, defLoad, isBendPunch, PUNCH_KINDS, DIE_KINDS, newTool, addTool, dupTool, delTool, autoName, get lib() { return lib; }, get cal() { return cal; }, setCal, addCal, delCal, calFor, gooseDims, save, reset, setLib, migrate, parseSegs, punchShape, dieShape, machineBoxes, mat, punches, dies, byId, DEFAULT_LIB };
 })();
